@@ -954,6 +954,12 @@ abstract class AppLocalizations {
   /// **'Reader Settings'**
   String get menuReaderSettings;
 
+  /// No description provided for @menuPrinterSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer Setup'**
+  String get menuPrinterSettings;
+
   /// No description provided for @catalogTitle.
   ///
   /// In en, this message translates to:

@@ -219,6 +219,7 @@
   "menuTitle": "Kiosk Menu",
   "menuCatalog": "Catalog",
   "menuReaderSettings": "Reader Settings",
+  "menuPrinterSettings": "Printer Setup",
   "catalogTitle": "Catalog",
   "catalogLoading": "Loading products…",
   "catalogEmpty": "No products in the catalog yet",

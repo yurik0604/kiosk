@@ -8,7 +8,13 @@ import 'package:intl/intl.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/phone_entry_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../catalog/domain/catalog_item_display.dart';
+import '../../group/data/group_controller.dart';
+import '../../group/domain/display_currency.dart';
+import '../../kiosk/data/kiosk_controller.dart';
 import '../../member/data/current_shopper_controller.dart';
+import '../../printer/domain/receipt_document.dart';
+import '../../session/data/session_controller.dart';
 import '../data/payment_process_controller.dart';
 import '../data/receipt_delivery_service.dart';
 import '../domain/payment_transaction.dart';
@@ -218,16 +224,71 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       phone = entered;
     }
 
+    final receipt = _buildReceipt(txn, isExchangeSlip: false);
     final job = ReceiptJob(
       transactionId: txn.transactionId,
       amount: txn.amount,
-      includeExchangeSlip: includeExchangeSlip,
+      receipt: receipt,
+      exchangeSlip: includeExchangeSlip
+          ? _buildReceipt(txn, isExchangeSlip: true)
+          : null,
       phone: delivery == ReceiptDelivery.sms ? phone : null,
     );
 
     await ref
         .read(paymentProcessControllerProvider.notifier)
         .deliverReceipt(job, delivery: delivery);
+  }
+
+  /// Assembles a [ReceiptDocument] from the live session cart and the kiosk's
+  /// store info. The exchange-slip variant reuses the same lines but is flagged
+  /// so the builder omits prices and the totals block.
+  ReceiptDocument _buildReceipt(
+    PaymentTransaction txn, {
+    required bool isExchangeSlip,
+  }) {
+    final session = ref.read(sessionControllerProvider);
+    final kiosk = ref.read(kioskControllerProvider).kiosk;
+    final group = ref.read(groupControllerProvider).group;
+    final currency = group?.settings.displayCurrency ?? DisplayCurrency.ils;
+
+    // Store header: prefer the kiosk's location name, then the group name, then
+    // the kiosk's own name. (Not a printer-config field — it's store data.)
+    final storeName = kiosk?.location?.name.isNotEmpty == true
+        ? kiosk!.location!.name
+        : (group?.name.isNotEmpty == true
+            ? group!.name
+            : (kiosk?.name ?? ''));
+    final storeLocation = kiosk?.location?.label ?? '';
+
+    final lines = session.items.map((cartItem) {
+      final item = cartItem.item;
+      final variantParts = <String>[
+        if (item.size.isNotEmpty) item.size,
+        if (item.color.isNotEmpty) item.color,
+      ];
+      return ReceiptLine(
+        name: item.name,
+        variant: variantParts.join(' · '),
+        // Print the list (pre-discount) price so the lines sum to the printed
+        // subtotal; the member discount is shown as its own line and the final
+        // total reflects it.
+        price: cartItem.lineTotal,
+      );
+    }).toList(growable: false);
+
+    return ReceiptDocument(
+      storeName: storeName,
+      storeLocation: storeLocation,
+      lines: lines,
+      subtotal: session.subtotalBeforeMemberDiscount,
+      memberDiscount: session.memberDiscountAmount,
+      total: txn.amount,
+      currency: currency,
+      transactionId: txn.transactionId,
+      timestamp: DateTime.now(),
+      isExchangeSlip: isExchangeSlip,
+    );
   }
 }
 

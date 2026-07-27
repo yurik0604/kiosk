@@ -1,5 +1,6 @@
 import 'kiosk_group_ref.dart';
 import 'kiosk_location.dart';
+import 'kiosk_printer_config.dart';
 import 'kiosk_rfid_config.dart';
 
 /// A kiosk device — the entity this app instance represents on the backend.
@@ -40,6 +41,7 @@ class Kiosk {
     required this.accessCode,
     required this.catalogConfig,
     required this.rfidConfig,
+    this.printerConfig = const KioskPrinterConfig(),
     this.createdAt,
   });
 
@@ -71,6 +73,11 @@ class Kiosk {
   /// RFID reader configuration for this kiosk.
   final KioskRfidConfig rfidConfig;
 
+  /// Receipt-printer configuration for this kiosk (`printer_config`). Defaults
+  /// to an unconfigured printer, in which case the app falls back to simulated
+  /// receipt delivery.
+  final KioskPrinterConfig printerConfig;
+
   /// Server-side creation timestamp (read-only).
   final DateTime? createdAt;
 
@@ -97,6 +104,9 @@ class Kiosk {
       rfidConfig: KioskRfidConfig.fromJson(
         json['rfid_config'] as Map<String, dynamic>? ?? const {},
       ),
+      printerConfig: KioskPrinterConfig.fromJson(
+        json['printer_config'] as Map<String, dynamic>? ?? const {},
+      ),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
   }
@@ -112,6 +122,7 @@ class Kiosk {
       'access_code': accessCode,
       'catalog_config': catalogConfig,
       'rfid_config': rfidConfig.toJson(),
+      'printer_config': printerConfig.toJson(),
       'created_at': createdAt?.toIso8601String(),
     };
   }
@@ -126,6 +137,7 @@ class Kiosk {
     String? accessCode,
     Map<String, dynamic>? catalogConfig,
     KioskRfidConfig? rfidConfig,
+    KioskPrinterConfig? printerConfig,
     DateTime? createdAt,
   }) {
     return Kiosk(
@@ -138,6 +150,7 @@ class Kiosk {
       accessCode: accessCode ?? this.accessCode,
       catalogConfig: catalogConfig ?? this.catalogConfig,
       rfidConfig: rfidConfig ?? this.rfidConfig,
+      printerConfig: printerConfig ?? this.printerConfig,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -158,6 +171,7 @@ class Kiosk {
         other.group == group &&
         other.accessCode == accessCode &&
         other.rfidConfig == rfidConfig &&
+        other.printerConfig == printerConfig &&
         other.createdAt == createdAt;
   }
 
@@ -171,6 +185,7 @@ class Kiosk {
         group,
         accessCode,
         rfidConfig,
+        printerConfig,
         createdAt,
       );
 }

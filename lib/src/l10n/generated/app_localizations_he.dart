@@ -518,6 +518,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get menuReaderSettings => 'הגדרות קורא';
 
   @override
+  String get menuPrinterSettings => 'הגדרות מדפסת';
+
+  @override
   String get catalogTitle => 'קטלוג';
 
   @override

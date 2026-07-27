@@ -48,6 +48,7 @@ dependencies:
 
   # RFID EPC decoding (AES-256 ECB for XCode 128-bit tags)
   pointycastle: ^4.0.0
+  esc_pos_utils_plus: ^2.0.4
 
 dev_dependencies:
   flutter_test:

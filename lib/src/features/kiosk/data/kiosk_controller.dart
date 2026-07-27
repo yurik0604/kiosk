@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../auth/data/secure_storage.dart';
+import '../../printer/data/printer_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
 import '../domain/kiosk.dart';
 import '../domain/kiosk_state.dart';
@@ -54,9 +55,10 @@ class KioskController extends Notifier<KioskStateData> {
     final cached = await _readCachedKiosk();
     if (cached != null && cached.id != 0) {
       state = KioskStateData.ready(cached);
-      // Configure the reader from the cached server config immediately so an
-      // offline boot still has a working reader; a fresh fetch re-inits below.
+      // Configure the reader + printer from the cached server config immediately
+      // so an offline boot still works; a fresh fetch re-inits below.
       _initReaderFromKiosk(cached);
+      _initPrinterFromKiosk(cached);
     } else {
       state = const KioskStateData.loading();
     }
@@ -65,9 +67,10 @@ class KioskController extends Notifier<KioskStateData> {
       final kiosk = await _service.fetchMyKiosk(tenantSlug: slug);
       state = KioskStateData.ready(kiosk);
       await _persist(kiosk);
-      // Server is the source of truth: (re)initialize the reader from the fresh
-      // rfid_config, overriding any cached/local runtime state.
+      // Server is the source of truth: (re)initialize the reader + printer from
+      // the fresh config, overriding any cached/local runtime state.
       _initReaderFromKiosk(kiosk);
+      _initPrinterFromKiosk(kiosk);
       _log.i('KioskController: kiosk ${kiosk.id} initialized');
       return true;
     } on KioskUnavailableException catch (e) {
@@ -138,6 +141,23 @@ class KioskController extends Notifier<KioskStateData> {
           .initFromServer(readerConfig)
           .catchError((Object e, StackTrace st) {
         _log.w('KioskController: reader init from rfid_config failed: $e');
+      }),
+    );
+  }
+
+  /// (Re)configure the receipt printer from the kiosk's server `printer_config`.
+  ///
+  /// The printer controller treats the server config as the source of truth (see
+  /// `PrinterController.initFromServer`), so this overrides any prior runtime
+  /// state on every boot — mirroring [_initReaderFromKiosk].
+  void _initPrinterFromKiosk(Kiosk kiosk) {
+    final printerConfig = kiosk.printerConfig.toPrinterConfig();
+    unawaited(
+      ref
+          .read(printerControllerProvider.notifier)
+          .initFromServer(printerConfig)
+          .catchError((Object e, StackTrace st) {
+        _log.w('KioskController: printer init from printer_config failed: $e');
       }),
     );
   }

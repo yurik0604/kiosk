@@ -219,6 +219,7 @@
   "menuTitle": "Меню киоска",
   "menuCatalog": "Каталог",
   "menuReaderSettings": "Настройки считывателя",
+  "menuPrinterSettings": "Настройка принтера",
   "catalogTitle": "Каталог",
   "catalogLoading": "Загрузка товаров…",
   "catalogEmpty": "В каталоге пока нет товаров",

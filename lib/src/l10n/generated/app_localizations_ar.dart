@@ -537,6 +537,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get menuReaderSettings => 'إعدادات القارئ';
 
   @override
+  String get menuPrinterSettings => 'إعداد الطابعة';
+
+  @override
   String get catalogTitle => 'الكتالوج';
 
   @override

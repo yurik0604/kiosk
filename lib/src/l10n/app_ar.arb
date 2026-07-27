@@ -219,6 +219,7 @@
   "menuTitle": "قائمة الجهاز",
   "menuCatalog": "الكتالوج",
   "menuReaderSettings": "إعدادات القارئ",
+  "menuPrinterSettings": "إعداد الطابعة",
   "catalogTitle": "الكتالوج",
   "catalogLoading": "جارٍ تحميل المنتجات…",
   "catalogEmpty": "لا توجد منتجات في الكتالوج بعد",

@@ -530,6 +530,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get menuReaderSettings => 'Настройки считывателя';
 
   @override
+  String get menuPrinterSettings => 'Настройка принтера';
+
+  @override
   String get catalogTitle => 'Каталог';
 
   @override

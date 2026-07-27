@@ -11,6 +11,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/kiosk/data/kiosk_controller.dart';
 import '../../features/kiosk/domain/kiosk_state.dart';
 import '../../features/kiosk/presentation/kiosk_not_defined_screen.dart';
+import '../../features/printer/presentation/printer_settings_screen.dart';
 import '../../features/rfid/presentation/reader_settings_screen.dart';
 import '../../features/session/presentation/session_screen.dart';
 import '../../features/splash/splash_screen.dart';
@@ -24,6 +25,7 @@ abstract class AppRoutes {
   static const checkout = '/checkout';
   static const catalog = '/catalog';
   static const readerSettings = '/admin/reader';
+  static const printerSettings = '/admin/printer';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -103,6 +105,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.readerSettings,
         pageBuilder: (_, st) => _slide(st, const ReaderSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.printerSettings,
+        pageBuilder: (_, st) => _slide(st, const PrinterSettingsScreen()),
       ),
     ],
   );

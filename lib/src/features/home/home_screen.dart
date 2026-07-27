@@ -83,6 +83,16 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
             ),
             const SizedBox(height: KioskTokens.spaceXS),
             ListTile(
+              leading: Icon(Icons.print_rounded, color: scheme.primary),
+              title: Text(l10n.menuPrinterSettings),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              ),
+              onTap: () =>
+                  Navigator.of(context).pop(_MenuAction.printerSettings),
+            ),
+            const SizedBox(height: KioskTokens.spaceXS),
+            ListTile(
               leading: Icon(Icons.logout_rounded, color: scheme.error),
               title: Text(l10n.logout),
               shape: RoundedRectangleBorder(
@@ -102,6 +112,8 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
       context.push(AppRoutes.catalog);
     case _MenuAction.readerSettings:
       context.push(AppRoutes.readerSettings);
+    case _MenuAction.printerSettings:
+      context.push(AppRoutes.printerSettings);
     case _MenuAction.logout:
       final confirmed = await showLogoutConfirmDialog(context);
       if (!confirmed || !context.mounted) return;
@@ -109,7 +121,7 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
   }
 }
 
-enum _MenuAction { catalog, readerSettings, logout }
+enum _MenuAction { catalog, readerSettings, printerSettings, logout }
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});

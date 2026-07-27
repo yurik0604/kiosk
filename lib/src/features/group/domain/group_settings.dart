@@ -1,3 +1,5 @@
+import 'display_currency.dart';
+
 /// Encoding standard for RFID tags.
 enum EncodingStandard {
   gs1,
@@ -51,11 +53,13 @@ class GroupSettings {
   final EncodingStandard encodingStandard;
   final int customerXcodePrefix;
 
-  /// Stored nullable internally to tolerate old serialized data missing it.
-  final String? _currencySymbol;
+  /// The group's display currency (`display_currency`): code, symbol, name and
+  /// symbol position. Drives price/receipt formatting.
+  final DisplayCurrency displayCurrency;
 
-  /// Currency symbol for price display, defaulting to ₪ when unset.
-  String get currencySymbol => _currencySymbol ?? '₪';
+  /// Currency symbol for price display, defaulting to ₪. Kept for back-compat;
+  /// prefer [displayCurrency] for full code/position-aware formatting.
+  String get currencySymbol => displayCurrency.symbol;
 
   const GroupSettings({
     required this.barcodeStandards,
@@ -67,8 +71,8 @@ class GroupSettings {
     required this.useSmartZones,
     required this.encodingStandard,
     required this.customerXcodePrefix,
-    String? currencySymbol = '₪',
-  }) : _currencySymbol = currencySymbol;
+    this.displayCurrency = DisplayCurrency.ils,
+  });
 
   factory GroupSettings.fromJson(Map<String, dynamic> json) {
     List<String> strList(dynamic value) => (value as List<dynamic>? ?? const [])
@@ -87,8 +91,20 @@ class GroupSettings {
           EncodingStandard.fromJson(json['encoding_standard'] as String?),
       customerXcodePrefix:
           int.tryParse(json['customer_xcode_prefix']?.toString() ?? '') ?? 0,
-      currencySymbol: json['currency_symbol'] as String? ?? '₪',
+      displayCurrency: _parseDisplayCurrency(json),
     );
+  }
+
+  /// Reads the nested `display_currency` object. Falls back to a flat legacy
+  /// `currency_symbol` (older serialized/cached payloads), else the ILS default.
+  static DisplayCurrency _parseDisplayCurrency(Map<String, dynamic> json) {
+    final raw = json['display_currency'];
+    if (raw is Map<String, dynamic>) return DisplayCurrency.fromJson(raw);
+    final legacySymbol = json['currency_symbol'] as String?;
+    if (legacySymbol != null && legacySymbol.isNotEmpty) {
+      return DisplayCurrency.ils.copyWith(symbol: legacySymbol);
+    }
+    return DisplayCurrency.ils;
   }
 
   Map<String, dynamic> toJson() {
@@ -102,7 +118,7 @@ class GroupSettings {
       'use_smart_zones': useSmartZones,
       'encoding_standard': encodingStandard.toJson(),
       'customer_xcode_prefix': customerXcodePrefix.toString(),
-      'currency_symbol': currencySymbol,
+      'display_currency': displayCurrency.toJson(),
     };
   }
 
@@ -116,7 +132,7 @@ class GroupSettings {
     bool? useSmartZones,
     EncodingStandard? encodingStandard,
     int? customerXcodePrefix,
-    String? currencySymbol,
+    DisplayCurrency? displayCurrency,
   }) {
     return GroupSettings(
       barcodeStandards: barcodeStandards ?? this.barcodeStandards,
@@ -129,7 +145,7 @@ class GroupSettings {
       useSmartZones: useSmartZones ?? this.useSmartZones,
       encodingStandard: encodingStandard ?? this.encodingStandard,
       customerXcodePrefix: customerXcodePrefix ?? this.customerXcodePrefix,
-      currencySymbol: currencySymbol ?? this.currencySymbol,
+      displayCurrency: displayCurrency ?? this.displayCurrency,
     );
   }
 
@@ -146,7 +162,7 @@ class GroupSettings {
         other.useSmartZones == useSmartZones &&
         other.encodingStandard == encodingStandard &&
         other.customerXcodePrefix == customerXcodePrefix &&
-        other.currencySymbol == currencySymbol;
+        other.displayCurrency == displayCurrency;
   }
 
   @override
@@ -160,7 +176,7 @@ class GroupSettings {
         useSmartZones,
         encodingStandard,
         customerXcodePrefix,
-        currencySymbol,
+        displayCurrency,
       );
 
   bool _listEquals<T>(List<T>? a, List<T>? b) {
