@@ -16,7 +16,7 @@ import '../domain/payment_transaction.dart';
 /// Shared height for the post-payment success and receipt-choice stages so the
 /// modal doesn't visually jump between them. Sized to fit the taller
 /// (receipt-choice) content, with the shorter success content centered within.
-const double _resultStageHeight = 625;
+const double _resultStageHeight = 660;
 
 Future<bool> showPaymentProcessDialog({
   required BuildContext context,
