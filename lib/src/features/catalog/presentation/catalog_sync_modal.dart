@@ -35,7 +35,14 @@ class _CatalogSyncModalContent extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(catalogSyncControllerProvider);
 
-    final hasCatalog = state.catalogInfo != null;
+    // Only treat the group as catalog-less when the server has actually
+    // reported metadata that says so (no items / no file). If metadata never
+    // loaded (null) — e.g. the fetch failed or hasn't run yet — we still offer
+    // the Sync button so the user can (re)trigger a sync instead of being
+    // stuck on a dead-end "no catalog" note. `hasItems` is the same condition
+    // `syncCatalog()` uses to decide there's nothing to download.
+    final catalog = state.catalogInfo;
+    final isConfirmedEmpty = catalog != null && !catalog.hasItems;
 
     return Container(
       decoration: BoxDecoration(
@@ -96,7 +103,7 @@ class _CatalogSyncModalContent extends ConsumerWidget {
               _SyncProgressSection(state: state),
               const SizedBox(height: KioskTokens.spaceL),
 
-              if (!hasCatalog)
+              if (isConfirmedEmpty)
                 _NoCatalogNote()
               else
                 _SyncButton(state: state),
