@@ -9,6 +9,7 @@ import org.llrp.ltk.generated.enumerations.ROSpecStopTriggerType
 import org.llrp.ltk.generated.parameters.AISpec
 import org.llrp.ltk.generated.parameters.AISpecStopTrigger
 import org.llrp.ltk.generated.parameters.InventoryParameterSpec
+import org.llrp.ltk.generated.parameters.PeriodicTriggerValue
 import org.llrp.ltk.generated.parameters.ROBoundarySpec
 import org.llrp.ltk.generated.parameters.ROReportSpec
 import org.llrp.ltk.generated.parameters.ROSpec
@@ -45,13 +46,43 @@ object LlrpRoSpecBuilder {
             roSpecID = UnsignedInteger(roSpecId)
             priority = org.llrp.ltk.types.UnsignedByte(0)
             currentState = ROSpecState(ROSpecState.Disabled)
-            roBoundarySpec = buildBoundary()
-            addToSpecParameterList(buildAiSpec(antennaMask, txPowerIndex))
+            roBoundarySpec = buildImmediateBoundary()
+            addToSpecParameterList(buildAiSpec(antennaMask, txPowerIndex, durationMs = 0L))
             roReportSpec = buildReportSpec()
         }
     }
 
-    private fun buildBoundary(): ROBoundarySpec = ROBoundarySpec().apply {
+    /**
+     * Self-cycling "duty cycle" ROSpec: the reader restarts inventory every
+     * (readMs + idleMs) via a Periodic start trigger, and each run stops after
+     * readMs via the AISpec duration stop trigger — so the gap between the read
+     * window ending and the next periodic restart is the idle window.
+     *
+     * NOTE: this uses the LLRP `Periodic` ROSpec start trigger. Standard LLRP
+     * supports it, but the IDX-4000 firmware has been observed to reject other
+     * standard parameters (AntennaConfiguration, per-antenna power). If ADD_ROSPEC
+     * returns a ParameterError, use the host-timed duty mode instead.
+     */
+    fun periodicInventory(
+        roSpecId: Long,
+        antennaMask: Int,
+        txPowerIndex: Int,
+        readMs: Long,
+        idleMs: Long,
+    ): ROSpec {
+        val periodMs = readMs + idleMs
+        return ROSpec().apply {
+            roSpecID = UnsignedInteger(roSpecId)
+            priority = org.llrp.ltk.types.UnsignedByte(0)
+            currentState = ROSpecState(ROSpecState.Disabled)
+            roBoundarySpec = buildPeriodicBoundary(periodMs)
+            // Each read burst lasts readMs, enforced by the AISpec duration stop.
+            addToSpecParameterList(buildAiSpec(antennaMask, txPowerIndex, durationMs = readMs))
+            roReportSpec = buildReportSpec()
+        }
+    }
+
+    private fun buildImmediateBoundary(): ROBoundarySpec = ROBoundarySpec().apply {
         roSpecStartTrigger = ROSpecStartTrigger().apply {
             roSpecStartTriggerType = ROSpecStartTriggerType(ROSpecStartTriggerType.Immediate)
         }
@@ -61,7 +92,26 @@ object LlrpRoSpecBuilder {
         }
     }
 
-    private fun buildAiSpec(antennaMask: Int, txPowerIndex: Int): AISpec {
+    private fun buildPeriodicBoundary(periodMs: Long): ROBoundarySpec = ROBoundarySpec().apply {
+        roSpecStartTrigger = ROSpecStartTrigger().apply {
+            roSpecStartTriggerType = ROSpecStartTriggerType(ROSpecStartTriggerType.Periodic)
+            // Offset 0 = first read starts immediately; Period = full cycle.
+            // No UTCTimestamp: timing is relative to message receipt, which does
+            // not require the reader to expose a UTC clock.
+            periodicTriggerValue = PeriodicTriggerValue().apply {
+                offset = UnsignedInteger(0)
+                period = UnsignedInteger(periodMs)
+            }
+        }
+        // The ROSpec itself never force-stops; each run ends via the AISpec
+        // duration, and the periodic trigger schedules the next run.
+        roSpecStopTrigger = ROSpecStopTrigger().apply {
+            roSpecStopTriggerType = ROSpecStopTriggerType(ROSpecStopTriggerType.Null)
+            durationTriggerValue = UnsignedInteger(0)
+        }
+    }
+
+    private fun buildAiSpec(antennaMask: Int, txPowerIndex: Int, durationMs: Long): AISpec {
         val antennas = expandMask(antennaMask)
         val antennaIds = UnsignedShortArray()
         if (antennas.isEmpty()) {
@@ -73,8 +123,17 @@ object LlrpRoSpecBuilder {
         return AISpec().apply {
             this.antennaIDs = antennaIds
             aiSpecStopTrigger = AISpecStopTrigger().apply {
-                aiSpecStopTriggerType = AISpecStopTriggerType(AISpecStopTriggerType.Null)
-                durationTrigger = UnsignedInteger(0)
+                if (durationMs > 0L) {
+                    // Read burst lasts durationMs, then the AISpec (and thus the
+                    // ROSpec run) ends; the periodic trigger restarts it later.
+                    aiSpecStopTriggerType = AISpecStopTriggerType(AISpecStopTriggerType.Duration)
+                    durationTrigger = UnsignedInteger(durationMs)
+                } else {
+                    // Null → run until the parent ROSpec stops (continuous read
+                    // or host-toggled STOP_ROSPEC).
+                    aiSpecStopTriggerType = AISpecStopTriggerType(AISpecStopTriggerType.Null)
+                    durationTrigger = UnsignedInteger(0)
+                }
             }
             addToInventoryParameterSpecList(
                 InventoryParameterSpec().apply {

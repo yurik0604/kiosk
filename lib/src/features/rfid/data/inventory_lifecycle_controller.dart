@@ -118,6 +118,9 @@ class InventoryLifecycleController extends Notifier<InventoryLifecycleState> {
   }
 
   void _startInventory() {
+    // No explicit activation → the reader controller applies the current
+    // config's cartActivation (the periodic read/idle duty cycle when enabled,
+    // otherwise a continuous read).
     ref.read(rfidReaderControllerProvider.notifier).startInventory();
     if (state.armed) state = state.copyWith(armed: false);
     _log.i('InventoryLifecycle: inventory started');

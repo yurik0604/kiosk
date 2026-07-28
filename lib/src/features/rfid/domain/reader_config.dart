@@ -1,3 +1,4 @@
+import 'cart_activation.dart';
 import 'reader_vendor.dart';
 
 class ReaderConfig {
@@ -8,6 +9,7 @@ class ReaderConfig {
     this.antennaMask = 0xFFFF,
     this.txPowerDbm = 30.0,
     this.preventDuplicates = true,
+    this.cartActivation = CartActivation.disabled,
   });
 
   /// Which driver/plugin handles this reader.
@@ -31,6 +33,11 @@ class ReaderConfig {
   /// inventory run. List clears on every `startInventory`.
   final bool preventDuplicates;
 
+  /// Periodic read/idle "cart activation" duty cycle applied when inventory is
+  /// started from the cart. Passed as `startInventory` arguments — NOT part of
+  /// the connect payload ([toChannelMap]). Disabled ⇒ continuous read.
+  final CartActivation cartActivation;
+
   ReaderConfig copyWith({
     ReaderVendor? vendor,
     String? host,
@@ -38,6 +45,7 @@ class ReaderConfig {
     int? antennaMask,
     double? txPowerDbm,
     bool? preventDuplicates,
+    CartActivation? cartActivation,
   }) {
     return ReaderConfig(
       vendor: vendor ?? this.vendor,
@@ -46,9 +54,12 @@ class ReaderConfig {
       antennaMask: antennaMask ?? this.antennaMask,
       txPowerDbm: txPowerDbm ?? this.txPowerDbm,
       preventDuplicates: preventDuplicates ?? this.preventDuplicates,
+      cartActivation: cartActivation ?? this.cartActivation,
     );
   }
 
+  /// Connect-time payload. Intentionally excludes [cartActivation]: the duty
+  /// cycle is a `startInventory` argument, not a connect parameter.
   Map<String, dynamic> toChannelMap() => {
         'vendor': vendor.id,
         'host': host,

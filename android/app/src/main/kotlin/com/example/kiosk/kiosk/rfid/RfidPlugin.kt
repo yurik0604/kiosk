@@ -65,7 +65,9 @@ class RfidPlugin(private val context: Context) {
                     result.success(null)
                 }
                 "startInventory" -> {
-                    requireDriver().startInventory()
+                    // Optional duty-cycle args; absent/disabled ⇒ continuous read.
+                    val dutyCycle = DutyCycle.fromArgs(call.arguments<Map<String, Any?>>())
+                    requireDriver().startInventory(dutyCycle)
                     result.success(null)
                 }
                 "stopInventory" -> {

@@ -27,8 +27,14 @@ interface VendorDriver {
      */
     fun cancelConnect()
 
-    /** Begin inventory (LLRP ENABLE_ROSPEC / SDK start). */
-    fun startInventory()
+    /**
+     * Begin inventory (LLRP ENABLE_ROSPEC / SDK start).
+     *
+     * When [dutyCycle] is non-null, the driver reads for
+     * [DutyCycle.readMs] and pauses for [DutyCycle.idleMs], repeating, using
+     * the requested [DutyCycle.mode]. Null ⇒ read continuously.
+     */
+    fun startInventory(dutyCycle: DutyCycle?)
 
     /** Halt inventory but keep the transport open. */
     fun stopInventory()

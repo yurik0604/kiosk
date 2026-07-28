@@ -1,3 +1,4 @@
+import '../../rfid/domain/cart_activation.dart';
 import '../../rfid/domain/reader_config.dart';
 import '../../rfid/domain/reader_vendor.dart';
 
@@ -15,6 +16,7 @@ class KioskRfidConfig {
     this.antennas = const [],
     this.power = const [],
     this.mask = '',
+    this.cartActivation = CartActivation.disabled,
   });
 
   /// Reader vendor/model, e.g. `Sensormatic IDX-4000`, `Keonn AdvanReader-160`.
@@ -39,9 +41,14 @@ class KioskRfidConfig {
   /// EPC mask filter string. Empty when no mask is applied.
   final String mask;
 
+  /// Periodic read/idle "cart activation" duty cycle. Parsed from the nested
+  /// `cart_activation` object in `rfid_config`; disabled when absent.
+  final CartActivation cartActivation;
+
   bool get isConfigured => vendor.isNotEmpty && ip.isNotEmpty;
 
   factory KioskRfidConfig.fromJson(Map<String, dynamic> json) {
+    final activationJson = json['cart_activation'];
     return KioskRfidConfig(
       vendor: json['vendor'] as String? ?? '',
       ip: json['ip'] as String? ?? '',
@@ -50,6 +57,9 @@ class KioskRfidConfig {
       antennas: _intList(json['antennas']),
       power: _intList(json['power']),
       mask: json['mask'] as String? ?? '',
+      cartActivation: activationJson is Map<String, dynamic>
+          ? CartActivation.fromJson(activationJson)
+          : CartActivation.disabled,
     );
   }
 
@@ -62,6 +72,7 @@ class KioskRfidConfig {
       'antennas': antennas,
       'power': power,
       'mask': mask,
+      'cart_activation': cartActivation.toJson(),
     };
   }
 
@@ -98,6 +109,7 @@ class KioskRfidConfig {
       antennaMask: _antennasToMask(antennas),
       txPowerDbm: _powerToDbm(power),
       preventDuplicates: preventDuplicates,
+      cartActivation: cartActivation,
     );
   }
 
@@ -128,7 +140,8 @@ class KioskRfidConfig {
       other.preventDuplicates == preventDuplicates &&
       _listEquals(other.antennas, antennas) &&
       _listEquals(other.power, power) &&
-      other.mask == mask;
+      other.mask == mask &&
+      other.cartActivation == cartActivation;
 
   @override
   int get hashCode => Object.hash(
@@ -139,6 +152,7 @@ class KioskRfidConfig {
         Object.hashAll(antennas),
         Object.hashAll(power),
         mask,
+        cartActivation,
       );
 
   static bool _listEquals(List<int> a, List<int> b) {

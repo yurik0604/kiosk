@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,9 +8,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/rfid_reader_controller.dart';
+import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
+import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
 import '../domain/reader_vendor.dart';
+import '../domain/rfid_tag.dart';
 
 class ReaderSettingsScreen extends ConsumerStatefulWidget {
   const ReaderSettingsScreen({super.key});
@@ -24,15 +29,30 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
   late final TextEditingController _portCtrl;
   late final TextEditingController _powerCtrl;
   late final TextEditingController _antennaMaskCtrl;
+  late final TextEditingController _readMsCtrl;
+  late final TextEditingController _idleMsCtrl;
   ReaderVendor _vendor = ReaderVendor.sensormaticIdx4000;
   bool _preventDuplicates = true;
+  bool _cartActivationEnabled = false;
+  DutyCycleMode _dutyCycleMode = DutyCycleMode.host;
+  bool _rereadOnCycle = true;
   bool _saving = false;
+
+  /// Debug capture of raw reads from the reader's tag events. Newest first,
+  /// capped at [_maxDebugTags] so a long session doesn't grow unbounded.
+  final List<RfidTag> _debugTags = [];
+  static const int _maxDebugTags = 200;
+  StreamSubscription<ReaderEvent>? _debugTagsSub;
 
   bool get _vendorOverridesRf => !_vendor.honorsRfOverrides;
 
   @override
   void initState() {
     super.initState();
+    _debugTagsSub = ref
+        .read(rfidReaderControllerProvider.notifier)
+        .events
+        .listen(_onReaderEvent);
     final current = ref.read(rfidReaderControllerProvider).config;
     _vendor = current?.vendor ?? ReaderVendor.sensormaticIdx4000;
     _hostCtrl = TextEditingController(text: current?.host ?? '');
@@ -45,16 +65,41 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
           '0x${(current?.antennaMask ?? 0xFFFF).toRadixString(16).toUpperCase()}',
     );
     _preventDuplicates = current?.preventDuplicates ?? true;
+
+    final activation = current?.cartActivation ?? CartActivation.disabled;
+    _cartActivationEnabled = activation.cycleActivation;
+    _dutyCycleMode = activation.mode;
+    _rereadOnCycle = activation.rereadOnCycle;
+    _readMsCtrl = TextEditingController(text: '${activation.readMs}');
+    _idleMsCtrl = TextEditingController(text: '${activation.idleMs}');
   }
 
   @override
   void dispose() {
+    _debugTagsSub?.cancel();
     _hostCtrl.dispose();
     _portCtrl.dispose();
     _powerCtrl.dispose();
     _antennaMaskCtrl.dispose();
+    _readMsCtrl.dispose();
+    _idleMsCtrl.dispose();
     super.dispose();
   }
+
+  /// Collect raw reads from tag events into [_debugTags] for the debug list.
+  void _onReaderEvent(ReaderEvent event) {
+    if (event is! ReaderTagsEvent || event.tags.isEmpty) return;
+    if (!mounted) return;
+    setState(() {
+      // Newest reads on top.
+      _debugTags.insertAll(0, event.tags.reversed);
+      if (_debugTags.length > _maxDebugTags) {
+        _debugTags.removeRange(_maxDebugTags, _debugTags.length);
+      }
+    });
+  }
+
+  void _clearDebugTags() => setState(_debugTags.clear);
 
   /// Apply the form values to the current runtime only — does not connect and
   /// does NOT persist. On the next app start the reader is re-initialized from
@@ -70,6 +115,13 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
       antennaMask: mask,
       txPowerDbm: double.parse(_powerCtrl.text.trim()),
       preventDuplicates: _preventDuplicates,
+      cartActivation: CartActivation(
+        cycleActivation: _cartActivationEnabled,
+        readMs: int.tryParse(_readMsCtrl.text.trim()) ?? 800,
+        idleMs: int.tryParse(_idleMsCtrl.text.trim()) ?? 2000,
+        mode: _dutyCycleMode,
+        rereadOnCycle: _rereadOnCycle,
+      ),
     );
     try {
       await ref
@@ -142,6 +194,14 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
       return int.parse(trimmed.substring(2), radix: 16);
     }
     return int.parse(trimmed);
+  }
+
+  /// Validate a duty-cycle window (ms): required, positive, sane upper bound.
+  String? _validateMs(String? v) {
+    final n = int.tryParse((v ?? '').trim());
+    if (n == null || n <= 0) return 'Required';
+    if (n > 60000) return 'Max 60000';
+    return null;
   }
 
   @override
@@ -297,6 +357,96 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                             ),
                             contentPadding: EdgeInsets.zero,
                           ),
+                          const SizedBox(height: KioskTokens.spaceL),
+                          _SectionLabel(label: 'Cart Activation'),
+                          const SizedBox(height: KioskTokens.spaceS),
+                          SwitchListTile(
+                            value: _cartActivationEnabled,
+                            onChanged: (v) =>
+                                setState(() => _cartActivationEnabled = v),
+                            title: const Text('Periodic read / idle'),
+                            subtitle: const Text(
+                              'While shopping, cycle the reader: read for a '
+                              'window, then pause, repeating. Off = read '
+                              'continuously.',
+                            ),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                          if (_cartActivationEnabled) ...[
+                            const SizedBox(height: KioskTokens.spaceS),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _readMsCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Read window (ms)',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    validator: _validateMs,
+                                  ),
+                                ),
+                                const SizedBox(width: KioskTokens.spaceM),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _idleMsCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Idle window (ms)',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    validator: _validateMs,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: KioskTokens.spaceM),
+                            DropdownButtonFormField<DutyCycleMode>(
+                              initialValue: _dutyCycleMode,
+                              decoration: const InputDecoration(
+                                labelText: 'Duty-cycle mode',
+                                helperText:
+                                    'Host = app-timed start/stop (safe). '
+                                    'Native = reader periodic trigger (test on device).',
+                                border: OutlineInputBorder(),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: DutyCycleMode.host,
+                                  child: Text('Host-timed (recommended)'),
+                                ),
+                                DropdownMenuItem(
+                                  value: DutyCycleMode.native,
+                                  child: Text('Native periodic ROSpec'),
+                                ),
+                              ],
+                              onChanged: (v) => setState(
+                                () => _dutyCycleMode = v ?? DutyCycleMode.host,
+                              ),
+                            ),
+                            const SizedBox(height: KioskTokens.spaceS),
+                            SwitchListTile(
+                              value: _rereadOnCycle,
+                              onChanged: (v) =>
+                                  setState(() => _rereadOnCycle = v),
+                              title: const Text('Re-read tags each cycle'),
+                              subtitle: const Text(
+                                'Clear the duplicate list at the start of every '
+                                'read window, so a tag still on the antenna is '
+                                'reported again after each idle. Off = a tag '
+                                'seen once stays suppressed for the whole run.',
+                              ),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ],
                           const SizedBox(height: KioskTokens.spaceXL),
                           Row(
                             children: [
@@ -375,6 +525,11 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: KioskTokens.spaceL),
+                          _DebugTagsSection(
+                            tags: _debugTags,
+                            onClear: _clearDebugTags,
+                          ),
                         ],
                       ),
                     ),
@@ -384,6 +539,150 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Debug/test panel that shows the raw reads streamed from the reader's tag
+/// events. For each read, the raw [RfidTag] fields are shown first, then a `|`
+/// pipe separator, then the decoded EPC line — so the raw tag data reads before
+/// the tag-data pipe.
+class _DebugTagsSection extends StatelessWidget {
+  const _DebugTagsSection({required this.tags, required this.onClear});
+
+  final List<RfidTag> tags;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _SectionLabel(label: 'Tags (${tags.length})'),
+            ),
+            TextButton.icon(
+              onPressed: tags.isEmpty ? null : onClear,
+              icon: const Icon(Icons.clear_all, size: 20),
+              label: const Text('CLEAR'),
+              style: TextButton.styleFrom(foregroundColor: scheme.secondary),
+            ),
+          ],
+        ),
+        const SizedBox(height: KioskTokens.spaceS),
+        Container(
+          height: 260,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+            border: Border.all(color: scheme.outline.withValues(alpha: 0.4)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: tags.isEmpty
+              ? Center(
+                  child: Text(
+                    'No tags read yet.\nStart inventory to see raw reads here.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: KioskTokens.spaceS,
+                  ),
+                  itemCount: tags.length,
+                  separatorBuilder: (context, index) =>
+                      Divider(height: 1, color: scheme.outlineVariant),
+                  itemBuilder: (context, index) =>
+                      _DebugTagRow(tag: tags[index], index: tags.length - index),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A single raw read row: raw tag data (EPC, RSSI, antenna, channel, seen
+/// count, time) rendered before a `|` pipe, then the tag-data pipe line.
+class _DebugTagRow extends StatelessWidget {
+  const _DebugTagRow({required this.tag, required this.index});
+
+  final RfidTag tag;
+  final int index;
+
+  /// Raw tag data shown before the pipe: the fields exactly as the reader
+  /// reported them.
+  String get _rawTagData {
+    final parts = <String>['EPC=${tag.epc}'];
+    if (tag.rssi != null) parts.add('RSSI=${tag.rssi}');
+    if (tag.antenna != null) parts.add('ANT=${tag.antenna}');
+    if (tag.channelIndex != null) parts.add('CH=${tag.channelIndex}');
+    if (tag.tagSeenCount != null) parts.add('SEEN=${tag.tagSeenCount}');
+    return parts.join('  ');
+  }
+
+  /// The tag-data pipe: everything after the `|`.
+  String get _tagDataPipe {
+    final t = tag.readTime.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    String three(int n) => n.toString().padLeft(3, '0');
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}'
+        '.${three(t.millisecond)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mono = Theme.of(context).textTheme.bodySmall?.copyWith(
+      fontFamily: 'monospace',
+      color: scheme.onSurface,
+      height: 1.3,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: KioskTokens.spaceM,
+        vertical: KioskTokens.spaceS,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 36,
+            child: Text(
+              '#$index',
+              style: mono?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: mono,
+                children: [
+                  TextSpan(text: _rawTagData),
+                  TextSpan(
+                    text: '  |  ',
+                    style: mono?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextSpan(
+                    text: _tagDataPipe,
+                    style: mono?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

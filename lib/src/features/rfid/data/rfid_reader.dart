@@ -1,3 +1,4 @@
+import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -28,7 +29,12 @@ abstract class RfidReader {
   Future<void> cancelConnect();
 
   /// Start the inventory ROSpec / SDK read loop.
-  Future<void> startInventory();
+  ///
+  /// When [activation] is active (enabled with positive read/idle windows), the
+  /// native driver duty-cycles the read (read [CartActivation.readMs] ms, pause
+  /// [CartActivation.idleMs] ms, repeat). When null or disabled the reader reads
+  /// continuously (historical behavior).
+  Future<void> startInventory([CartActivation? activation]);
 
   /// Stop the inventory ROSpec / SDK read loop. Stays connected.
   Future<void> stopInventory();

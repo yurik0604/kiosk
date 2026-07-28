@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -94,8 +95,14 @@ class ChannelRfidReader implements RfidReader {
   }
 
   @override
-  Future<void> startInventory() async {
-    await _method.invokeMethod<void>('startInventory');
+  Future<void> startInventory([CartActivation? activation]) async {
+    // Only send duty-cycle args when the activation is genuinely active; a
+    // disabled/absent activation means "read continuously" and passes nothing,
+    // so the native side keeps its historical behavior.
+    final args = (activation != null && activation.isActive)
+        ? activation.toChannelMap()
+        : null;
+    await _method.invokeMethod<void>('startInventory', args);
   }
 
   @override

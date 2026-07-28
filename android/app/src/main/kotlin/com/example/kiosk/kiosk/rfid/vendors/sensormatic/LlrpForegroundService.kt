@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import java.util.concurrent.Executors
 
@@ -49,7 +50,8 @@ class LlrpForegroundService : Service() {
         fun connect(config: Map<String, Any?>) = this@LlrpForegroundService.handleConnect(config)
         fun disconnect() = this@LlrpForegroundService.handleDisconnect()
         fun cancelConnect() = this@LlrpForegroundService.handleCancelConnect()
-        fun startInventory() = this@LlrpForegroundService.handleStart()
+        fun startInventory(dutyCycle: DutyCycle?) =
+            this@LlrpForegroundService.handleStart(dutyCycle)
         fun stopInventory() = this@LlrpForegroundService.handleStop()
     }
 
@@ -158,12 +160,17 @@ class LlrpForegroundService : Service() {
         }
     }
 
-    private fun handleStart() {
+    private fun handleStart(dutyCycle: DutyCycle?) {
         executor.execute {
             try {
-                client?.startInventory()
+                client?.startInventory(dutyCycle)
                     ?: throw IllegalStateException("Not connected")
-                updateNotification("Reading")
+                val label = if (dutyCycle != null) {
+                    "Reading (${dutyCycle.readMs}ms / ${dutyCycle.idleMs}ms)"
+                } else {
+                    "Reading"
+                }
+                updateNotification(label)
             } catch (t: Throwable) {
                 Log.e(TAG, "Start inventory failed", t)
                 sink?.emitError(t.message ?: t.toString(), code = "START_FAILED")

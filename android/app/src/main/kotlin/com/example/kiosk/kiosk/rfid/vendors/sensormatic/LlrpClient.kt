@@ -1,6 +1,7 @@
 package com.example.kiosk.kiosk.rfid.vendors.sensormatic
 
 import android.util.Log
+import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import org.llrp.ltk.generated.enumerations.GetReaderCapabilitiesRequestedData
 import org.llrp.ltk.generated.enumerations.KeepaliveTriggerType
@@ -35,6 +36,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * LLRP client for the IDX-4000 family. Pure LTK — no vendor extensions.
@@ -60,6 +65,18 @@ class LlrpClient(
     private val connector = LLRPConnector(this, host, port)
     @Volatile private var closed = false
 
+    /** Reader capabilities captured at connect; needed to rebuild the ROSpec. */
+    private var capabilities: CapabilitiesSummary? = null
+
+    // --- host-mode duty cycle state ---------------------------------------
+    // A single-thread scheduler that toggles START/STOP_ROSPEC on the read/idle
+    // windows. Null when reading continuously. All access guarded by [dutyLock].
+    private val dutyLock = Any()
+    private var dutyScheduler: ScheduledExecutorService? = null
+    private var dutyTask: ScheduledFuture<*>? = null
+    /** Bumped on every start/stop so a stale scheduled tick becomes a no-op. */
+    private var dutyGeneration = 0
+
     fun connect() {
         try {
             connector.connect(CONNECT_TIMEOUT_MS.toLong())
@@ -80,8 +97,9 @@ class LlrpClient(
         sink.emitStatus(ReaderEventSink.Status.CONNECTED)
 
         val caps = fetchCapabilitiesAndLog()
+        capabilities = caps
         configureReader()
-        addRoSpec(caps)
+        addRoSpec(caps, dutyCycle = null)
         sink.emitStatus(ReaderEventSink.Status.IDLE)
     }
 
@@ -96,22 +114,169 @@ class LlrpClient(
         try { connector.disconnect() } catch (_: Throwable) {}
     }
 
-    fun startInventory() {
-        // Clear dedup state so each inventory run starts fresh.
+    /**
+     * Start inventory.
+     *
+     * - [dutyCycle] == null → read continuously (enable + start once).
+     * - mode NATIVE → rebuild the ROSpec with an LLRP Periodic start trigger +
+     *   AISpec duration so the *reader* self-cycles, then enable + start once.
+     * - mode HOST → keep the continuous ROSpec and toggle START/STOP_ROSPEC on
+     *   a host timer (read window on, idle window off, repeating).
+     */
+    fun startInventory(dutyCycle: DutyCycle?) {
+        // Any previous host-mode loop must be torn down first.
+        cancelDutyLoop()
+        // Clear dedup state so each inventory run starts fresh. Also lift any
+        // per-run dedup suppression left by a previous NATIVE activation.
+        sink.setDedupSuppressedForRun(false)
         sink.resetDedup()
-        send(ENABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
-        send(START_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
+
+        when {
+            dutyCycle == null -> {
+                ensureRoSpec(dutyCycle = null)
+                enableAndStart()
+            }
+            dutyCycle.mode == DutyCycle.Mode.NATIVE -> {
+                // Reader self-cycles: rebuild the ROSpec with the periodic trigger.
+                // The host never sees window boundaries here, so it cannot reset
+                // dedup per window. When re-reading each window is requested,
+                // suppress cross-window dedup entirely (the periodic ROSpec still
+                // de-dupes within a single read window in firmware).
+                sink.setDedupSuppressedForRun(dutyCycle.rereadOnCycle)
+                ensureRoSpec(dutyCycle)
+                enableAndStart()
+                Log.i(
+                    TAG,
+                    "native duty cycle: read=${dutyCycle.readMs}ms " +
+                        "idle=${dutyCycle.idleMs}ms rereadOnCycle=${dutyCycle.rereadOnCycle}",
+                )
+            }
+            else -> {
+                // HOST mode: continuous ROSpec + host-timed start/stop loop.
+                ensureRoSpec(dutyCycle = null)
+                startHostDutyLoop(dutyCycle)
+                Log.i(
+                    TAG,
+                    "host duty cycle: read=${dutyCycle.readMs}ms " +
+                        "idle=${dutyCycle.idleMs}ms rereadOnCycle=${dutyCycle.rereadOnCycle}",
+                )
+            }
+        }
+        // Status is READING for the whole activation (the pauses are internal).
         sink.emitStatus(ReaderEventSink.Status.READING)
     }
 
     fun stopInventory() {
+        cancelDutyLoop()
         try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
         try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
         sink.emitStatus(ReaderEventSink.Status.IDLE)
     }
 
+    private fun enableAndStart() {
+        send(ENABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
+        send(START_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
+    }
+
+    /**
+     * Ensure the active ROSpec matches the requested [dutyCycle] shape. The
+     * ROSpec added at connect is continuous; NATIVE mode needs a periodic one,
+     * so we delete and re-add when the shape differs. Called on the service's
+     * single executor thread, so no extra locking is needed for the LLRP send.
+     */
+    private fun ensureRoSpec(dutyCycle: DutyCycle?) {
+        val caps = capabilities ?: return
+        // Always rebuild to the requested shape — cheap, and avoids tracking the
+        // "currently installed" shape across start/stop.
+        try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        addRoSpec(caps, dutyCycle)
+    }
+
+    // --- host-mode duty loop ----------------------------------------------
+
+    private fun startHostDutyLoop(duty: DutyCycle) {
+        synchronized(dutyLock) {
+            val gen = ++dutyGeneration
+            val scheduler = Executors.newSingleThreadScheduledExecutor()
+            dutyScheduler = scheduler
+            // Kick off the first read window immediately; the runnable
+            // re-schedules itself to form the read→idle→read cycle.
+            dutyTask = scheduler.schedule(
+                dutyReadRunnable(scheduler, duty, gen),
+                0L,
+                TimeUnit.MILLISECONDS,
+            )
+        }
+    }
+
+    /** Begins a read window, then schedules the pause. */
+    private fun dutyReadRunnable(
+        scheduler: ScheduledExecutorService,
+        duty: DutyCycle,
+        gen: Int,
+    ): Runnable = Runnable {
+        if (!isDutyCurrent(gen)) return@Runnable
+        // Re-reading each window: clear the seen-set so a tag still on the
+        // antenna is reported again in this window. Done before START_ROSPEC so
+        // no read of the new window can slip through against the stale set.
+        if (duty.rereadOnCycle) sink.resetDedup()
+        try {
+            enableAndStart()
+        } catch (t: Throwable) {
+            Log.w(TAG, "duty read start failed: ${t.message}")
+        }
+        synchronized(dutyLock) {
+            if (!isDutyCurrent(gen)) return@synchronized
+            dutyTask = scheduler.schedule(
+                dutyPauseRunnable(scheduler, duty, gen),
+                duty.readMs,
+                TimeUnit.MILLISECONDS,
+            )
+        }
+    }
+
+    /** Ends the read window (stop+disable), then schedules the next read. */
+    private fun dutyPauseRunnable(
+        scheduler: ScheduledExecutorService,
+        duty: DutyCycle,
+        gen: Int,
+    ): Runnable = Runnable {
+        if (!isDutyCurrent(gen)) return@Runnable
+        try {
+            send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
+            send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
+        } catch (t: Throwable) {
+            Log.w(TAG, "duty read stop failed: ${t.message}")
+        }
+        synchronized(dutyLock) {
+            if (!isDutyCurrent(gen)) return@synchronized
+            dutyTask = scheduler.schedule(
+                dutyReadRunnable(scheduler, duty, gen),
+                duty.idleMs,
+                TimeUnit.MILLISECONDS,
+            )
+        }
+    }
+
+    private fun isDutyCurrent(gen: Int): Boolean =
+        synchronized(dutyLock) { gen == dutyGeneration && !closed }
+
+    /** Tear down any running host-mode loop. Idempotent. */
+    private fun cancelDutyLoop() {
+        synchronized(dutyLock) {
+            dutyGeneration++ // invalidate any in-flight ticks
+            dutyTask?.cancel(false)
+            dutyTask = null
+            dutyScheduler?.shutdownNow()
+            dutyScheduler = null
+        }
+    }
+
     fun close() {
         if (closed) return
+        cancelDutyLoop()
         closed = true
         try {
             send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
@@ -205,7 +370,7 @@ class LlrpClient(
         }
     }
 
-    private fun addRoSpec(caps: CapabilitiesSummary) {
+    private fun addRoSpec(caps: CapabilitiesSummary, dutyCycle: DutyCycle?) {
         // Clamp the user's mask to antennas that actually exist — an
         // AntennaConfiguration referencing a non-existent antenna is a common
         // cause of M_ParameterError on ADD_ROSPEC.
@@ -214,17 +379,32 @@ class LlrpClient(
             antennaMask and readerMask
         } else antennaMask
         val powerIndex = mapDbmToIndex(txPowerDbm, caps)
+        // Build a periodic (self-cycling) ROSpec only for NATIVE duty mode;
+        // otherwise the continuous ROSpec (host-mode toggles it, or it just
+        // runs free for continuous read).
+        val useNativePeriodic = dutyCycle?.mode == DutyCycle.Mode.NATIVE
         Log.i(
             TAG,
             "ROSpec: powerDbm=$txPowerDbm → powerIdx=$powerIndex " +
                 "rawMask=0x${antennaMask.toString(16)} effMask=0x${effectiveMask.toString(16)} " +
-                "antennaCount=${caps.antennaCount}",
+                "antennaCount=${caps.antennaCount} " +
+                "periodic=$useNativePeriodic",
         )
-        val spec = LlrpRoSpecBuilder.continuousInventory(
-            roSpecId = ROSPEC_ID,
-            antennaMask = effectiveMask,
-            txPowerIndex = powerIndex,
-        )
+        val spec = if (useNativePeriodic) {
+            LlrpRoSpecBuilder.periodicInventory(
+                roSpecId = ROSPEC_ID,
+                antennaMask = effectiveMask,
+                txPowerIndex = powerIndex,
+                readMs = dutyCycle!!.readMs,
+                idleMs = dutyCycle.idleMs,
+            )
+        } else {
+            LlrpRoSpecBuilder.continuousInventory(
+                roSpecId = ROSPEC_ID,
+                antennaMask = effectiveMask,
+                txPowerIndex = powerIndex,
+            )
+        }
         val req = ADD_ROSPEC().apply { setROSpec(spec) }
         val resp = send(req) as? ADD_ROSPEC_RESPONSE
         val llrpStatus = resp?.getLLRPStatus()
@@ -275,9 +455,16 @@ class LlrpClient(
         return parts.joinToString(" ")
     }
 
+    // LLRP transactions must not interleave: the host-mode duty loop runs on
+    // its own scheduler thread and issues START/STOP_ROSPEC while the service
+    // executor may also send. Serialize all sends on one monitor.
+    private val sendLock = Any()
+
     private fun send(msg: LLRPMessage): LLRPMessage? {
         if (closed) throw IllegalStateException("Client closed")
-        return connector.transact(msg, TRANSACT_TIMEOUT_MS.toLong())
+        return synchronized(sendLock) {
+            connector.transact(msg, TRANSACT_TIMEOUT_MS.toLong())
+        }
     }
 
     // --- LLRPEndpoint callbacks (LTK invokes these on its own thread) ----

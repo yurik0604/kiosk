@@ -22,6 +22,16 @@ class ReaderEventSink {
     @Volatile
     private var preventDuplicates: Boolean = true
 
+    /**
+     * Per-run override that forces every tag through, bypassing dedup, without
+     * touching the user's persistent [preventDuplicates] preference. Set by the
+     * NATIVE duty cycle when re-reading each window is requested (the host can't
+     * see window boundaries there, so it can't reset the seen-set per window).
+     * Reset to false at the start of every inventory run.
+     */
+    @Volatile
+    private var dedupSuppressedForRun: Boolean = false
+
     fun attach(sink: EventChannel.EventSink) {
         this.sink = sink
     }
@@ -33,6 +43,15 @@ class ReaderEventSink {
     /** Toggle dedup at runtime. Does not clear the existing seen-set. */
     fun setPreventDuplicates(enabled: Boolean) {
         preventDuplicates = enabled
+    }
+
+    /**
+     * Suppress (or restore) dedup for the current run only, independent of the
+     * persistent [preventDuplicates] setting. When suppressed, every tag is
+     * emitted regardless of whether its EPC was already seen.
+     */
+    fun setDedupSuppressedForRun(suppressed: Boolean) {
+        dedupSuppressedForRun = suppressed
     }
 
     /**
@@ -63,7 +82,7 @@ class ReaderEventSink {
      */
     fun emitTags(tags: List<Map<String, Any?>>) {
         if (tags.isEmpty()) return
-        val outbound = if (!preventDuplicates) {
+        val outbound = if (!preventDuplicates || dedupSuppressedForRun) {
             tags
         } else {
             tags.filter { t ->

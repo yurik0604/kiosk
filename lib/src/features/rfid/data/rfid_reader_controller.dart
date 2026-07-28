@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -146,7 +147,13 @@ class RfidReaderController extends Notifier<RfidReaderState> {
     await _reader?.cancelConnect();
   }
 
-  Future<void> startInventory() => _reader?.startInventory() ?? Future.value();
+  /// Start inventory. When [activation] is omitted, the current config's
+  /// [ReaderConfig.cartActivation] is used; pass [CartActivation.disabled] to
+  /// force a continuous read regardless of config.
+  Future<void> startInventory([CartActivation? activation]) {
+    final effective = activation ?? state.config?.cartActivation;
+    return _reader?.startInventory(effective) ?? Future.value();
+  }
 
   Future<void> stopInventory() => _reader?.stopInventory() ?? Future.value();
 

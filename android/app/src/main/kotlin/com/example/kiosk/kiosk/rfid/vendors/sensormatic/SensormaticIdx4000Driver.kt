@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Build
 import android.os.IBinder
+import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import com.example.kiosk.kiosk.rfid.VendorDriver
 
@@ -69,8 +70,8 @@ class SensormaticIdx4000Driver(
         binder?.cancelConnect()
     }
 
-    override fun startInventory() {
-        binder?.startInventory()
+    override fun startInventory(dutyCycle: DutyCycle?) {
+        binder?.startInventory(dutyCycle)
             ?: throw IllegalStateException("Reader not connected")
     }
 
