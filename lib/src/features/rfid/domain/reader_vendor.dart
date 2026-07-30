@@ -4,7 +4,10 @@ enum ReaderVendor {
   sensormaticIdx4000(
     'sensormatic_idx4000',
     'Sensormatic IDX-4000',
-    honorsRfOverrides: false,
+    // Verified 2026-07-28 by live LLRP probe: the IDX-4000 DOES honor
+    // per-antenna power via AntennaConfiguration/RFTransmitter (index 0–64,
+    // ChannelIndex/HopTableID must be 0). See tools/llrp-probe/README.md.
+    honorsRfOverrides: true,
   );
 
   const ReaderVendor(

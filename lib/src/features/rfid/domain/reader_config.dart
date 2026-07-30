@@ -1,15 +1,19 @@
+import 'antenna_settings.dart';
 import 'cart_activation.dart';
+import 'epc_filter.dart';
 import 'reader_vendor.dart';
+import 'singulation_settings.dart';
 
 class ReaderConfig {
   const ReaderConfig({
     required this.vendor,
     required this.host,
     this.port = 5084,
-    this.antennaMask = 0xFFFF,
-    this.txPowerDbm = 30.0,
+    this.antennas = const {},
     this.preventDuplicates = true,
     this.cartActivation = CartActivation.disabled,
+    this.epcFilter,
+    this.singulation = SingulationSettings.cartDefault,
   });
 
   /// Which driver/plugin handles this reader.
@@ -21,13 +25,11 @@ class ReaderConfig {
   /// Standard LLRP TCP port is 5084.
   final int port;
 
-  /// Bitmask of enabled antenna ports (bit 0 = antenna 1).
-  /// `0xFFFF` = all antennas, vendor will clamp to its actual count.
-  final int antennaMask;
-
-  /// Tx power in dBm; driver maps to the reader's power-table index and the
-  /// reader clamps to its allowed range. The actual emitted power may differ.
-  final double txPowerDbm;
+  /// Per-antenna settings keyed by 1-based antenna port number. Only enabled
+  /// antennas participate in inventory; each carries its own requested power
+  /// and (optional) RSSI threshold. Empty ⇒ let the reader use all antennas at
+  /// its own configured power.
+  final Map<int, AntennaSettings> antennas;
 
   /// When true the native driver suppresses repeat EPCs within the current
   /// inventory run. List clears on every `startInventory`.
@@ -38,34 +40,59 @@ class ReaderConfig {
   /// the connect payload ([toChannelMap]). Disabled ⇒ continuous read.
   final CartActivation cartActivation;
 
+  /// Optional reader-side EPC inventory filter (LLRP `C1G2Filter`): the reader
+  /// drops non-matching tags before reporting. Null ⇒ no reader-side filter
+  /// (the app-side prefix/barcode filter still applies).
+  final EpcFilter? epcFilter;
+
+  /// Gen2 singulation (session + target) pushed over LLRP. Defaults to the cart
+  /// profile (S0 + dual target) so overlapping antennas all keep reporting a
+  /// tag; honored only by readers that accept the LLRP singulation control.
+  final SingulationSettings singulation;
+
+  /// Enabled antenna port numbers, ascending. Empty when [antennas] is empty
+  /// (⇒ reader uses all antennas).
+  List<int> get enabledAntennas =>
+      (antennas.entries.where((e) => e.value.enabled).map((e) => e.key).toList()
+        ..sort());
+
   ReaderConfig copyWith({
     ReaderVendor? vendor,
     String? host,
     int? port,
-    int? antennaMask,
-    double? txPowerDbm,
+    Map<int, AntennaSettings>? antennas,
     bool? preventDuplicates,
     CartActivation? cartActivation,
+    EpcFilter? epcFilter,
+    SingulationSettings? singulation,
   }) {
     return ReaderConfig(
       vendor: vendor ?? this.vendor,
       host: host ?? this.host,
       port: port ?? this.port,
-      antennaMask: antennaMask ?? this.antennaMask,
-      txPowerDbm: txPowerDbm ?? this.txPowerDbm,
+      antennas: antennas ?? this.antennas,
       preventDuplicates: preventDuplicates ?? this.preventDuplicates,
       cartActivation: cartActivation ?? this.cartActivation,
+      epcFilter: epcFilter ?? this.epcFilter,
+      singulation: singulation ?? this.singulation,
     );
   }
 
   /// Connect-time payload. Intentionally excludes [cartActivation]: the duty
   /// cycle is a `startInventory` argument, not a connect parameter.
+  ///
+  /// `antennas` is sent as a map keyed by the antenna number *as a string*
+  /// (channel/JSON map keys are strings) → per-antenna settings map.
   Map<String, dynamic> toChannelMap() => {
         'vendor': vendor.id,
         'host': host,
         'port': port,
-        'antennaMask': antennaMask,
-        'txPowerDbm': txPowerDbm,
+        'antennas': {
+          for (final e in antennas.entries)
+            e.key.toString(): e.value.toChannelMap(),
+        },
         'preventDuplicates': preventDuplicates,
+        'epcFilter': epcFilter?.toChannelMap(),
+        'singulation': singulation.toChannelMap(),
       };
 }

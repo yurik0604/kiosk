@@ -97,8 +97,9 @@ class LlrpForegroundService : Service() {
                     return@execute
                 }
                 val port = (config["port"] as? Number)?.toInt() ?: 5084
-                val antennaMask = (config["antennaMask"] as? Number)?.toInt() ?: 0xFFFF
-                val txPowerDbm = (config["txPowerDbm"] as? Number)?.toDouble() ?: 30.0
+                val antennas = AntennaSetting.parseList(config["antennas"])
+                val epcFilter = EpcFilterSpec.parseFrom(config["epcFilter"])
+                val singulation = SingulationSetting.parseFrom(config["singulation"])
                 val preventDuplicates = (config["preventDuplicates"] as? Boolean) ?: true
 
                 val s = requireNotNull(sink) { "EventSink not attached" }
@@ -108,8 +109,9 @@ class LlrpForegroundService : Service() {
                 val c = LlrpClient(
                     host = host,
                     port = port,
-                    antennaMask = antennaMask,
-                    txPowerDbm = txPowerDbm,
+                    antennas = antennas,
+                    epcFilter = epcFilter,
+                    singulation = singulation,
                     sink = s,
                 )
                 // Publish BEFORE the blocking connect so cancelConnect() can

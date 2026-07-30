@@ -228,6 +228,24 @@ abstract class AppLocalizations {
   /// **'Place all your items in the\nRFID bin and they will be\nadded automatically.'**
   String get bagEmptyHint;
 
+  /// No description provided for @outOfServiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of service'**
+  String get outOfServiceTitle;
+
+  /// No description provided for @outOfServiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This checkout is temporarily unavailable.\nPlease contact a member of staff.'**
+  String get outOfServiceBody;
+
+  /// No description provided for @backToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to home'**
+  String get backToHome;
+
   /// No description provided for @simulateScan.
   ///
   /// In en, this message translates to:

@@ -82,6 +82,16 @@ class AppLocalizationsHe extends AppLocalizations {
       'הניחו את כל הפריטים בסל ה-RFID\nוהם יתווספו אוטומטית.';
 
   @override
+  String get outOfServiceTitle => 'מחוץ לשירות';
+
+  @override
+  String get outOfServiceBody =>
+      'עמדת התשלום אינה זמינה כרגע.\nאנא פנו לאחד מאנשי הצוות.';
+
+  @override
+  String get backToHome => 'חזרה למסך הבית';
+
+  @override
   String get simulateScan => 'סריקה לדוגמה';
 
   @override

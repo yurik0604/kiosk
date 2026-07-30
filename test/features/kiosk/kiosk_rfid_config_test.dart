@@ -1,17 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiosk/src/features/kiosk/domain/kiosk_rfid_config.dart';
 import 'package:kiosk/src/features/rfid/domain/reader_vendor.dart';
+import 'package:kiosk/src/features/rfid/domain/singulation_settings.dart';
 
 void main() {
-  group('KioskRfidConfig.fromJson', () {
-    test('parses the swagger rfid_config example', () {
+  group('KioskRfidConfig.fromJson — map shape', () {
+    test('parses per-antenna map with power + rssi_threshold', () {
       final cfg = KioskRfidConfig.fromJson(const {
         'vendor': 'Sensormatic IDX-4000',
         'ip': '192.168.1.50',
         'port': 5084,
         'prevent_duplicates': true,
-        'antennas': [1, 2, 3, 4],
-        'power': [18, 18, 18, 18],
+        'antennas': {
+          '1': {'enabled': true, 'power': 5, 'rssi_threshold': -60},
+          '2': {'enabled': true, 'power': 18},
+          '3': {'enabled': false},
+        },
         'mask': '',
       });
 
@@ -19,9 +23,33 @@ void main() {
       expect(cfg.ip, '192.168.1.50');
       expect(cfg.port, 5084);
       expect(cfg.preventDuplicates, isTrue);
-      expect(cfg.antennas, [1, 2, 3, 4]);
-      expect(cfg.power, [18, 18, 18, 18]);
-      expect(cfg.mask, '');
+      expect(cfg.antennas.keys.toSet(), {1, 2, 3});
+      expect(cfg.antennas[1]!.enabled, isTrue);
+      expect(cfg.antennas[1]!.power, 5.0);
+      expect(cfg.antennas[1]!.rssiThreshold, -60);
+      expect(cfg.antennas[2]!.power, 18.0);
+      expect(cfg.antennas[2]!.rssiThreshold, isNull);
+      expect(cfg.antennas[3]!.enabled, isFalse);
+      expect(cfg.antennas[3]!.power, isNull);
+    });
+
+    test('round-trips through toJson (map shape)', () {
+      const source = {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': '10.0.0.5',
+        'port': 5084,
+        'prevent_duplicates': false,
+        'antennas': {
+          '1': {'enabled': true, 'power': 12.0, 'rssi_threshold': -55},
+          '2': {'enabled': false},
+        },
+        'mask': '',
+        'cart_activation': null,
+      };
+      final cfg = KioskRfidConfig.fromJson(source);
+      final json = cfg.toJson();
+      final reparsed = KioskRfidConfig.fromJson(json);
+      expect(reparsed, cfg);
     });
 
     test('defaults gracefully on an empty/unconfigured object', () {
@@ -31,8 +59,36 @@ void main() {
       expect(cfg.port, isNull);
       expect(cfg.preventDuplicates, isFalse);
       expect(cfg.antennas, isEmpty);
-      expect(cfg.power, isEmpty);
       expect(cfg.isConfigured, isFalse);
+    });
+  });
+
+  group('KioskRfidConfig.fromJson — legacy list shape (backward compat)', () {
+    test('parses legacy [antennas] + index-aligned [power] lists', () {
+      final cfg = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': '192.168.1.50',
+        'antennas': [1, 2, 3, 4],
+        'power': [18, 20, 15, 10],
+      });
+
+      expect(cfg.antennas.keys.toSet(), {1, 2, 3, 4});
+      expect(cfg.antennas[1]!.enabled, isTrue);
+      expect(cfg.antennas[1]!.power, 18.0);
+      expect(cfg.antennas[2]!.power, 20.0);
+      expect(cfg.antennas[3]!.power, 15.0);
+      expect(cfg.antennas[4]!.power, 10.0);
+    });
+
+    test('legacy antennas without a power list → no power set', () {
+      final cfg = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'antennas': [1, 2],
+      });
+      expect(cfg.antennas.keys.toSet(), {1, 2});
+      expect(cfg.antennas[1]!.power, isNull);
+      expect(cfg.antennas[1]!.enabled, isTrue);
     });
   });
 
@@ -43,9 +99,9 @@ void main() {
         'ip': '192.168.1.50',
         'port': 5084,
         'prevent_duplicates': true,
-        'antennas': [1, 2, 3, 4],
-        'power': [18, 18, 18, 18],
-        'mask': '',
+        'antennas': {
+          '1': {'enabled': true, 'power': 18},
+        },
       }).toReaderConfig();
 
       expect(reader.vendor, ReaderVendor.sensormaticIdx4000);
@@ -54,36 +110,21 @@ void main() {
       expect(reader.preventDuplicates, isTrue);
     });
 
-    test('converts 1-based antenna ports to a bitmask (bit 0 = antenna 1)', () {
-      const base = KioskRfidConfig(vendor: 'Sensormatic IDX-4000', ip: 'x');
+    test('antennas map passes through to ReaderConfig unchanged', () {
+      final reader = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'antennas': {
+          '1': {'enabled': true, 'power': 5, 'rssi_threshold': -60},
+          '4': {'enabled': false},
+        },
+      }).toReaderConfig();
 
-      // [1,2,3,4] → 0b1111 = 0xF
-      expect(
-        base.copyWithAntennas(const [1, 2, 3, 4]).toReaderConfig().antennaMask,
-        0xF,
-      );
-      // [1] → 0b0001
-      expect(
-        base.copyWithAntennas(const [1]).toReaderConfig().antennaMask,
-        0x1,
-      );
-      // [2,4] → 0b1010 = 0xA
-      expect(
-        base.copyWithAntennas(const [2, 4]).toReaderConfig().antennaMask,
-        0xA,
-      );
-    });
-
-    test('empty antennas → all antennas (0xFFFF)', () {
-      const cfg = KioskRfidConfig(vendor: 'Sensormatic IDX-4000', ip: 'x');
-      expect(cfg.toReaderConfig().antennaMask, 0xFFFF);
-    });
-
-    test('power list collapses to the max dBm; empty → 30.0 default', () {
-      const base = KioskRfidConfig(vendor: 'Sensormatic IDX-4000', ip: 'x');
-      expect(base.copyWithPower(const [18, 20, 15]).toReaderConfig().txPowerDbm,
-          20.0);
-      expect(base.toReaderConfig().txPowerDbm, 30.0);
+      expect(reader.antennas.keys.toSet(), {1, 4});
+      expect(reader.antennas[1]!.power, 5.0);
+      expect(reader.antennas[1]!.rssiThreshold, -60);
+      expect(reader.antennas[4]!.enabled, isFalse);
+      expect(reader.enabledAntennas, [1]);
     });
 
     test('port defaults to 5084 when null', () {
@@ -96,28 +137,111 @@ void main() {
       expect(cfg.toReaderConfig().vendor, ReaderVendor.values.first);
     });
   });
-}
 
-/// Small helpers to vary a single list field in the mapping tests without a
-/// full copyWith on the production model.
-extension on KioskRfidConfig {
-  KioskRfidConfig copyWithAntennas(List<int> antennas) => KioskRfidConfig(
-        vendor: vendor,
-        ip: ip,
-        port: port,
-        preventDuplicates: preventDuplicates,
-        antennas: antennas,
-        power: power,
-        mask: mask,
-      );
+  group('ReaderConfig.toChannelMap — antennas payload', () {
+    test('serializes antennas as a string-keyed map for the channel', () {
+      final reader = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'antennas': {
+          '1': {'enabled': true, 'power': 5, 'rssi_threshold': -60},
+          '2': {'enabled': false},
+        },
+      }).toReaderConfig();
 
-  KioskRfidConfig copyWithPower(List<int> power) => KioskRfidConfig(
-        vendor: vendor,
-        ip: ip,
-        port: port,
-        preventDuplicates: preventDuplicates,
-        antennas: antennas,
-        power: power,
-        mask: mask,
-      );
+      final map = reader.toChannelMap();
+      final antennas = map['antennas'] as Map;
+      expect(antennas.keys.toSet(), {'1', '2'});
+      final a1 = antennas['1'] as Map;
+      expect(a1['enabled'], isTrue);
+      expect(a1['power'], 5.0);
+      expect(a1['rssiThreshold'], -60);
+      final a2 = antennas['2'] as Map;
+      expect(a2['enabled'], isFalse);
+      expect(a2.containsKey('power'), isFalse);
+    });
+
+    test('mask parses into epcFilter and rides the channel payload', () {
+      final reader = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'mask': '30',
+      }).toReaderConfig();
+
+      expect(reader.epcFilter, isNotNull);
+      expect(reader.epcFilter!.pattern, '30');
+      final map = reader.toChannelMap();
+      expect(map['epcFilter'], {'bitOffset': 32, 'pattern': '30'});
+    });
+
+    test('empty mask → null epcFilter (channel sends null)', () {
+      final reader = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'mask': '',
+      }).toReaderConfig();
+
+      expect(reader.epcFilter, isNull);
+      expect(reader.toChannelMap()['epcFilter'], isNull);
+    });
+  });
+
+  group('KioskRfidConfig — singulation (session/target)', () {
+    test('parses the nested singulation object', () {
+      final cfg = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'singulation': {'session': 2, 'target': 'single', 'tag_population': 30},
+      });
+      expect(cfg.singulation.session, 2);
+      expect(cfg.singulation.target, SingulationTarget.single);
+      expect(cfg.singulation.tagPopulation, 30);
+    });
+
+    test('defaults to the cart profile (S0 + dual) when absent', () {
+      final cfg = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+      });
+      expect(cfg.singulation, SingulationSettings.cartDefault);
+      expect(cfg.singulation.session, 0);
+      expect(cfg.singulation.target, SingulationTarget.dual);
+    });
+
+    test('round-trips through toJson', () {
+      final cfg = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'singulation': {'session': 1, 'target': 'dual'},
+      });
+      expect(KioskRfidConfig.fromJson(cfg.toJson()), cfg);
+    });
+
+    test('maps through to ReaderConfig and onto the channel payload', () {
+      final reader = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+        'singulation': {'session': 3, 'target': 'single'},
+      }).toReaderConfig();
+
+      expect(reader.singulation.session, 3);
+      expect(reader.singulation.target, SingulationTarget.single);
+      expect(reader.toChannelMap()['singulation'], {
+        'session': 3,
+        'target': 'single',
+      });
+    });
+
+    test('default config still emits a singulation channel payload (S0/dual)',
+        () {
+      final reader = KioskRfidConfig.fromJson(const {
+        'vendor': 'Sensormatic IDX-4000',
+        'ip': 'x',
+      }).toReaderConfig();
+      expect(reader.toChannelMap()['singulation'], {
+        'session': 0,
+        'target': 'dual',
+      });
+    });
+  });
 }

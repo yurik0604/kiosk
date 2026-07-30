@@ -102,38 +102,144 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
+    // The reader is offline, errored, or was disconnected → the kiosk can't
+    // scan, so block the cart with an "out of service" overlay until it
+    // recovers. `connecting` is intentionally NOT included (transient).
+    final outOfService = ref.watch(
+      rfidReaderControllerProvider.select((s) => s.status.isOutOfService),
+    );
 
     return PopScope(
       canPop: false,
       child: IdleTimeoutDetector(
         // Pause idle tracking while the warning modal is up — the modal owns
-        // its own timer at that point.
-        enabled: !_warningOpen,
+        // its own timer at that point. Also paused while out of service: the
+        // overlay owns the screen and its own "back to home" action.
+        enabled: !_warningOpen && !outOfService,
         timeout: _idleTimeout,
         onTimeout: _onIdleTimeout,
         child: Scaffold(
           body: SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                _Header(
-                  itemCount: session.itemCount,
-                  onSimulateScan: () {
-                    HapticFeedback.lightImpact();
-                    ref.read(sessionControllerProvider.notifier).simulateScan();
-                  },
+                Column(
+                  children: [
+                    _Header(
+                      itemCount: session.itemCount,
+                      onSimulateScan: () {
+                        HapticFeedback.lightImpact();
+                        ref
+                            .read(sessionControllerProvider.notifier)
+                            .simulateScan();
+                      },
+                    ),
+                    Expanded(
+                      child: session.isEmpty
+                          ? const _EmptyState()
+                          : _ProductList(items: session.items),
+                    ),
+                    _Footer(
+                      total: session.total,
+                      subtotal: session.subtotalBeforeMemberDiscount,
+                      memberDiscountPct: session.memberDiscountPct,
+                      memberDiscountAmount: session.memberDiscountAmount,
+                      isEmpty: session.isEmpty,
+                      itemCount: session.itemCount,
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: session.isEmpty
-                      ? const _EmptyState()
-                      : _ProductList(items: session.items),
+                if (outOfService)
+                  _OutOfServiceOverlay(
+                    onBackToHome: () {
+                      ref.read(sessionControllerProvider.notifier).reset();
+                      context.go(AppRoutes.home);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen blocking overlay shown when the RFID reader is out of service
+/// (offline / errored / disconnected). It absorbs all touches so the cart
+/// underneath can't be interacted with, and offers a single "back to home"
+/// escape so a shopper isn't stranded at a dead kiosk.
+class _OutOfServiceOverlay extends StatelessWidget {
+  const _OutOfServiceOverlay({required this.onBackToHome});
+
+  final VoidCallback onBackToHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+
+    return Positioned.fill(
+      // AbsorbPointer isn't needed: an opaque, full-bleed tappable surface
+      // already swallows every touch that would reach the cart below.
+      child: ColoredBox(
+        color: scheme.scrim.withValues(alpha: 0.72),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(KioskTokens.spaceXL),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 140,
+                  height: 140,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.report_gmailerrorred_rounded,
+                    size: 88,
+                    color: scheme.onErrorContainer,
+                  ),
                 ),
-                _Footer(
-                  total: session.total,
-                  subtotal: session.subtotalBeforeMemberDiscount,
-                  memberDiscountPct: session.memberDiscountPct,
-                  memberDiscountAmount: session.memberDiscountAmount,
-                  isEmpty: session.isEmpty,
-                  itemCount: session.itemCount,
+                const SizedBox(height: KioskTokens.spaceXL),
+                Text(
+                  l10n.outOfServiceTitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: KioskTokens.spaceL),
+                Text(
+                  l10n.outOfServiceBody,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.92),
+                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: KioskTokens.spaceXXL),
+                FilledButton.tonalIcon(
+                  onPressed: onBackToHome,
+                  icon: const Icon(Icons.home_rounded, size: 28),
+                  label: Text(
+                    l10n.backToHome.toUpperCase(),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KioskTokens.spaceXL,
+                      vertical: KioskTokens.spaceL,
+                    ),
+                  ),
                 ),
               ],
             ),

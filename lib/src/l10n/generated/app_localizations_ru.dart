@@ -83,6 +83,16 @@ class AppLocalizationsRu extends AppLocalizations {
       'Положите все товары в\nRFID-лоток — они добавятся\nавтоматически.';
 
   @override
+  String get outOfServiceTitle => 'Не работает';
+
+  @override
+  String get outOfServiceBody =>
+      'Касса временно недоступна.\nПожалуйста, обратитесь к сотруднику.';
+
+  @override
+  String get backToHome => 'На главный экран';
+
+  @override
   String get simulateScan => 'Имитация сканирования';
 
   @override

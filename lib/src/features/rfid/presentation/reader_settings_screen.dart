@@ -8,12 +8,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/rfid_reader_controller.dart';
+import '../domain/antenna_settings.dart';
 import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
 import '../domain/reader_vendor.dart';
 import '../domain/rfid_tag.dart';
+import '../domain/singulation_settings.dart';
 
 class ReaderSettingsScreen extends ConsumerStatefulWidget {
   const ReaderSettingsScreen({super.key});
@@ -23,19 +25,69 @@ class ReaderSettingsScreen extends ConsumerStatefulWidget {
       _ReaderSettingsScreenState();
 }
 
+/// Mutable per-antenna form state backing one antenna row. Holds text
+/// controllers for power/RSSI plus the enabled toggle; converts to/from
+/// [AntennaSettings].
+class _AntennaFormState {
+  _AntennaFormState({
+    required this.port,
+    required this.enabled,
+    required String power,
+    required String rssiThreshold,
+  })  : powerCtrl = TextEditingController(text: power),
+        rssiCtrl = TextEditingController(text: rssiThreshold);
+
+  final int port;
+  bool enabled;
+  final TextEditingController powerCtrl;
+  final TextEditingController rssiCtrl;
+
+  factory _AntennaFormState.from(int port, AntennaSettings? s) {
+    return _AntennaFormState(
+      port: port,
+      enabled: s?.enabled ?? true,
+      power: s?.power != null ? s!.power!.toStringAsFixed(0) : '',
+      rssiThreshold: s?.rssiThreshold?.toString() ?? '',
+    );
+  }
+
+  /// Null when disabled AND no values set — so we don't emit empty antennas.
+  AntennaSettings toSettings() {
+    return AntennaSettings(
+      enabled: enabled,
+      power: double.tryParse(powerCtrl.text.trim()),
+      rssiThreshold: int.tryParse(rssiCtrl.text.trim()),
+    );
+  }
+
+  void dispose() {
+    powerCtrl.dispose();
+    rssiCtrl.dispose();
+  }
+}
+
 class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _hostCtrl;
   late final TextEditingController _portCtrl;
-  late final TextEditingController _powerCtrl;
-  late final TextEditingController _antennaMaskCtrl;
   late final TextEditingController _readMsCtrl;
   late final TextEditingController _idleMsCtrl;
+
+  /// Number of antenna ports shown in the per-antenna editor. The IDX-4000 has
+  /// four RF ports (RF1–RF4); other readers clamp unused ports on the native
+  /// side.
+  static const int _antennaPorts = 4;
+
+  /// Per-antenna form state, index-aligned to ports 1.._antennaPorts.
+  late final List<_AntennaFormState> _antennas;
+
   ReaderVendor _vendor = ReaderVendor.sensormaticIdx4000;
   bool _preventDuplicates = true;
   bool _cartActivationEnabled = false;
   DutyCycleMode _dutyCycleMode = DutyCycleMode.host;
   bool _rereadOnCycle = true;
+  int _session = SingulationSettings.defaultSession;
+  SingulationTarget _target = SingulationTarget.dual;
   bool _saving = false;
 
   /// Debug capture of raw reads from the reader's tag events. Newest first,
@@ -57,14 +109,16 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     _vendor = current?.vendor ?? ReaderVendor.sensormaticIdx4000;
     _hostCtrl = TextEditingController(text: current?.host ?? '');
     _portCtrl = TextEditingController(text: '${current?.port ?? 5084}');
-    _powerCtrl = TextEditingController(
-      text: (current?.txPowerDbm ?? 30.0).toStringAsFixed(1),
-    );
-    _antennaMaskCtrl = TextEditingController(
-      text:
-          '0x${(current?.antennaMask ?? 0xFFFF).toRadixString(16).toUpperCase()}',
-    );
+    final antennas = current?.antennas ?? const {};
+    _antennas = [
+      for (var port = 1; port <= _antennaPorts; port++)
+        _AntennaFormState.from(port, antennas[port]),
+    ];
     _preventDuplicates = current?.preventDuplicates ?? true;
+
+    final singulation = current?.singulation ?? SingulationSettings.cartDefault;
+    _session = singulation.session;
+    _target = singulation.target;
 
     final activation = current?.cartActivation ?? CartActivation.disabled;
     _cartActivationEnabled = activation.cycleActivation;
@@ -79,8 +133,9 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     _debugTagsSub?.cancel();
     _hostCtrl.dispose();
     _portCtrl.dispose();
-    _powerCtrl.dispose();
-    _antennaMaskCtrl.dispose();
+    for (final a in _antennas) {
+      a.dispose();
+    }
     _readMsCtrl.dispose();
     _idleMsCtrl.dispose();
     super.dispose();
@@ -107,13 +162,14 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
-    final mask = _parseHexOrInt(_antennaMaskCtrl.text);
+    final antennas = <int, AntennaSettings>{
+      for (final a in _antennas) a.port: a.toSettings(),
+    };
     final config = ReaderConfig(
       vendor: _vendor,
       host: _hostCtrl.text.trim(),
       port: int.parse(_portCtrl.text.trim()),
-      antennaMask: mask,
-      txPowerDbm: double.parse(_powerCtrl.text.trim()),
+      antennas: antennas,
       preventDuplicates: _preventDuplicates,
       cartActivation: CartActivation(
         cycleActivation: _cartActivationEnabled,
@@ -121,6 +177,10 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
         idleMs: int.tryParse(_idleMsCtrl.text.trim()) ?? 2000,
         mode: _dutyCycleMode,
         rereadOnCycle: _rereadOnCycle,
+      ),
+      singulation: SingulationSettings(
+        session: _session,
+        target: _target,
       ),
     );
     try {
@@ -188,14 +248,6 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     return 'CONNECT';
   }
 
-  int _parseHexOrInt(String input) {
-    final trimmed = input.trim();
-    if (trimmed.toLowerCase().startsWith('0x')) {
-      return int.parse(trimmed.substring(2), radix: 16);
-    }
-    return int.parse(trimmed);
-  }
-
   /// Validate a duty-cycle window (ms): required, positive, sane upper bound.
   String? _validateMs(String? v) {
     final n = int.tryParse((v ?? '').trim());
@@ -259,91 +311,80 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                           const SizedBox(height: KioskTokens.spaceL),
                           _SectionLabel(label: 'Network'),
                           const SizedBox(height: KioskTokens.spaceS),
-                          TextFormField(
-                            controller: _hostCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Host / IP',
-                              hintText: '192.168.1.50',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.url,
-                            textInputAction: TextInputAction.next,
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) {
-                                return 'Required';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: KioskTokens.spaceM),
-                          TextFormField(
-                            controller: _portCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'LLRP Port',
-                              border: OutlineInputBorder(),
-                            ),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: TextFormField(
+                                  controller: _hostCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Host / IP',
+                                    hintText: '192.168.1.50',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  keyboardType: TextInputType.url,
+                                  textInputAction: TextInputAction.next,
+                                  validator: (v) {
+                                    if (v == null || v.trim().isEmpty) {
+                                      return 'Required';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: KioskTokens.spaceM),
+                              Expanded(
+                                flex: 1,
+                                child: TextFormField(
+                                  controller: _portCtrl,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Port',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  validator: (v) {
+                                    final n = int.tryParse(v ?? '');
+                                    if (n == null || n <= 0 || n > 65535) {
+                                      return 'Invalid';
+                                    }
+                                    return null;
+                                  },
+                                ),
+                              ),
                             ],
-                            validator: (v) {
-                              final n = int.tryParse(v ?? '');
-                              if (n == null || n <= 0 || n > 65535) {
-                                return 'Invalid port';
-                              }
-                              return null;
-                            },
                           ),
                           const SizedBox(height: KioskTokens.spaceL),
-                          _SectionLabel(label: 'RF Parameters'),
+                          _SectionLabel(label: 'Antennas'),
+                          const SizedBox(height: KioskTokens.spaceXS),
+                          Text(
+                            _vendorOverridesRf
+                                ? 'Per-antenna power (dBm) and optional RSSI '
+                                      'threshold. Power maps to the reader\'s '
+                                      'power index; the reader clamps to its '
+                                      'range.'
+                                : 'This reader manages RF on its own. These '
+                                      'values are sent but may be ignored.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
                           const SizedBox(height: KioskTokens.spaceS),
-                          TextFormField(
-                            controller: _powerCtrl,
-                            decoration: InputDecoration(
-                              labelText: _vendorOverridesRf
-                                  ? 'Tx Power (dBm) — reader-managed'
-                                  : 'Tx Power (dBm)',
-                              helperText: _vendorOverridesRf
-                                  ? 'This reader ignores LLRP power overrides. Configure on the reader itself.'
-                                  : 'Driver clamps to vendor range',
-                              border: const OutlineInputBorder(),
+                          for (final antenna in _antennas) ...[
+                            _AntennaRow(
+                              state: antenna,
+                              onToggle: (v) =>
+                                  setState(() => antenna.enabled = v),
                             ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            enabled: !_vendorOverridesRf,
-                            validator: (v) {
-                              final n = double.tryParse(v ?? '');
-                              if (n == null || n < 0 || n > 36) {
-                                return 'Enter 0–36 dBm';
-                              }
-                              return null;
-                            },
-                          ),
+                            const SizedBox(height: KioskTokens.spaceS),
+                          ],
                           const SizedBox(height: KioskTokens.spaceM),
-                          TextFormField(
-                            controller: _antennaMaskCtrl,
-                            decoration: InputDecoration(
-                              labelText: _vendorOverridesRf
-                                  ? 'Antenna Mask — reader-managed'
-                                  : 'Antenna Mask',
-                              helperText: _vendorOverridesRf
-                                  ? 'This reader ignores LLRP antenna selection. Configure on the reader itself.'
-                                  : 'Hex (0xFFFF) or decimal; bit 0 = antenna 1',
-                              border: const OutlineInputBorder(),
-                            ),
-                            enabled: !_vendorOverridesRf,
-                            validator: (v) {
-                              try {
-                                final n = _parseHexOrInt(v ?? '');
-                                if (n <= 0) return 'Must be > 0';
-                                return null;
-                              } catch (_) {
-                                return 'Invalid';
-                              }
-                            },
-                          ),
-                          const SizedBox(height: KioskTokens.spaceL),
                           _SectionLabel(label: 'Reporting'),
                           const SizedBox(height: KioskTokens.spaceS),
                           SwitchListTile(
@@ -356,6 +397,81 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                               'List clears on every START INVENTORY.',
                             ),
                             contentPadding: EdgeInsets.zero,
+                          ),
+                          const SizedBox(height: KioskTokens.spaceL),
+                          _SectionLabel(label: 'Singulation'),
+                          const SizedBox(height: KioskTokens.spaceXS),
+                          Text(
+                            'Controls how overlapping antennas share tags. '
+                            'S0 + Dual keeps every antenna re-reading a tag in '
+                            'the bucket; higher sessions let a tag go quiet '
+                            'after the first antenna reads it.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(height: KioskTokens.spaceS),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<int>(
+                                  initialValue: _session,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Session',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: 0,
+                                      child: Text('S0 — re-read (cart)'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 1,
+                                      child: Text('S1 — short'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 2,
+                                      child: Text('S2 — long'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 3,
+                                      child: Text('S3 — long (multi-reader)'),
+                                    ),
+                                  ],
+                                  onChanged: (v) => setState(
+                                    () => _session =
+                                        v ?? SingulationSettings.defaultSession,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: KioskTokens.spaceM),
+                              Expanded(
+                                child: DropdownButtonFormField<SingulationTarget>(
+                                  initialValue: _target,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Target',
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: SingulationTarget.dual,
+                                      child: Text('Dual (cart)'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: SingulationTarget.single,
+                                      child: Text('Single'),
+                                    ),
+                                  ],
+                                  onChanged: (v) => setState(
+                                    () => _target = v ?? SingulationTarget.dual,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: KioskTokens.spaceL),
                           _SectionLabel(label: 'Cart Activation'),
@@ -739,6 +855,93 @@ class _Header extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One antenna's editable row: enable toggle + power (dBm) + RSSI threshold.
+class _AntennaRow extends StatelessWidget {
+  const _AntennaRow({required this.state, required this.onToggle});
+
+  final _AntennaFormState state;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: KioskTokens.spaceM,
+        vertical: KioskTokens.spaceS,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Antenna ${state.port}',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              Switch(
+                value: state.enabled,
+                onChanged: onToggle,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ],
+          ),
+          const SizedBox(width: KioskTokens.spaceM),
+          Expanded(
+            child: TextFormField(
+              controller: state.powerCtrl,
+              enabled: state.enabled,
+              decoration: const InputDecoration(
+                labelText: 'Power (dBm)',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty) return null; // optional → reader default
+                final n = double.tryParse(t);
+                if (n == null || n < 0 || n > 36) return '0–36';
+                return null;
+              },
+            ),
+          ),
+          const SizedBox(width: KioskTokens.spaceS),
+          Expanded(
+            child: TextFormField(
+              controller: state.rssiCtrl,
+              enabled: state.enabled,
+              decoration: const InputDecoration(
+                labelText: 'RSSI ≥ (dBm)',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: const TextInputType.numberWithOptions(
+                signed: true,
+              ),
+              validator: (v) {
+                final t = (v ?? '').trim();
+                if (t.isEmpty) return null; // optional → no threshold
+                final n = int.tryParse(t);
+                if (n == null || n > 0 || n < -100) return '-100–0';
+                return null;
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

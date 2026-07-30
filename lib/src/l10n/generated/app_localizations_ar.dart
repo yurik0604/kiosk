@@ -85,6 +85,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'ضع كل القطع في صندوق\nالـ RFID وسيتم إضافتها\nتلقائياً.';
 
   @override
+  String get outOfServiceTitle => 'خارج الخدمة';
+
+  @override
+  String get outOfServiceBody =>
+      'نقطة الدفع غير متاحة مؤقتاً.\nيرجى التواصل مع أحد الموظفين.';
+
+  @override
+  String get backToHome => 'العودة إلى الصفحة الرئيسية';
+
+  @override
   String get simulateScan => 'محاكاة مسح';
 
   @override

@@ -57,13 +57,52 @@ import java.util.concurrent.TimeUnit
 class LlrpClient(
     private val host: String,
     private val port: Int,
-    private val antennaMask: Int,
-    private val txPowerDbm: Double,
+    private val antennas: List<AntennaSetting>,
+    private val epcFilter: EpcFilterSpec?,
+    private val singulation: SingulationSetting?,
     private val sink: ReaderEventSink,
 ) : LLRPEndpoint {
 
     private val connector = LLRPConnector(this, host, port)
     @Volatile private var closed = false
+
+    /**
+     * Antenna bitmask (bit 0 = antenna 1) derived from the ENABLED antennas.
+     *
+     * Two distinct "empty" cases:
+     *  - No antennas configured at all (empty list) ⇒ 0xFFFF = all antennas
+     *    (reader clamps). This is the "unconfigured / use reader default" case.
+     *  - Antennas configured but every one DISABLED ⇒ 0 = the caller explicitly
+     *    turned everything off; [connect] refuses rather than silently reading
+     *    all. Distinguished from the above by [antennas] being non-empty.
+     */
+    private val antennaMask: Int = run {
+        if (antennas.isEmpty()) return@run 0xFFFF
+        var mask = 0
+        antennas.filter { it.enabled }.forEach { a ->
+            if (a.antennaId in 1..16) mask = mask or (1 shl (a.antennaId - 1))
+        }
+        mask // may be 0 when all configured antennas are disabled — handled at connect
+    }
+
+    /**
+     * Once ADD_ROSPEC has rejected an AntennaConfiguration, stop sending it for
+     * the rest of this connection (fall back to reader-side power) and warn once.
+     */
+    @Volatile private var antennaConfigRejected = false
+
+    /**
+     * Once ADD_ROSPEC has rejected the EPC C1G2Filter, stop sending it (fall
+     * back to no reader-side filter; the app-side filter still applies) and
+     * warn once.
+     */
+    @Volatile private var epcFilterRejected = false
+
+    /**
+     * Once ADD_ROSPEC has rejected the C1G2SingulationControl, stop sending it
+     * (fall back to the reader's own session/target config) and warn once.
+     */
+    @Volatile private var singulationRejected = false
 
     /** Reader capabilities captured at connect; needed to rebuild the ROSpec. */
     private var capabilities: CapabilitiesSummary? = null
@@ -95,6 +134,14 @@ class LlrpClient(
         }
 
         sink.emitStatus(ReaderEventSink.Status.CONNECTED)
+
+        // Explicit "all antennas disabled" (non-empty config, mask 0): refuse
+        // rather than silently reading every antenna. An empty config maps to
+        // 0xFFFF (all) and does not hit this.
+        if (antennas.isNotEmpty() && antennaMask == 0) {
+            try { connector.disconnect() } catch (_: Throwable) {}
+            throw IllegalStateException("No antennas enabled — enable at least one antenna in the reader config.")
+        }
 
         val caps = fetchCapabilitiesAndLog()
         capabilities = caps
@@ -292,16 +339,13 @@ class LlrpClient(
     // --- setup helpers -----------------------------------------------------
 
     /**
-     * Pulls device + regulatory caps so we know the antenna count and (if
-     * the firmware reports it) the actual TransmitPowerLevelTable for a
-     * better dBm→index mapping. The IDX-4000 firmware tested in the field
-     * returns empty responses — that's tolerated and we fall back to a
-     * conservative default.
+     * Pulls device + regulatory caps so we know the antenna count. The IDX-4000
+     * firmware is known to return empty/error caps (no GeneralDeviceCapabilities,
+     * no TransmitPowerLevelTable) — tolerated; we fall back to defaults and map
+     * power without the reader's table (see [mapDbmToIndex]).
      */
     private fun fetchCapabilitiesAndLog(): CapabilitiesSummary {
-        var maxIndex = DEFAULT_POWER_INDEX
         var antennaCount = 1
-        var powerTable: List<Pair<Int, Int>> = emptyList()
 
         queryCaps(GetReaderCapabilitiesRequestedData.General_Device_Capabilities)
             ?.getGeneralDeviceCapabilities()?.let { gen ->
@@ -314,25 +358,22 @@ class LlrpClient(
                 )
             } ?: Log.w(TAG, "reader did not report GeneralDeviceCapabilities")
 
+        // Log the reader's power table if it ever reports one (diagnostic only —
+        // the dBm→index mapping does not depend on it).
         val reg: RegulatoryCapabilities? =
             queryCaps(GetReaderCapabilitiesRequestedData.Regulatory_Capabilities)
                 ?.getRegulatoryCapabilities()
         val uhf: UHFBandCapabilities? = reg?.getUHFBandCapabilities()
-        uhf?.getTransmitPowerLevelTableEntryList()?.let { table ->
-            powerTable = table.mapNotNull { entry ->
+        uhf?.getTransmitPowerLevelTableEntryList()?.takeIf { it.isNotEmpty() }?.let { table ->
+            val entries = table.mapNotNull { entry ->
                 val idx = entry.getIndex()?.toInteger() ?: return@mapNotNull null
                 val cdbm = entry.getTransmitPowerValue()?.toInteger() ?: return@mapNotNull null
-                idx to cdbm
+                "idx=$idx:${cdbm}cdBm"
             }
-            Log.i(TAG, "powerTable: ${powerTable.joinToString(", ") { "idx=${it.first}:${it.second}cdBm" }}")
-            powerTable.maxOfOrNull { it.first }?.let { maxIndex = it }
-        } ?: Log.w(TAG, "reader did not report TransmitPowerLevelTable")
+            Log.i(TAG, "powerTable: ${entries.joinToString(", ")}")
+        } ?: Log.w(TAG, "reader did not report TransmitPowerLevelTable (mapping via 0..$MAX_POWER_INDEX)")
 
-        return CapabilitiesSummary(
-            maxPowerIndex = maxIndex,
-            antennaCount = antennaCount,
-            powerTable = powerTable,
-        )
+        return CapabilitiesSummary(antennaCount = antennaCount)
     }
 
     private fun queryCaps(which: Int): GET_READER_CAPABILITIES_RESPONSE? {
@@ -378,58 +419,141 @@ class LlrpClient(
             val readerMask = (1 shl caps.antennaCount) - 1
             antennaMask and readerMask
         } else antennaMask
-        val powerIndex = mapDbmToIndex(txPowerDbm, caps)
-        // Build a periodic (self-cycling) ROSpec only for NATIVE duty mode;
-        // otherwise the continuous ROSpec (host-mode toggles it, or it just
-        // runs free for continuous read).
         val useNativePeriodic = dutyCycle?.mode == DutyCycle.Mode.NATIVE
+
+        // Optional features, each dropped for the rest of the connection once
+        // the reader has rejected it. Power, filter and singulation fail
+        // independently.
+        val powers = if (antennaConfigRejected) emptyList() else antennaPowerPairs(caps)
+        val filter = if (epcFilterRejected) null else epcFilter
+        val sing = if (singulationRejected) null else singulation
+
         Log.i(
             TAG,
-            "ROSpec: powerDbm=$txPowerDbm → powerIdx=$powerIndex " +
-                "rawMask=0x${antennaMask.toString(16)} effMask=0x${effectiveMask.toString(16)} " +
-                "antennaCount=${caps.antennaCount} " +
+            "ROSpec: antennaPowers=$powers epcFilter=$filter singulation=$sing " +
+                "effMask=0x${effectiveMask.toString(16)} antennaCount=${caps.antennaCount} " +
                 "periodic=$useNativePeriodic",
         )
-        val spec = if (useNativePeriodic) {
+
+        fun build(
+            p: List<Pair<Int, Int>>,
+            f: EpcFilterSpec?,
+            s: SingulationSetting?,
+        ) = if (useNativePeriodic) {
             LlrpRoSpecBuilder.periodicInventory(
                 roSpecId = ROSPEC_ID,
                 antennaMask = effectiveMask,
-                txPowerIndex = powerIndex,
+                antennaPowers = p,
                 readMs = dutyCycle!!.readMs,
                 idleMs = dutyCycle.idleMs,
+                epcFilter = f,
+                singulation = s,
             )
         } else {
             LlrpRoSpecBuilder.continuousInventory(
                 roSpecId = ROSPEC_ID,
                 antennaMask = effectiveMask,
-                txPowerIndex = powerIndex,
+                antennaPowers = p,
+                epcFilter = f,
+                singulation = s,
             )
         }
+
+        // Attempt with all requested features; on rejection, drop the optional
+        // feature(s) one escalation at a time and retry, warning per drop.
+        if (sendAddRoSpec(build(powers, filter, sing)) == StatusCode.M_Success) return
+
+        var retryPowers = powers
+        var retryFilter = filter
+        var retrySing = sing
+        // Drop the EPC filter first (app-side filter is an equivalent fallback),
+        // then per-antenna power (reader-side power is the fallback), then the
+        // Gen2 session/target control (reader's own config is the fallback).
+        if (retryFilter != null) {
+            warnFeatureRejected(
+                "reader-side EPC filter",
+                "app-side filtering still applies",
+                "RF_FILTER_REJECTED",
+            )
+            epcFilterRejected = true
+            retryFilter = null
+            if (retryAddRoSpec(build(retryPowers, retryFilter, retrySing))) return
+        }
+        if (retryPowers.isNotEmpty()) {
+            warnFeatureRejected(
+                "per-antenna power",
+                "using the reader's own configured power",
+                "RF_POWER_REJECTED",
+            )
+            antennaConfigRejected = true
+            retryPowers = emptyList()
+            if (retryAddRoSpec(build(retryPowers, retryFilter, retrySing))) return
+        }
+        if (retrySing != null) {
+            warnFeatureRejected(
+                "Gen2 session/target control",
+                "using the reader's own session config",
+                "RF_SINGULATION_REJECTED",
+            )
+            singulationRejected = true
+            retrySing = null
+            if (retryAddRoSpec(build(retryPowers, retryFilter, retrySing))) return
+        }
+        throw IllegalStateException("ADD_ROSPEC failed after fallbacks")
+    }
+
+    private fun warnFeatureRejected(feature: String, fallback: String, code: String) {
+        Log.w(TAG, "ADD_ROSPEC rejected $feature — retrying without it ($fallback).")
+        sink.emitError(
+            "Reader rejected $feature; $fallback.",
+            code = code,
+            fatal = false,
+        )
+    }
+
+    /** Delete the failed spec (best-effort) then re-send; true on M_Success. */
+    private fun retryAddRoSpec(spec: org.llrp.ltk.generated.parameters.ROSpec): Boolean {
+        try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        return sendAddRoSpec(spec) == StatusCode.M_Success
+    }
+
+    /** Send an ADD_ROSPEC and return the LLRP status code (or -1 on no response). */
+    private fun sendAddRoSpec(spec: org.llrp.ltk.generated.parameters.ROSpec): Int {
         val req = ADD_ROSPEC().apply { setROSpec(spec) }
         val resp = send(req) as? ADD_ROSPEC_RESPONSE
         val llrpStatus = resp?.getLLRPStatus()
-        val statusInt = llrpStatus?.getStatusCode()?.toInteger()
-        if (statusInt != null && statusInt != StatusCode.M_Success) {
-            throw IllegalStateException(
-                "ADD_ROSPEC failed: ${describeLlrpStatus(llrpStatus)}"
-            )
+        val statusInt = llrpStatus?.getStatusCode()?.toInteger() ?: -1
+        if (statusInt != StatusCode.M_Success && llrpStatus != null) {
+            Log.w(TAG, "ADD_ROSPEC status: ${describeLlrpStatus(llrpStatus)}")
         }
+        return statusInt
     }
 
     /**
-     * If the reader reported a power table, pick the entry whose advertised
-     * dBm is closest to the requested value. Otherwise return a conservative
-     * default (1 = lowest valid index per LLRP) and let the reader clamp.
-     *
-     * Power table values are in centi-dBm per LLRP 1.1.
+     * Build (antennaId → powerIndex) pairs for enabled antennas that requested a
+     * power. Returns empty when no antenna requested power (⇒ reader-side power).
      */
-    private fun mapDbmToIndex(dbm: Double, caps: CapabilitiesSummary): Int {
-        if (caps.powerTable.isEmpty()) return DEFAULT_POWER_INDEX
-        val targetCdbm = (dbm * 100).toInt()
-        return caps.powerTable
-            .minByOrNull { kotlin.math.abs(it.second - targetCdbm) }
-            ?.first
-            ?: DEFAULT_POWER_INDEX
+    private fun antennaPowerPairs(caps: CapabilitiesSummary): List<Pair<Int, Int>> {
+        return antennas
+            .filter { it.enabled && it.powerDbm != null }
+            .filter { caps.antennaCount <= 0 || it.antennaId in 1..caps.antennaCount }
+            .map { it.antennaId to mapDbmToIndex(it.powerDbm!!) }
+    }
+
+    /**
+     * Map a requested dBm to a TransmitPower table index.
+     *
+     * The IDX-4000 does NOT report its TransmitPowerLevelTable, so we can't map
+     * from the reader's own table. Instead we map linearly across the reader's
+     * documented power span ([MIN_POWER_DBM]..[MAX_POWER_DBM]) onto the
+     * empirically-verified valid index range 0..[MAX_POWER_INDEX] (see
+     * tools/llrp-probe). The reader clamps further if needed.
+     */
+    private fun mapDbmToIndex(dbm: Double): Int {
+        val clampedDbm = dbm.coerceIn(MIN_POWER_DBM, MAX_POWER_DBM)
+        val fraction = (clampedDbm - MIN_POWER_DBM) / (MAX_POWER_DBM - MIN_POWER_DBM)
+        val index = Math.round(fraction * MAX_POWER_INDEX).toInt()
+        return index.coerceIn(0, MAX_POWER_INDEX)
     }
 
     private fun describeLlrpStatus(
@@ -522,10 +646,7 @@ class LlrpClient(
     class CancelledException : Exception("LLRP connect cancelled")
 
     private data class CapabilitiesSummary(
-        val maxPowerIndex: Int,
         val antennaCount: Int,
-        /** (index, centi-dBm) pairs from the reader, in declaration order. */
-        val powerTable: List<Pair<Int, Int>>,
     )
 
     companion object {
@@ -534,7 +655,13 @@ class LlrpClient(
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val TRANSACT_TIMEOUT_MS = 8_000
         private const val KEEPALIVE_MS = 10_000L
-        private const val DEFAULT_POWER_INDEX = 1
+
+        // dBm→index mapping (reader reports no power table). The IDX platform
+        // documents a 0–30 dBm port range; the verified-valid TransmitPower
+        // index range is 0..64 (live LLRP probe — see tools/llrp-probe).
+        private const val MIN_POWER_DBM = 0.0
+        private const val MAX_POWER_DBM = 30.0
+        private const val MAX_POWER_INDEX = 64
 
         private val isoFormatter = object : ThreadLocal<SimpleDateFormat>() {
             override fun initialValue(): SimpleDateFormat {

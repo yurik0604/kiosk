@@ -81,6 +81,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Place all your items in the\nRFID bin and they will be\nadded automatically.';
 
   @override
+  String get outOfServiceTitle => 'Out of service';
+
+  @override
+  String get outOfServiceBody =>
+      'This checkout is temporarily unavailable.\nPlease contact a member of staff.';
+
+  @override
+  String get backToHome => 'Back to home';
+
+  @override
   String get simulateScan => 'Simulate Scan';
 
   @override

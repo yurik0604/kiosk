@@ -36,4 +36,16 @@ extension ReaderStatusX on ReaderStatus {
       this == ReaderStatus.connected || this == ReaderStatus.idle;
 
   bool get canStop => this == ReaderStatus.reading;
+
+  /// Whether the reader is in a terminal non-working state that makes the kiosk
+  /// unusable for self-checkout: no transport ([offline]), a failed/crashed
+  /// operation ([error]), or a shut-down transport ([disconnected]).
+  ///
+  /// [connecting] is deliberately excluded — it's transient, so the cart shows
+  /// the normal UI while the reader comes up rather than flashing "out of
+  /// service".
+  bool get isOutOfService =>
+      this == ReaderStatus.offline ||
+      this == ReaderStatus.error ||
+      this == ReaderStatus.disconnected;
 }

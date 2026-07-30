@@ -10,11 +10,40 @@ and the **LLRP protocol version**.
 > concepts** defined by the GS1 Gen2 spec (Impinj documents them most
 > thoroughly). Your reader exposes the same standard knobs.
 
-> **Where these are set:** In this codebase these are **reader-side settings**.
-> The IDX-4000 firmware *rejects* LLRP overrides of power/session
-> (`M_ParameterError` / `M_OverflowParameter`) — see the comments in
-> [`LlrpRoSpecBuilder.kt`](../../android/app/src/main/kotlin/com/example/kiosk/kiosk/rfid/vendors/sensormatic/LlrpRoSpecBuilder.kt).
-> Configure them on the reader's own web UI, not from the app.
+> **Per-antenna TX power IS settable over LLRP — verified.** A live LLRP probe
+> against the reader (2026-07-28, using the same `ltkjava` the app uses)
+> confirmed the IDX-4000 **accepts** per-antenna power via
+> `AntennaConfiguration → RFTransmitter{ TransmitPower }` inside the
+> `InventoryParameterSpec`. See [`tools/llrp-probe/README.md`](../../tools/llrp-probe/README.md).
+> Two rules make it work:
+> 1. **`ChannelIndex` and `HopTableID` must be `0`** (reader manages hopping).
+>    Non-zero values are what previously caused `M_ParameterError` — the old
+>    "firmware rejects power" claim was an untested assumption.
+> 2. **`TransmitPower` is a table INDEX, not dBm.** The reader does not report
+>    its `TransmitPowerLevelTable`, but the empirically-valid index range is
+>    **0–64**; the driver maps dBm→index linearly over 0–30 dBm and clamps.
+>
+> The app now sends per-antenna power from `rfid_config.antennas` (see below).
+
+> **Gen2 session + target ARE pushed over LLRP.** The app sends a
+> `C1G2SingulationControl` (session 0–3) inside the all-antennas
+> `C1G2InventoryCommand`, from `rfid_config.singulation` (`{ session, target }`).
+> Default is **S0 + dual target** (the cart profile). This is what makes several
+> **overlapping** antennas over one bucket all keep reporting a tag: under a
+> long-persistence session the first antenna to read a tag flips its Gen2
+> inventoried flag to **B** and the tag goes quiet, so the other antennas seem
+> "inactive"; **S0** reverts B→A immediately and **dual** (state-unaware) lets the
+> reader keep re-reading, so every antenna sees the tag. If a reader/firmware
+> rejects the singulation control, the driver falls back to the reader's own
+> session config and warns (`RF_SINGULATION_REJECTED`). **RF-mode** remains a
+> reader-side web-UI setting.
+>
+> **Multi-antenna note:** listing multiple antennas in one `AISpec` with a `Null`
+> stop trigger is the spec-correct way to inventory them all — per LLRP §6.1/§10.2.2
+> the reader runs N×M antenna inventory operations across every listed antenna
+> (the *order/dwell* is reader-defined, but not *whether* they run). "Only one
+> antenna reads" is a **session/overlap** effect (above), not an AISpec-structure
+> problem.
 
 ---
 
@@ -167,6 +196,42 @@ read-only cart inventory.
 > differently from Impinj's table.
 
 ---
+
+## 5. Reader-side EPC filter (`mask`) — drop non-matching tags at the reader
+
+The `rfid_config.mask` field configures an **LLRP `C1G2Filter`**: the reader
+matches a bit pattern against each tag's EPC memory and **drops non-matching
+tags before reporting them** — saving RF airtime and host CPU. This is a coarse,
+air-protocol bit match; it is *complementary* to the app-side prefix/barcode
+filter (`group_filter_step`), which decodes the EPC and matches GS1 company
+prefixes precisely.
+
+**Format of the `mask` string:**
+
+| Value | Meaning |
+|---|---|
+| `""` (empty) | No reader-side filter. |
+| `"0x30"` | Match hex `0x30` at the default offset (bit 32 = start of EPC data). Keeps only tags whose EPC begins with `0x30` (SGTIN-96 header). |
+| `"48:0x0614141"` | Match hex `0614141` starting at bit offset 48. |
+
+- The **`0x` prefix is the expected syntax** (how filters are conventionally
+  written) but optional — bare hex (`"30"`) is also accepted.
+- The pattern is **nibble-aligned**; its bit length = `hex.length × 4`.
+- **Offset 32** is the default because the first 32 bits of the EPC bank are the
+  CRC (16) + PC (16) words; EPC data starts at bit 32.
+
+**Mixed GS1 encodings caveat:** a single `C1G2Filter` matches ONE contiguous bit
+pattern, and multiple filters combine as **AND** (not OR). There is no single
+short prefix that means "any GS1 scheme," and the company prefix sits at
+different offsets in SGTIN-96 vs SGTIN-198. So for mixed encodings, pick the
+mask that fits your **dominant** encoding and let the app-side filter do the
+precise, multi-standard merchandise matching. Don't rely on the reader mask
+alone to allow *all* your encodings.
+
+**Fallback:** if the reader ever rejects the `C1G2Filter`, the driver retries
+without it (app-side filtering still applies) and emits an `RF_FILTER_REJECTED`
+warning. Verified against this reader: the IDX-4000 accepts the
+`AntennaConfiguration` that carries the filter (same path as per-antenna power).
 
 ## Sources
 

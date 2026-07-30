@@ -150,9 +150,25 @@ class RfidReaderController extends Notifier<RfidReaderState> {
   /// Start inventory. When [activation] is omitted, the current config's
   /// [ReaderConfig.cartActivation] is used; pass [CartActivation.disabled] to
   /// force a continuous read regardless of config.
-  Future<void> startInventory([CartActivation? activation]) {
+  ///
+  /// A failed/crashed start is surfaced as [ReaderStatus.error] with the failure
+  /// in [RfidReaderState.lastError] instead of propagating as an unhandled async
+  /// error, so the cart can show an "out of service" state. The native driver
+  /// may also emit its own error event; either path lands on `error`.
+  Future<void> startInventory([CartActivation? activation]) async {
+    final reader = _reader;
+    if (reader == null) return;
     final effective = activation ?? state.config?.cartActivation;
-    return _reader?.startInventory(effective) ?? Future.value();
+    try {
+      await reader.startInventory(effective);
+    } catch (e, st) {
+      AppLogger.instance
+          .e('RFID startInventory failed', error: e, stackTrace: st);
+      state = state.copyWith(
+        status: ReaderStatus.error,
+        lastError: e.toString(),
+      );
+    }
   }
 
   Future<void> stopInventory() => _reader?.stopInventory() ?? Future.value();

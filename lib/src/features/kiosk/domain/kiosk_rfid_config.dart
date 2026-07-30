@@ -1,22 +1,36 @@
+import '../../rfid/domain/antenna_settings.dart';
 import '../../rfid/domain/cart_activation.dart';
+import '../../rfid/domain/epc_filter.dart';
 import '../../rfid/domain/reader_config.dart';
 import '../../rfid/domain/reader_vendor.dart';
+import '../../rfid/domain/singulation_settings.dart';
 
 /// RFID reader configuration carried on a [Kiosk] (`rfid_config`).
 ///
-/// Mirrors the backend `rfid_config` JSON exactly (see the `Kiosks` swagger
-/// endpoint). `antennas` and `power` are index-aligned lists: `power[i]` is the
-/// transmit power (dBm) for antenna port `antennas[i]`.
+/// Mirrors the backend `rfid_config` JSON. `antennas` is a map keyed by the
+/// antenna port number (as a string, per JSON) → per-antenna settings:
+///
+/// ```json
+/// "antennas": {
+///   "1": { "enabled": true, "power": 5,  "rssi_threshold": -60 },
+///   "2": { "enabled": true, "power": 18 },
+///   "3": { "enabled": false }
+/// }
+/// ```
+///
+/// The legacy shape — a flat `antennas: [1,2,3,4]` list with an index-aligned
+/// `power: [..]` list — is still accepted on read for backward compatibility
+/// (see [_parseAntennas]); output always uses the map shape.
 class KioskRfidConfig {
   const KioskRfidConfig({
     this.vendor = '',
     this.ip = '',
     this.port,
     this.preventDuplicates = false,
-    this.antennas = const [],
-    this.power = const [],
+    this.antennas = const {},
     this.mask = '',
     this.cartActivation = CartActivation.disabled,
+    this.singulation = SingulationSettings.cartDefault,
   });
 
   /// Reader vendor/model, e.g. `Sensormatic IDX-4000`, `Keonn AdvanReader-160`.
@@ -32,11 +46,8 @@ class KioskRfidConfig {
   /// When true the reader suppresses repeat EPCs within an inventory run.
   final bool preventDuplicates;
 
-  /// Enabled antenna ports for the vendor, e.g. `[1, 2, 3, 4]`.
-  final List<int> antennas;
-
-  /// Per-antenna transmit power in dBm, index-aligned to [antennas].
-  final List<int> power;
+  /// Per-antenna settings keyed by 1-based antenna port number.
+  final Map<int, AntennaSettings> antennas;
 
   /// EPC mask filter string. Empty when no mask is applied.
   final String mask;
@@ -44,6 +55,11 @@ class KioskRfidConfig {
   /// Periodic read/idle "cart activation" duty cycle. Parsed from the nested
   /// `cart_activation` object in `rfid_config`; disabled when absent.
   final CartActivation cartActivation;
+
+  /// Gen2 singulation (session + target). Parsed from the nested `singulation`
+  /// object in `rfid_config`; defaults to the cart profile (S0 + dual) when
+  /// absent so overlapping antennas all keep reporting a tag.
+  final SingulationSettings singulation;
 
   bool get isConfigured => vendor.isNotEmpty && ip.isNotEmpty;
 
@@ -54,12 +70,16 @@ class KioskRfidConfig {
       ip: json['ip'] as String? ?? '',
       port: (json['port'] as num?)?.toInt(),
       preventDuplicates: json['prevent_duplicates'] as bool? ?? false,
-      antennas: _intList(json['antennas']),
-      power: _intList(json['power']),
+      antennas: _parseAntennas(json['antennas'], json['power']),
       mask: json['mask'] as String? ?? '',
       cartActivation: activationJson is Map<String, dynamic>
           ? CartActivation.fromJson(activationJson)
           : CartActivation.disabled,
+      singulation: json['singulation'] is Map<String, dynamic>
+          ? SingulationSettings.fromJson(
+              json['singulation'] as Map<String, dynamic>,
+            )
+          : SingulationSettings.cartDefault,
     );
   }
 
@@ -69,66 +89,84 @@ class KioskRfidConfig {
       'ip': ip,
       'port': port,
       'prevent_duplicates': preventDuplicates,
-      'antennas': antennas,
-      'power': power,
+      'antennas': {
+        for (final e in antennas.entries) e.key.toString(): e.value.toJson(),
+      },
       'mask': mask,
       'cart_activation': cartActivation.toJson(),
+      'singulation': singulation.toJson(),
     };
   }
 
-  static List<int> _intList(dynamic raw) {
-    if (raw is! List) return const [];
-    return raw
-        .whereType<num>()
-        .map((n) => n.toInt())
-        .toList(growable: false);
+  /// Parse the `antennas` field into a port→settings map, accepting either the
+  /// current map shape or the legacy `[antennas]` + `[power]` list pair.
+  ///
+  /// - Map shape: `{ "1": {enabled, power, rssi_threshold}, ... }`.
+  /// - Legacy shape: `antennas: [1,2,3,4]` (enabled ports) with an
+  ///   index-aligned `power: [..]` list; each listed port becomes enabled with
+  ///   its aligned power (if present).
+  static Map<int, AntennaSettings> _parseAntennas(
+    dynamic antennasRaw,
+    dynamic powerRaw,
+  ) {
+    if (antennasRaw is Map) {
+      final out = <int, AntennaSettings>{};
+      antennasRaw.forEach((key, value) {
+        final port = int.tryParse(key.toString());
+        if (port == null) return;
+        if (value is Map) {
+          out[port] = AntennaSettings.fromJson(
+            value.map((k, v) => MapEntry(k.toString(), v)),
+          );
+        }
+      });
+      return out;
+    }
+    // Legacy list shape.
+    if (antennasRaw is List) {
+      final powers = powerRaw is List
+          ? powerRaw.whereType<num>().map((n) => n.toDouble()).toList()
+          : const <double>[];
+      final out = <int, AntennaSettings>{};
+      var i = 0;
+      for (final entry in antennasRaw) {
+        if (entry is num) {
+          final port = entry.toInt();
+          out[port] = AntennaSettings(
+            enabled: true,
+            power: i < powers.length ? powers[i] : null,
+          );
+        }
+        i++;
+      }
+      return out;
+    }
+    return const {};
   }
 
   /// Map this server config onto the app's runtime [ReaderConfig] (the shape the
   /// native driver and settings screen consume).
   ///
-  /// Conversions:
-  /// - [vendor] (label, e.g. `"Sensormatic IDX-4000"`) → [ReaderVendor] by
-  ///   display name, defaulting to the first vendor when unknown/empty.
+  /// - [vendor] (label) → [ReaderVendor] by display name, defaulting to the
+  ///   first vendor when unknown/empty.
   /// - [ip] → `host`, [port] → `port` (5084 when null).
-  /// - [antennas] ports (`[1, 2, 3, 4]`, bit 0 = antenna 1) → the `antennaMask`
-  ///   bitmask; empty → `0xFFFF` (all antennas).
-  /// - [power] (per-antenna dBm) → a single `txPowerDbm`, taking the max of the
-  ///   list; empty → 30.0.
+  /// - [antennas] passes through unchanged (already port→settings).
   /// - [preventDuplicates] passes through.
-  ///
-  /// [mask] (EPC filter) has no counterpart in [ReaderConfig] today and is not
-  /// carried through.
+  /// - [mask] → parsed into an [EpcFilter] (reader-side C1G2Filter); invalid or
+  ///   empty ⇒ no reader-side filter.
   ReaderConfig toReaderConfig() {
-    final resolvedVendor = ReaderVendor.fromDisplayName(vendor) ??
-        ReaderVendor.values.first;
+    final resolvedVendor =
+        ReaderVendor.fromDisplayName(vendor) ?? ReaderVendor.values.first;
     return ReaderConfig(
       vendor: resolvedVendor,
       host: ip,
       port: port ?? 5084,
-      antennaMask: _antennasToMask(antennas),
-      txPowerDbm: _powerToDbm(power),
+      antennas: antennas,
       preventDuplicates: preventDuplicates,
       cartActivation: cartActivation,
+      epcFilter: EpcFilter.tryParse(mask),
+      singulation: singulation,
     );
-  }
-
-  /// Convert a list of 1-based antenna ports to a bitmask (bit 0 = antenna 1).
-  /// Empty → `0xFFFF` (all antennas; the vendor clamps to its real count).
-  static int _antennasToMask(List<int> antennas) {
-    if (antennas.isEmpty) return 0xFFFF;
-    var mask = 0;
-    for (final port in antennas) {
-      if (port >= 1 && port <= 16) mask |= 1 << (port - 1);
-    }
-    return mask == 0 ? 0xFFFF : mask;
-  }
-
-  /// Collapse the per-antenna power list to a single dBm value (the max, so the
-  /// strongest configured antenna is honored). Empty → 30.0.
-  static double _powerToDbm(List<int> power) {
-    if (power.isEmpty) return 30.0;
-    return power.reduce((a, b) => a > b ? a : b).toDouble();
   }
 
   @override
@@ -138,10 +176,10 @@ class KioskRfidConfig {
       other.ip == ip &&
       other.port == port &&
       other.preventDuplicates == preventDuplicates &&
-      _listEquals(other.antennas, antennas) &&
-      _listEquals(other.power, power) &&
+      _antennasEqual(other.antennas, antennas) &&
       other.mask == mask &&
-      other.cartActivation == cartActivation;
+      other.cartActivation == cartActivation &&
+      other.singulation == singulation;
 
   @override
   int get hashCode => Object.hash(
@@ -149,16 +187,26 @@ class KioskRfidConfig {
         ip,
         port,
         preventDuplicates,
-        Object.hashAll(antennas),
-        Object.hashAll(power),
+        Object.hashAll([
+          for (final e in _sortedEntries(antennas)) ...[e.key, e.value],
+        ]),
         mask,
         cartActivation,
+        singulation,
       );
 
-  static bool _listEquals(List<int> a, List<int> b) {
+  static List<MapEntry<int, AntennaSettings>> _sortedEntries(
+    Map<int, AntennaSettings> m,
+  ) =>
+      m.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+
+  static bool _antennasEqual(
+    Map<int, AntennaSettings> a,
+    Map<int, AntennaSettings> b,
+  ) {
     if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
     }
     return true;
   }
