@@ -59,33 +59,53 @@ class AuthedApiClient {
     }
   }
 
-  Future<Map<String, String>> _headers() async {
+  /// Build request headers. [tokenOverride] forces a specific bearer token
+  /// (used on a post-refresh retry); otherwise the stored access token is read.
+  Future<Map<String, String>> _headers({String? tokenOverride}) async {
     final headers = <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json',
     };
-    final token = await _authService.readToken();
-    final access = token?.accessToken;
+    final access =
+        tokenOverride ?? (await _authService.readToken())?.accessToken;
     if (access != null && access.isNotEmpty) {
       headers['Authorization'] = 'Bearer $access';
     }
     return headers;
   }
 
-  /// Authenticated GET. [path] is a relative API path (joined with the base URL
-  /// via [AppConfig.apiUrl]) or an absolute URL.
+  /// Authenticated GET with transparent refresh-on-401. [path] is a relative
+  /// API path (joined with the base URL via [AppConfig.apiUrl]) or an absolute
+  /// URL.
+  ///
+  /// On a 401 the stored refresh token is used to mint a fresh access token
+  /// (once, single-flight via [AuthService.refreshAccessToken]) and the request
+  /// is retried a single time. If the refresh fails the session is ended by
+  /// [AuthService] and the original 401 is returned so the caller still sees it.
   Future<http.Response> get(
     String path, {
     String? tenantSlug,
     Duration? timeout,
   }) async {
-    final base =
-        path.startsWith('http') ? path : AppConfig.apiUrl(path);
+    final base = path.startsWith('http') ? path : AppConfig.apiUrl(path);
     final url = buildTenantUrl(base, tenantSlug);
+    final uri = Uri.parse(url);
+    final effectiveTimeout = timeout ?? AppConfig.apiTimeout;
+
     _log.d('GET $url');
+    final response = await _client
+        .get(uri, headers: await _headers())
+        .timeout(effectiveTimeout);
+
+    if (response.statusCode != 401) return response;
+
+    _log.i('GET $url → 401; attempting token refresh + retry');
+    final refreshed = await _authService.refreshAccessToken();
+    if (refreshed == null) return response; // refresh failed → surface the 401
+
     return _client
-        .get(Uri.parse(url), headers: await _headers())
-        .timeout(timeout ?? AppConfig.apiTimeout);
+        .get(uri, headers: await _headers(tokenOverride: refreshed.accessToken))
+        .timeout(effectiveTimeout);
   }
 
   /// Downloads a file directly to disk via streaming — no full-memory buffering.

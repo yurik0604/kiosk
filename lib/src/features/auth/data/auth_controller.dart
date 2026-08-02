@@ -15,8 +15,20 @@ final authServiceProvider = Provider<AuthService>((ref) {
 });
 
 class AuthController extends Notifier<AuthStateData> {
+  StreamSubscription<void>? _sessionExpiredSub;
+
   @override
-  AuthStateData build() => const AuthStateData.unknown();
+  AuthStateData build() {
+    // Reset to login whenever the session ends unrecoverably (refresh token
+    // dead / rejected). Emitted once per session by AuthService.
+    _sessionExpiredSub = _service.onSessionExpired.listen((_) {
+      if (state.status != AuthStatus.unauthenticated) {
+        state = const AuthStateData.unauthenticated();
+      }
+    });
+    ref.onDispose(() => _sessionExpiredSub?.cancel());
+    return const AuthStateData.unknown();
+  }
 
   AuthService get _service => ref.read(authServiceProvider);
 
@@ -26,15 +38,33 @@ class AuthController extends Notifier<AuthStateData> {
   Future<bool> bootstrap() async {
     state = const AuthStateData.authenticating();
     try {
-      final user = await _service
+      final stored = await _service
           .validateSession()
           .timeout(const Duration(seconds: 5));
-      if (user != null) {
-        state = AuthStateData.authenticated(user);
-        return await _onAuthenticated();
+      if (stored == null) {
+        state = const AuthStateData.unauthenticated();
+        return false;
       }
-      state = const AuthStateData.unauthenticated();
-      return false;
+
+      // Enter optimistically on the stored user so an offline boot still works,
+      // then validate the token against the server. fetchCurrentUser refreshes
+      // once on a 401; an unrecoverable session clears storage and emits
+      // onSessionExpired (handled above) — detect that and route to login.
+      state = AuthStateData.authenticated(stored);
+      try {
+        final validated = await _service.fetchCurrentUser();
+        if (validated == null && await _service.readToken() == null) {
+          // Session ended during validation (refresh token dead).
+          state = const AuthStateData.unauthenticated();
+          return false;
+        }
+        if (validated != null) state = AuthStateData.authenticated(validated);
+      } catch (_) {
+        // Transient (network/timeout): proceed on the stored user; the next
+        // real request will re-validate.
+      }
+
+      return await _onAuthenticated();
     } catch (_) {
       state = const AuthStateData.unauthenticated();
       return false;

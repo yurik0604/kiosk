@@ -1,0 +1,439 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../core/format/currency.dart';
+import '../../../core/router/app_router.dart';
+import '../../../core/theme/app_theme.dart';
+import '../data/transaction_query_controller.dart';
+import '../data/transaction_repository.dart';
+import '../domain/transaction_enums.dart';
+import '../domain/txn_record.dart';
+import 'transaction_detail_screen.dart';
+
+/// Admin browser for locally-stored kiosk transactions.
+///
+/// A single search field filters by receipt number or phone by default, or by
+/// EPC when the "EPC" toggle is on. Results use cursor-based smart pagination
+/// (infinite scroll) over the local ObjectBox store — the same pattern as the
+/// catalog list. Read-only; proves the audit data is queryable.
+class TransactionListScreen extends ConsumerStatefulWidget {
+  const TransactionListScreen({super.key});
+
+  @override
+  ConsumerState<TransactionListScreen> createState() =>
+      _TransactionListScreenState();
+}
+
+class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(transactionQueryControllerProvider.notifier).loadItems();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      ref
+          .read(transactionQueryControllerProvider.notifier)
+          .setQuery(_searchController.text);
+    });
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(transactionQueryControllerProvider.notifier).setQuery('');
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification) {
+      final m = notification.metrics;
+      if (m.pixels >= m.maxScrollExtent - 200) {
+        final state = ref.read(transactionQueryControllerProvider);
+        if (state.hasMore && !state.isLoading) {
+          ref
+              .read(transactionQueryControllerProvider.notifier)
+              .loadItems(loadMore: true);
+        }
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(transactionQueryControllerProvider);
+    final controller = ref.read(transactionQueryControllerProvider.notifier);
+    // Count DISTINCT unsynced transactions, not raw outbox rows (each sale fans
+    // out to one row per sync destination, so the row count over-reports).
+    final pendingTxns = ref
+        .watch(transactionRepositoryProvider)
+        .pendingTransactionCount();
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            _Header(onRefresh: controller.refresh),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KioskTokens.spaceL,
+                0,
+                KioskTokens.spaceL,
+                KioskTokens.spaceS,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SearchBar(
+                    controller: _searchController,
+                    byEpc: state.byEpc,
+                    onClear: _clearSearch,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      FilterChip(
+                        label: const Text('Search EPC'),
+                        selected: state.byEpc,
+                        onSelected: controller.setByEpc,
+                        avatar: Icon(
+                          Icons.nfc_rounded,
+                          size: 18,
+                          color: state.byEpc
+                              ? Theme.of(
+                                  context,
+                                ).colorScheme.onSecondaryContainer
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      const Spacer(),
+                      if (pendingTxns > 0)
+                        Chip(
+                          avatar: const Icon(
+                            Icons.cloud_upload_outlined,
+                            size: 16,
+                          ),
+                          label: Text('$pendingTxns unsynced'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${state.totalCount} result(s)',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _Body(
+                state: state,
+                scrollController: _scrollController,
+                onScroll: _onScroll,
+                onRetry: controller.loadItems,
+                onRefresh: controller.refresh,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kiosk-style header matching the Reader Settings screen: a large back button,
+/// the screen title, and (on the end edge) a refresh affordance.
+class _Header extends StatelessWidget {
+  const _Header({required this.onRefresh});
+
+  final VoidCallback onRefresh;
+
+  static const double _appBarHeight = 96;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final titleStyle = Theme.of(context).textTheme.displayMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: scheme.onSurface,
+      height: 1.0,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        KioskTokens.spaceL,
+        KioskTokens.spaceL,
+        KioskTokens.spaceL,
+        KioskTokens.spaceM,
+      ),
+      child: SizedBox(
+        height: _appBarHeight,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            IconButton(
+              iconSize: 40,
+              icon: const Icon(Icons.arrow_back_rounded),
+              color: scheme.onSurfaceVariant,
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.home);
+                }
+              },
+            ),
+            const SizedBox(width: KioskTokens.spaceM),
+            Expanded(
+              child: Text(
+                'Transactions',
+                style: titleStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: KioskTokens.spaceM),
+            IconButton(
+              iconSize: 32,
+              icon: const Icon(Icons.refresh_rounded),
+              color: scheme.onSurfaceVariant,
+              tooltip: 'Refresh',
+              onPressed: onRefresh,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Search field filtering transactions by receipt#/phone (or EPC when the
+/// toggle is on). Debounced by the parent; a clear button appears with text.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({
+    required this.controller,
+    required this.byEpc,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final bool byEpc;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    // Rebuild on text changes so the clear button appears/disappears live.
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => TextField(
+        controller: controller,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: controller.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: onClear,
+                  tooltip: 'Clear',
+                )
+              : null,
+          hintText: byEpc ? 'Search by EPC' : 'Search by receipt # or phone',
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body({
+    required this.state,
+    required this.scrollController,
+    required this.onScroll,
+    required this.onRetry,
+    required this.onRefresh,
+  });
+
+  final TxnQueryState state;
+  final ScrollController scrollController;
+  final bool Function(ScrollNotification) onScroll;
+  final Future<void> Function() onRetry;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.error != null && state.isEmpty) {
+      return _ErrorState(message: state.error!, onRetry: onRetry);
+    }
+    if (state.isEmpty && state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.isEmpty) {
+      return Center(
+        child: Text(
+          state.isSearching
+              ? 'No matching transactions.'
+              : 'No transactions found.',
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: onScroll,
+        child: ListView.separated(
+          controller: scrollController,
+          // +1 for the trailing load-more spinner when more pages remain.
+          itemCount: state.results.length + (state.hasMore ? 1 : 0),
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (context, i) {
+            if (i >= state.results.length) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return _TxnTile(record: state.results[i]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.message, required this.onRetry});
+
+  final String message;
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 64, color: scheme.error),
+            const SizedBox(height: 16),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TxnTile extends StatelessWidget {
+  const _TxnTile({required this.record});
+
+  final TxnRecord record;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final locale = Localizations.localeOf(context).toString();
+    final money = CurrencyFormat.of(
+      locale,
+      name: record.currencyCode.isEmpty ? 'ILS' : record.currencyCode,
+    );
+    final when = DateFormat.yMMMd(locale).add_Hm().format(record.createdAt);
+
+    return ListTile(
+      leading: _StatusDot(status: record.status),
+      title: Text(
+        record.receiptNumber,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        '$when · ${record.items.length} item(s)'
+        '${record.shopperPhone != null ? ' · ${record.shopperPhone}' : ''}',
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Currency.amount(
+            money.format(record.grandTotal),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(
+            record.status.name,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TransactionDetailScreen(uuid: record.uuid),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({required this.status});
+
+  final TxnStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Color color;
+    switch (status) {
+      case TxnStatus.completed:
+        color = const Color(0xFF1F9D55);
+      case TxnStatus.approved:
+        color = scheme.primary;
+      case TxnStatus.pending:
+        color = Colors.orange;
+      case TxnStatus.declined:
+      case TxnStatus.failed:
+        color = scheme.error;
+      case TxnStatus.voided:
+      case TxnStatus.refunded:
+        color = scheme.onSurfaceVariant;
+    }
+    return CircleAvatar(radius: 6, backgroundColor: color);
+  }
+}

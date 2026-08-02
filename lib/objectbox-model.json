@@ -93,11 +93,461 @@
         }
       ],
       "relations": []
+    },
+    {
+      "id": "3:8378877783322114184",
+      "lastPropertyId": "14:3286050100728704186",
+      "name": "TxnLineItem",
+      "properties": [
+        {
+          "id": "1:2394195113443482022",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:5763347997699177391",
+          "name": "epc",
+          "indexId": "9:4271665284855917092",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:7349122150487249580",
+          "name": "barcode",
+          "indexId": "10:6856188677903051217",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "4:5883080310526331847",
+          "name": "catalogId",
+          "type": 6
+        },
+        {
+          "id": "5:2515976294486476306",
+          "name": "productName",
+          "type": 9
+        },
+        {
+          "id": "6:3832191202200820355",
+          "name": "model",
+          "type": 9
+        },
+        {
+          "id": "7:2169979876391147230",
+          "name": "variantLabel",
+          "type": 9
+        },
+        {
+          "id": "8:2459496141420435118",
+          "name": "attrsJson",
+          "type": 9
+        },
+        {
+          "id": "9:1763643169913853693",
+          "name": "quantity",
+          "type": 6
+        },
+        {
+          "id": "10:3174430897223894877",
+          "name": "unitPrice",
+          "type": 8
+        },
+        {
+          "id": "11:3784314410042691006",
+          "name": "lineDiscount",
+          "type": 8
+        },
+        {
+          "id": "12:8701068873199312317",
+          "name": "lineTax",
+          "type": 8
+        },
+        {
+          "id": "13:8828602740905036100",
+          "name": "lineTotal",
+          "type": 8
+        },
+        {
+          "id": "14:3286050100728704186",
+          "name": "recordId",
+          "indexId": "11:995785072240683488",
+          "type": 11,
+          "flags": 520,
+          "relationTarget": "TxnRecord"
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "4:3879775809765179335",
+      "lastPropertyId": "10:7935930518854759964",
+      "name": "TxnOutbox",
+      "properties": [
+        {
+          "id": "1:7374154096589027276",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1752032224382939469",
+          "name": "txnUuid",
+          "indexId": "12:9142418378911863226",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "3:4201240876985843050",
+          "name": "destinationIndex",
+          "type": 6
+        },
+        {
+          "id": "4:2406548709343523227",
+          "name": "statusIndex",
+          "type": 6
+        },
+        {
+          "id": "5:9135242373948140288",
+          "name": "payloadJson",
+          "type": 9
+        },
+        {
+          "id": "6:4281685070986965042",
+          "name": "attemptCount",
+          "type": 6
+        },
+        {
+          "id": "7:7199904318931055598",
+          "name": "nextAttemptAt",
+          "type": 10
+        },
+        {
+          "id": "8:4927790282370988095",
+          "name": "lastError",
+          "type": 9
+        },
+        {
+          "id": "9:5902249139112210421",
+          "name": "createdAt",
+          "type": 10
+        },
+        {
+          "id": "10:7935930518854759964",
+          "name": "syncedAt",
+          "type": 10
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "5:8413137420251788079",
+      "lastPropertyId": "10:7340842490617220161",
+      "name": "TxnPayment",
+      "properties": [
+        {
+          "id": "1:6055521279287541756",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:3493934703638324824",
+          "name": "methodIndex",
+          "type": 6
+        },
+        {
+          "id": "3:1262961218717638342",
+          "name": "amount",
+          "type": 8
+        },
+        {
+          "id": "4:714726782821010363",
+          "name": "currencyCode",
+          "type": 9
+        },
+        {
+          "id": "5:7978618007125028589",
+          "name": "approved",
+          "type": 1
+        },
+        {
+          "id": "6:7942055166380182009",
+          "name": "resultReason",
+          "type": 9
+        },
+        {
+          "id": "7:8481742840737179488",
+          "name": "paymentSequence",
+          "type": 6
+        },
+        {
+          "id": "8:8154000737474705485",
+          "name": "terminalResponseJson",
+          "type": 9
+        },
+        {
+          "id": "9:1881834026587002291",
+          "name": "createdAt",
+          "type": 10
+        },
+        {
+          "id": "10:7340842490617220161",
+          "name": "recordId",
+          "indexId": "13:5285504604118192374",
+          "type": 11,
+          "flags": 520,
+          "relationTarget": "TxnRecord"
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "6:7339345569225647074",
+      "lastPropertyId": "40:7286341565884835799",
+      "name": "TxnRecord",
+      "properties": [
+        {
+          "id": "1:654355865012509924",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:1715036978714505917",
+          "name": "uuid",
+          "indexId": "14:4930902746063434870",
+          "type": 9,
+          "flags": 2080
+        },
+        {
+          "id": "3:2056609628796005739",
+          "name": "receiptNumber",
+          "indexId": "15:8605089714712245714",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "4:653942151332054245",
+          "name": "invoiceNumber",
+          "type": 9
+        },
+        {
+          "id": "5:9070713332896334598",
+          "name": "kioskId",
+          "type": 6
+        },
+        {
+          "id": "6:8311756715148851414",
+          "name": "kioskSlug",
+          "type": 9
+        },
+        {
+          "id": "7:434757134513951909",
+          "name": "kioskName",
+          "type": 9
+        },
+        {
+          "id": "8:8751757349640722620",
+          "name": "storeLocationId",
+          "type": 6
+        },
+        {
+          "id": "9:2917109344227664888",
+          "name": "storeLocationLabel",
+          "type": 9
+        },
+        {
+          "id": "10:2210108043774423825",
+          "name": "groupId",
+          "type": 6
+        },
+        {
+          "id": "11:7935341239536597349",
+          "name": "tenantId",
+          "type": 6
+        },
+        {
+          "id": "12:5431736687029070102",
+          "name": "tenantSlug",
+          "type": 9
+        },
+        {
+          "id": "13:1229958279483669256",
+          "name": "operatorUserId",
+          "type": 9
+        },
+        {
+          "id": "14:578554681127615829",
+          "name": "sessionStartedAt",
+          "type": 10
+        },
+        {
+          "id": "15:22104202051351341",
+          "name": "sessionEndedAt",
+          "type": 10
+        },
+        {
+          "id": "16:1093503982067924036",
+          "name": "approvedAt",
+          "type": 10
+        },
+        {
+          "id": "17:3141809908976048253",
+          "name": "completedAt",
+          "type": 10
+        },
+        {
+          "id": "18:7243577573224671911",
+          "name": "createdAt",
+          "type": 10
+        },
+        {
+          "id": "19:7926479386131054378",
+          "name": "updatedAt",
+          "type": 10
+        },
+        {
+          "id": "20:593874921780423119",
+          "name": "sessionDurationMs",
+          "type": 6
+        },
+        {
+          "id": "21:4424896341074035826",
+          "name": "isAnonymous",
+          "type": 1
+        },
+        {
+          "id": "22:4637317409662023993",
+          "name": "memberId",
+          "type": 9
+        },
+        {
+          "id": "23:1325381100384750116",
+          "name": "memberFullName",
+          "type": 9
+        },
+        {
+          "id": "24:5025678554270836299",
+          "name": "memberTier",
+          "type": 9
+        },
+        {
+          "id": "25:7057706671078351188",
+          "name": "memberDiscountPct",
+          "type": 8
+        },
+        {
+          "id": "26:5322927196143507344",
+          "name": "shopperPhone",
+          "indexId": "16:5362449877371105513",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "27:8461138850579447358",
+          "name": "piiConsent",
+          "type": 1
+        },
+        {
+          "id": "28:1230210961782724565",
+          "name": "phoneCaptureSourceIndex",
+          "type": 6
+        },
+        {
+          "id": "29:1901972495799344812",
+          "name": "currencyCode",
+          "type": 9
+        },
+        {
+          "id": "30:7616741032805380217",
+          "name": "subtotal",
+          "type": 8
+        },
+        {
+          "id": "31:1724699767958644951",
+          "name": "memberDiscountAmount",
+          "type": 8
+        },
+        {
+          "id": "32:7887425383783526125",
+          "name": "taxTotal",
+          "type": 8
+        },
+        {
+          "id": "33:7411043747492293446",
+          "name": "grandTotal",
+          "type": 8
+        },
+        {
+          "id": "34:1233486569356136793",
+          "name": "amountTendered",
+          "type": 8
+        },
+        {
+          "id": "35:5929797114390485388",
+          "name": "statusIndex",
+          "type": 6
+        },
+        {
+          "id": "36:7783970917902206752",
+          "name": "statusReason",
+          "type": 9
+        },
+        {
+          "id": "37:6188250038997374711",
+          "name": "receiptDeliveryIndex",
+          "type": 6
+        },
+        {
+          "id": "38:1502088838782452418",
+          "name": "exchangeSlipPrinted",
+          "type": 1
+        },
+        {
+          "id": "39:5934637083793966283",
+          "name": "schemaVersion",
+          "type": 6
+        },
+        {
+          "id": "40:7286341565884835799",
+          "name": "appVersion",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "7:7456454055335025603",
+      "lastPropertyId": "3:5048669380852178451",
+      "name": "ReceiptCounter",
+      "properties": [
+        {
+          "id": "1:3169792457825863568",
+          "name": "id",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:7821787718696099246",
+          "name": "scope",
+          "indexId": "17:4289847420817052461",
+          "type": 9,
+          "flags": 2080
+        },
+        {
+          "id": "3:5048669380852178451",
+          "name": "value",
+          "type": 6
+        }
+      ],
+      "relations": []
     }
   ],
-  "lastEntityId": "2:4369627523554535285",
-  "lastIndexId": "8:3165703147547576792",
-  "lastRelationId": "0:0",
+  "lastEntityId": "7:7456454055335025603",
+  "lastIndexId": "17:4289847420817052461",
+  "lastRelationId": "2:7963742787819337457",
   "lastSequenceId": "0:0",
   "modelVersion": 5,
   "modelVersionParserMinimum": 5,
@@ -130,6 +580,9 @@
     129232267074258458,
     4065309040729867541
   ],
-  "retiredRelationUids": [],
+  "retiredRelationUids": [
+    4101772490488206545,
+    7963742787819337457
+  ],
   "version": 1
 }

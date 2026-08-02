@@ -15,6 +15,7 @@ import '../../features/printer/presentation/printer_settings_screen.dart';
 import '../../features/rfid/presentation/reader_settings_screen.dart';
 import '../../features/session/presentation/session_screen.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/transaction/presentation/transaction_list_screen.dart';
 
 abstract class AppRoutes {
   static const splash = '/';
@@ -26,6 +27,7 @@ abstract class AppRoutes {
   static const catalog = '/catalog';
   static const readerSettings = '/admin/reader';
   static const printerSettings = '/admin/printer';
+  static const transactions = '/admin/transactions';
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -109,6 +111,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.printerSettings,
         pageBuilder: (_, st) => _slide(st, const PrinterSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.transactions,
+        pageBuilder: (_, st) => _slide(st, const TransactionListScreen()),
       ),
     ],
   );

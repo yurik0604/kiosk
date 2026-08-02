@@ -713,6 +713,7 @@ Future<void> runPaymentFlow({
   await showPaymentProcessDialog(
     context: context,
     amount: total,
+    method: method,
   );
   paymentProcess.reset();
 }

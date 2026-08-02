@@ -14,6 +14,10 @@ class AppConfig {
 
   static const String loginEndpoint = 'auth/token/';
 
+  /// SimpleJWT token-refresh endpoint. Exchanges a valid `refresh` token for a
+  /// new `access` (and, with rotation, a new `refresh`). Tenant-agnostic.
+  static const String refreshEndpoint = 'auth/token/refresh/';
+
   /// Current-user endpoint. Tenant-agnostic (no slug in path). Returns the full
   /// user, including `customer_group_ids` and `tenant_slug`, which the login
   /// token response does not carry.

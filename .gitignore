@@ -49,3 +49,7 @@ app.*.map.json
 .env.local
 .env.prod
 .env.staging
+libobjectbox.dylib
+# ObjectBox native-lib install scratch (extracted archive; the used copy is the
+# repo-root libobjectbox.dylib above).
+download/

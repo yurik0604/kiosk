@@ -10,6 +10,7 @@ class SessionState {
   const SessionState({
     this.items = const [],
     this.memberDiscountPct = 0,
+    this.startedAt,
   });
 
   final List<CartItem> items;
@@ -17,6 +18,11 @@ class SessionState {
   /// Flat percentage discount granted by an attached club member. 0 if no
   /// member is attached. Re-applied to every line at totalling time.
   final double memberDiscountPct;
+
+  /// When the shopping session effectively began — stamped when the first item
+  /// enters the cart. Used to compute the transaction's session duration.
+  /// Null until the cart is first populated.
+  final DateTime? startedAt;
 
   int get itemCount => items.length;
 
@@ -67,10 +73,12 @@ class SessionState {
   SessionState copyWith({
     List<CartItem>? items,
     double? memberDiscountPct,
+    DateTime? startedAt,
   }) =>
       SessionState(
         items: items ?? this.items,
         memberDiscountPct: memberDiscountPct ?? this.memberDiscountPct,
+        startedAt: startedAt ?? this.startedAt,
       );
 }
 
@@ -111,6 +119,7 @@ class SessionController extends Notifier<SessionState> {
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$_seq';
     state = state.copyWith(
       items: [...state.items, CartItem(lineId: lineId, item: item)],
+      startedAt: state.startedAt ?? DateTime.now(),
     );
   }
 
@@ -129,6 +138,7 @@ class SessionController extends Notifier<SessionState> {
     _epcToLineId[epc] = lineId;
     state = state.copyWith(
       items: [...state.items, CartItem(lineId: lineId, item: item, epc: epc)],
+      startedAt: state.startedAt ?? DateTime.now(),
     );
   }
 

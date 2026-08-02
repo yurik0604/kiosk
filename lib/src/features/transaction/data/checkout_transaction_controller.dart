@@ -1,0 +1,217 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/data/auth_controller.dart';
+import '../../catalog/domain/catalog_item_display.dart';
+import '../../checkout/domain/payment_method.dart';
+import '../../group/data/group_controller.dart';
+import '../../group/domain/display_currency.dart';
+import '../../kiosk/data/kiosk_controller.dart';
+import '../../member/data/current_shopper_controller.dart';
+import '../../session/data/session_controller.dart';
+import '../domain/transaction_enums.dart';
+import '../domain/txn_record.dart';
+import '../domain/txn_snapshot.dart';
+import 'transaction_recorder.dart';
+
+final checkoutTransactionControllerProvider =
+    Provider<CheckoutTransactionController>((ref) {
+  return CheckoutTransactionController(ref);
+});
+
+/// Bridges the live checkout state (session, shopper, kiosk, group, auth) to the
+/// pure [TransactionRecorder]. Assembles snapshots from Riverpod providers at
+/// the moment each lifecycle event fires, so the persisted record reflects
+/// exactly what was on screen.
+///
+/// Holds the in-flight transaction's [_activeUuid] between [begin] and
+/// [finalize]/[markFailed]. One kiosk serves one shopper at a time, so a single
+/// active handle is sufficient.
+class CheckoutTransactionController {
+  CheckoutTransactionController(this._ref);
+
+  final Ref _ref;
+
+  String? _activeUuid;
+
+  /// The uuid of the transaction currently being recorded, if any.
+  String? get activeUuid => _activeUuid;
+
+  TransactionRecorder get _recorder =>
+      _ref.read(transactionRecorderProvider);
+
+  /// Write-ahead: persist a `pending` record the moment payment starts. Safe to
+  /// call once per payment attempt; returns the uuid (also stored as active).
+  String begin() {
+    final now = DateTime.now();
+    final session = _ref.read(sessionControllerProvider);
+
+    final uuid = _recorder.begin(
+      context: _buildContext(),
+      lines: _buildLines(),
+      totals: _buildTotals(),
+      sessionStartedAt: session.startedAt ?? now,
+      now: now,
+    );
+    _activeUuid = uuid;
+    return uuid;
+  }
+
+  /// Records the approved terminal result and advances to `approved`.
+  ///
+  /// [method] is the app-chosen payment method; [terminalResponse] is the raw
+  /// response object from the external terminal SDK (stored verbatim). For the
+  /// current simulator this is a small map wrapping the SIM transaction id.
+  void markApproved({
+    required PaymentMethod method,
+    required double amount,
+    required Map<String, dynamic> terminalResponse,
+    String? currencyCode,
+  }) {
+    final uuid = _activeUuid;
+    if (uuid == null) return;
+    _recorder.markApproved(
+      uuid: uuid,
+      now: DateTime.now(),
+      payments: [
+        TxnPaymentSnapshot(
+          method: _mapMethod(method),
+          amount: amount,
+          currencyCode: currencyCode ?? _currencyCode(),
+          approved: true,
+          paymentSequence: 0,
+          terminalResponseJson: jsonEncode(terminalResponse),
+        ),
+      ],
+    );
+  }
+
+  /// Finalizes the active transaction after receipt delivery: `completed` +
+  /// outbox enqueue. Clears the active handle. Returns the record.
+  TxnRecord? finalize({
+    required TxnReceiptDelivery delivery,
+    required bool exchangeSlipPrinted,
+  }) {
+    final uuid = _activeUuid;
+    if (uuid == null) return null;
+    final record = _recorder.finalize(
+      uuid: uuid,
+      now: DateTime.now(),
+      receipt: TxnReceiptSnapshot(
+        delivery: delivery,
+        exchangeSlipPrinted: exchangeSlipPrinted,
+      ),
+    );
+    _activeUuid = null;
+    return record;
+  }
+
+  /// Records a declined/errored attempt and clears the active handle.
+  void markFailed(String reason) {
+    final uuid = _activeUuid;
+    if (uuid == null) return;
+    _recorder.markFailed(uuid: uuid, reason: reason, now: DateTime.now());
+    _activeUuid = null;
+  }
+
+  /// Drops the active handle without recording an outcome (e.g. the shopper
+  /// backed out before a terminal result). The `pending` row remains for audit.
+  void discardActive() {
+    _activeUuid = null;
+  }
+
+  // --- Snapshot assembly ----------------------------------------------------
+
+  TxnContextSnapshot _buildContext() {
+    final kiosk = _ref.read(kioskControllerProvider).kiosk;
+    final group = _ref.read(groupControllerProvider).group;
+    final shopper = _ref.read(currentShopperProvider);
+    final session = _ref.read(sessionControllerProvider);
+    final user = _ref.read(authControllerProvider).user;
+    final member = shopper.member;
+
+    final phone = shopper.effectivePhone;
+    final PhoneCaptureSource phoneSource;
+    if (phone == null) {
+      phoneSource = PhoneCaptureSource.none;
+    } else if (shopper.phone != null && shopper.phone!.trim().isNotEmpty) {
+      phoneSource = PhoneCaptureSource.enteredForReceipt;
+    } else {
+      phoneSource = PhoneCaptureSource.memberOnFile;
+    }
+
+    return TxnContextSnapshot(
+      kioskId: kiosk?.id ?? 0,
+      kioskSlug: kiosk?.slug ?? '',
+      kioskName: kiosk?.name ?? '',
+      storeLocationId: kiosk?.location?.id,
+      storeLocationLabel: kiosk?.location?.label,
+      groupId: group?.id ?? kiosk?.group?.id,
+      tenantId: group?.tenantId ?? user?.tenantId,
+      tenantSlug: user?.tenantSlug,
+      operatorUserId: user?.id.toString(),
+      currencyCode: _currencyCode(),
+      appVersion: null,
+      memberId: member?.id,
+      memberFullName: member?.fullName,
+      memberTier: member?.tier,
+      memberDiscountPct: session.memberDiscountPct,
+      shopperPhone: phone,
+      // A phone captured for this purchase implies consent to use it for the
+      // receipt; treat presence as consent for now (Phase 2 can make this an
+      // explicit prompt).
+      piiConsent: phone != null,
+      phoneCaptureSource: phoneSource,
+    );
+  }
+
+  List<TxnLineSnapshot> _buildLines() {
+    final session = _ref.read(sessionControllerProvider);
+    return session.items.map((cartItem) {
+      final item = cartItem.item;
+      final variantParts = <String>[
+        if (item.size.isNotEmpty) item.size,
+        if (item.color.isNotEmpty) item.color,
+      ];
+      return TxnLineSnapshot(
+        epc: cartItem.epc,
+        barcode: item.barcode,
+        catalogId: item.catalogId,
+        productName: item.name,
+        model: item.model,
+        variantLabel: variantParts.join(' · '),
+        attrsJson: item.attrsJson,
+        quantity: 1,
+        unitPrice: item.price,
+        lineDiscount: session.memberSavingsFor(cartItem),
+        lineTax: 0,
+        lineTotal: session.effectivePriceFor(cartItem),
+      );
+    }).toList(growable: false);
+  }
+
+  TxnTotalsSnapshot _buildTotals() {
+    final session = _ref.read(sessionControllerProvider);
+    return TxnTotalsSnapshot(
+      subtotal: session.subtotalBeforeMemberDiscount,
+      memberDiscountAmount: session.memberDiscountAmount,
+      taxTotal: 0,
+      grandTotal: session.total,
+    );
+  }
+
+  String _currencyCode() {
+    final group = _ref.read(groupControllerProvider).group;
+    return (group?.settings.displayCurrency ?? DisplayCurrency.ils).code;
+  }
+
+  TxnPaymentMethod _mapMethod(PaymentMethod method) {
+    switch (method) {
+      case PaymentMethod.creditCard:
+        return TxnPaymentMethod.creditCard;
+      case PaymentMethod.giftCard:
+        return TxnPaymentMethod.giftCard;
+    }
+  }
+}

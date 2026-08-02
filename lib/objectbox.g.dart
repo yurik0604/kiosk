@@ -15,6 +15,11 @@ import 'package:objectbox/objectbox.dart' as obx;
 import 'package:objectbox_flutter_libs/objectbox_flutter_libs.dart';
 
 import 'src/features/catalog/domain/catalog_item.dart';
+import 'src/features/transaction/domain/receipt_counter.dart';
+import 'src/features/transaction/domain/txn_line_item.dart';
+import 'src/features/transaction/domain/txn_outbox.dart';
+import 'src/features/transaction/domain/txn_payment.dart';
+import 'src/features/transaction/domain/txn_record.dart';
 
 export 'package:objectbox/objectbox.dart'; // so that callers only have to import this file
 
@@ -119,6 +124,540 @@ final _entities = <obx_int.ModelEntity>[
     relations: <obx_int.ModelRelation>[],
     backlinks: <obx_int.ModelBacklink>[],
   ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(3, 8378877783322114184),
+    name: 'TxnLineItem',
+    lastPropertyId: const obx_int.IdUid(14, 3286050100728704186),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 2394195113443482022),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 5763347997699177391),
+        name: 'epc',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(9, 4271665284855917092),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 7349122150487249580),
+        name: 'barcode',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(10, 6856188677903051217),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 5883080310526331847),
+        name: 'catalogId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 2515976294486476306),
+        name: 'productName',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 3832191202200820355),
+        name: 'model',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 2169979876391147230),
+        name: 'variantLabel',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 2459496141420435118),
+        name: 'attrsJson',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 1763643169913853693),
+        name: 'quantity',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 3174430897223894877),
+        name: 'unitPrice',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 3784314410042691006),
+        name: 'lineDiscount',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(12, 8701068873199312317),
+        name: 'lineTax',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(13, 8828602740905036100),
+        name: 'lineTotal',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(14, 3286050100728704186),
+        name: 'recordId',
+        type: 11,
+        flags: 520,
+        indexId: const obx_int.IdUid(11, 995785072240683488),
+        relationTarget: 'TxnRecord',
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(4, 3879775809765179335),
+    name: 'TxnOutbox',
+    lastPropertyId: const obx_int.IdUid(10, 7935930518854759964),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 7374154096589027276),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 1752032224382939469),
+        name: 'txnUuid',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(12, 9142418378911863226),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 4201240876985843050),
+        name: 'destinationIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 2406548709343523227),
+        name: 'statusIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 9135242373948140288),
+        name: 'payloadJson',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 4281685070986965042),
+        name: 'attemptCount',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 7199904318931055598),
+        name: 'nextAttemptAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 4927790282370988095),
+        name: 'lastError',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 5902249139112210421),
+        name: 'createdAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 7935930518854759964),
+        name: 'syncedAt',
+        type: 10,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(5, 8413137420251788079),
+    name: 'TxnPayment',
+    lastPropertyId: const obx_int.IdUid(10, 7340842490617220161),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 6055521279287541756),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 3493934703638324824),
+        name: 'methodIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 1262961218717638342),
+        name: 'amount',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 714726782821010363),
+        name: 'currencyCode',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 7978618007125028589),
+        name: 'approved',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 7942055166380182009),
+        name: 'resultReason',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 8481742840737179488),
+        name: 'paymentSequence',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 8154000737474705485),
+        name: 'terminalResponseJson',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 1881834026587002291),
+        name: 'createdAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 7340842490617220161),
+        name: 'recordId',
+        type: 11,
+        flags: 520,
+        indexId: const obx_int.IdUid(13, 5285504604118192374),
+        relationTarget: 'TxnRecord',
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(6, 7339345569225647074),
+    name: 'TxnRecord',
+    lastPropertyId: const obx_int.IdUid(40, 7286341565884835799),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 654355865012509924),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 1715036978714505917),
+        name: 'uuid',
+        type: 9,
+        flags: 2080,
+        indexId: const obx_int.IdUid(14, 4930902746063434870),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 2056609628796005739),
+        name: 'receiptNumber',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(15, 8605089714712245714),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 653942151332054245),
+        name: 'invoiceNumber',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 9070713332896334598),
+        name: 'kioskId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 8311756715148851414),
+        name: 'kioskSlug',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 434757134513951909),
+        name: 'kioskName',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 8751757349640722620),
+        name: 'storeLocationId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 2917109344227664888),
+        name: 'storeLocationLabel',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 2210108043774423825),
+        name: 'groupId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 7935341239536597349),
+        name: 'tenantId',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(12, 5431736687029070102),
+        name: 'tenantSlug',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(13, 1229958279483669256),
+        name: 'operatorUserId',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(14, 578554681127615829),
+        name: 'sessionStartedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(15, 22104202051351341),
+        name: 'sessionEndedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(16, 1093503982067924036),
+        name: 'approvedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(17, 3141809908976048253),
+        name: 'completedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(18, 7243577573224671911),
+        name: 'createdAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(19, 7926479386131054378),
+        name: 'updatedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(20, 593874921780423119),
+        name: 'sessionDurationMs',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(21, 4424896341074035826),
+        name: 'isAnonymous',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(22, 4637317409662023993),
+        name: 'memberId',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(23, 1325381100384750116),
+        name: 'memberFullName',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(24, 5025678554270836299),
+        name: 'memberTier',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(25, 7057706671078351188),
+        name: 'memberDiscountPct',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(26, 5322927196143507344),
+        name: 'shopperPhone',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(16, 5362449877371105513),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(27, 8461138850579447358),
+        name: 'piiConsent',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(28, 1230210961782724565),
+        name: 'phoneCaptureSourceIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(29, 1901972495799344812),
+        name: 'currencyCode',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(30, 7616741032805380217),
+        name: 'subtotal',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(31, 1724699767958644951),
+        name: 'memberDiscountAmount',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(32, 7887425383783526125),
+        name: 'taxTotal',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(33, 7411043747492293446),
+        name: 'grandTotal',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(34, 1233486569356136793),
+        name: 'amountTendered',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(35, 5929797114390485388),
+        name: 'statusIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(36, 7783970917902206752),
+        name: 'statusReason',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(37, 6188250038997374711),
+        name: 'receiptDeliveryIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(38, 1502088838782452418),
+        name: 'exchangeSlipPrinted',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(39, 5934637083793966283),
+        name: 'schemaVersion',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(40, 7286341565884835799),
+        name: 'appVersion',
+        type: 9,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[
+      obx_int.ModelBacklink(
+        name: 'items',
+        srcEntity: 'TxnLineItem',
+        srcField: 'record',
+      ),
+      obx_int.ModelBacklink(
+        name: 'payments',
+        srcEntity: 'TxnPayment',
+        srcField: 'record',
+      ),
+    ],
+  ),
+  obx_int.ModelEntity(
+    id: const obx_int.IdUid(7, 7456454055335025603),
+    name: 'ReceiptCounter',
+    lastPropertyId: const obx_int.IdUid(3, 5048669380852178451),
+    flags: 0,
+    properties: <obx_int.ModelProperty>[
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(1, 3169792457825863568),
+        name: 'id',
+        type: 6,
+        flags: 1,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(2, 7821787718696099246),
+        name: 'scope',
+        type: 9,
+        flags: 2080,
+        indexId: const obx_int.IdUid(17, 4289847420817052461),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 5048669380852178451),
+        name: 'value',
+        type: 6,
+        flags: 0,
+      ),
+    ],
+    relations: <obx_int.ModelRelation>[],
+    backlinks: <obx_int.ModelBacklink>[],
+  ),
 ];
 
 /// Shortcut for [obx.Store.new] that passes [getObjectBoxModel] and for Flutter
@@ -159,9 +698,9 @@ Future<obx.Store> openStore({
 obx_int.ModelDefinition getObjectBoxModel() {
   final model = obx_int.ModelInfo(
     entities: _entities,
-    lastEntityId: const obx_int.IdUid(2, 4369627523554535285),
-    lastIndexId: const obx_int.IdUid(8, 3165703147547576792),
-    lastRelationId: const obx_int.IdUid(0, 0),
+    lastEntityId: const obx_int.IdUid(7, 7456454055335025603),
+    lastIndexId: const obx_int.IdUid(17, 4289847420817052461),
+    lastRelationId: const obx_int.IdUid(2, 7963742787819337457),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [4540404020969726288],
     retiredIndexUids: const [],
@@ -190,7 +729,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
       129232267074258458,
       4065309040729867541,
     ],
-    retiredRelationUids: const [],
+    retiredRelationUids: const [4101772490488206545, 7963742787819337457],
     modelVersion: 5,
     modelVersionParserMinimum: 5,
     version: 1,
@@ -308,6 +847,721 @@ obx_int.ModelDefinition getObjectBoxModel() {
         return object;
       },
     ),
+    TxnLineItem: obx_int.EntityDefinition<TxnLineItem>(
+      model: _entities[1],
+      toOneRelations: (TxnLineItem object) => [object.record],
+      toManyRelations: (TxnLineItem object) => {},
+      getId: (TxnLineItem object) => object.id,
+      setId: (TxnLineItem object, int id) {
+        object.id = id;
+      },
+      objectToFB: (TxnLineItem object, fb.Builder fbb) {
+        final epcOffset = object.epc == null
+            ? null
+            : fbb.writeString(object.epc!);
+        final barcodeOffset = fbb.writeString(object.barcode);
+        final productNameOffset = fbb.writeString(object.productName);
+        final modelOffset = fbb.writeString(object.model);
+        final variantLabelOffset = fbb.writeString(object.variantLabel);
+        final attrsJsonOffset = fbb.writeString(object.attrsJson);
+        fbb.startTable(15);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, epcOffset);
+        fbb.addOffset(2, barcodeOffset);
+        fbb.addInt64(3, object.catalogId);
+        fbb.addOffset(4, productNameOffset);
+        fbb.addOffset(5, modelOffset);
+        fbb.addOffset(6, variantLabelOffset);
+        fbb.addOffset(7, attrsJsonOffset);
+        fbb.addInt64(8, object.quantity);
+        fbb.addFloat64(9, object.unitPrice);
+        fbb.addFloat64(10, object.lineDiscount);
+        fbb.addFloat64(11, object.lineTax);
+        fbb.addFloat64(12, object.lineTotal);
+        fbb.addInt64(13, object.record.targetId);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final epcParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 6);
+        final barcodeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 8, '');
+        final catalogIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          0,
+        );
+        final productNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 12, '');
+        final modelParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 14, '');
+        final variantLabelParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 16, '');
+        final attrsJsonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 18, '');
+        final quantityParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          20,
+          0,
+        );
+        final unitPriceParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          22,
+          0,
+        );
+        final lineDiscountParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          24,
+          0,
+        );
+        final lineTaxParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          26,
+          0,
+        );
+        final lineTotalParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          28,
+          0,
+        );
+        final object = TxnLineItem(
+          id: idParam,
+          epc: epcParam,
+          barcode: barcodeParam,
+          catalogId: catalogIdParam,
+          productName: productNameParam,
+          model: modelParam,
+          variantLabel: variantLabelParam,
+          attrsJson: attrsJsonParam,
+          quantity: quantityParam,
+          unitPrice: unitPriceParam,
+          lineDiscount: lineDiscountParam,
+          lineTax: lineTaxParam,
+          lineTotal: lineTotalParam,
+        );
+        object.record.targetId = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          30,
+          0,
+        );
+        object.record.attach(store);
+        return object;
+      },
+    ),
+    TxnOutbox: obx_int.EntityDefinition<TxnOutbox>(
+      model: _entities[2],
+      toOneRelations: (TxnOutbox object) => [],
+      toManyRelations: (TxnOutbox object) => {},
+      getId: (TxnOutbox object) => object.id,
+      setId: (TxnOutbox object, int id) {
+        object.id = id;
+      },
+      objectToFB: (TxnOutbox object, fb.Builder fbb) {
+        final txnUuidOffset = fbb.writeString(object.txnUuid);
+        final payloadJsonOffset = fbb.writeString(object.payloadJson);
+        final lastErrorOffset = object.lastError == null
+            ? null
+            : fbb.writeString(object.lastError!);
+        fbb.startTable(11);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, txnUuidOffset);
+        fbb.addInt64(2, object.destinationIndex);
+        fbb.addInt64(3, object.statusIndex);
+        fbb.addOffset(4, payloadJsonOffset);
+        fbb.addInt64(5, object.attemptCount);
+        fbb.addInt64(6, object.nextAttemptAt?.millisecondsSinceEpoch);
+        fbb.addOffset(7, lastErrorOffset);
+        fbb.addInt64(8, object.createdAt.millisecondsSinceEpoch);
+        fbb.addInt64(9, object.syncedAt?.millisecondsSinceEpoch);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final nextAttemptAtValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          16,
+        );
+        final syncedAtValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          22,
+        );
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final txnUuidParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final destinationIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          8,
+          0,
+        );
+        final statusIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          10,
+          0,
+        );
+        final payloadJsonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 12, '');
+        final attemptCountParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          14,
+          0,
+        );
+        final nextAttemptAtParam = nextAttemptAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(nextAttemptAtValue);
+        final lastErrorParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 18);
+        final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 20, 0),
+        );
+        final syncedAtParam = syncedAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(syncedAtValue);
+        final object = TxnOutbox(
+          id: idParam,
+          txnUuid: txnUuidParam,
+          destinationIndex: destinationIndexParam,
+          statusIndex: statusIndexParam,
+          payloadJson: payloadJsonParam,
+          attemptCount: attemptCountParam,
+          nextAttemptAt: nextAttemptAtParam,
+          lastError: lastErrorParam,
+          createdAt: createdAtParam,
+          syncedAt: syncedAtParam,
+        );
+
+        return object;
+      },
+    ),
+    TxnPayment: obx_int.EntityDefinition<TxnPayment>(
+      model: _entities[3],
+      toOneRelations: (TxnPayment object) => [object.record],
+      toManyRelations: (TxnPayment object) => {},
+      getId: (TxnPayment object) => object.id,
+      setId: (TxnPayment object, int id) {
+        object.id = id;
+      },
+      objectToFB: (TxnPayment object, fb.Builder fbb) {
+        final currencyCodeOffset = fbb.writeString(object.currencyCode);
+        final resultReasonOffset = object.resultReason == null
+            ? null
+            : fbb.writeString(object.resultReason!);
+        final terminalResponseJsonOffset = fbb.writeString(
+          object.terminalResponseJson,
+        );
+        fbb.startTable(11);
+        fbb.addInt64(0, object.id);
+        fbb.addInt64(1, object.methodIndex);
+        fbb.addFloat64(2, object.amount);
+        fbb.addOffset(3, currencyCodeOffset);
+        fbb.addBool(4, object.approved);
+        fbb.addOffset(5, resultReasonOffset);
+        fbb.addInt64(6, object.paymentSequence);
+        fbb.addOffset(7, terminalResponseJsonOffset);
+        fbb.addInt64(8, object.createdAt.millisecondsSinceEpoch);
+        fbb.addInt64(9, object.record.targetId);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final methodIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          6,
+          0,
+        );
+        final amountParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          8,
+          0,
+        );
+        final currencyCodeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 10, '');
+        final approvedParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          12,
+          false,
+        );
+        final resultReasonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 14);
+        final paymentSequenceParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          16,
+          0,
+        );
+        final terminalResponseJsonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 18, '');
+        final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 20, 0),
+        );
+        final object = TxnPayment(
+          id: idParam,
+          methodIndex: methodIndexParam,
+          amount: amountParam,
+          currencyCode: currencyCodeParam,
+          approved: approvedParam,
+          resultReason: resultReasonParam,
+          paymentSequence: paymentSequenceParam,
+          terminalResponseJson: terminalResponseJsonParam,
+          createdAt: createdAtParam,
+        );
+        object.record.targetId = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          22,
+          0,
+        );
+        object.record.attach(store);
+        return object;
+      },
+    ),
+    TxnRecord: obx_int.EntityDefinition<TxnRecord>(
+      model: _entities[4],
+      toOneRelations: (TxnRecord object) => [],
+      toManyRelations: (TxnRecord object) => {
+        obx_int.RelInfo<TxnLineItem>.toOneBacklink(
+          14,
+          object.id,
+          (TxnLineItem srcObject) => srcObject.record,
+        ): object.items,
+        obx_int.RelInfo<TxnPayment>.toOneBacklink(
+          10,
+          object.id,
+          (TxnPayment srcObject) => srcObject.record,
+        ): object.payments,
+      },
+      getId: (TxnRecord object) => object.id,
+      setId: (TxnRecord object, int id) {
+        object.id = id;
+      },
+      objectToFB: (TxnRecord object, fb.Builder fbb) {
+        final uuidOffset = fbb.writeString(object.uuid);
+        final receiptNumberOffset = fbb.writeString(object.receiptNumber);
+        final invoiceNumberOffset = object.invoiceNumber == null
+            ? null
+            : fbb.writeString(object.invoiceNumber!);
+        final kioskSlugOffset = fbb.writeString(object.kioskSlug);
+        final kioskNameOffset = fbb.writeString(object.kioskName);
+        final storeLocationLabelOffset = object.storeLocationLabel == null
+            ? null
+            : fbb.writeString(object.storeLocationLabel!);
+        final tenantSlugOffset = object.tenantSlug == null
+            ? null
+            : fbb.writeString(object.tenantSlug!);
+        final operatorUserIdOffset = object.operatorUserId == null
+            ? null
+            : fbb.writeString(object.operatorUserId!);
+        final memberIdOffset = object.memberId == null
+            ? null
+            : fbb.writeString(object.memberId!);
+        final memberFullNameOffset = object.memberFullName == null
+            ? null
+            : fbb.writeString(object.memberFullName!);
+        final memberTierOffset = object.memberTier == null
+            ? null
+            : fbb.writeString(object.memberTier!);
+        final shopperPhoneOffset = object.shopperPhone == null
+            ? null
+            : fbb.writeString(object.shopperPhone!);
+        final currencyCodeOffset = fbb.writeString(object.currencyCode);
+        final statusReasonOffset = object.statusReason == null
+            ? null
+            : fbb.writeString(object.statusReason!);
+        final appVersionOffset = object.appVersion == null
+            ? null
+            : fbb.writeString(object.appVersion!);
+        fbb.startTable(41);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, uuidOffset);
+        fbb.addOffset(2, receiptNumberOffset);
+        fbb.addOffset(3, invoiceNumberOffset);
+        fbb.addInt64(4, object.kioskId);
+        fbb.addOffset(5, kioskSlugOffset);
+        fbb.addOffset(6, kioskNameOffset);
+        fbb.addInt64(7, object.storeLocationId);
+        fbb.addOffset(8, storeLocationLabelOffset);
+        fbb.addInt64(9, object.groupId);
+        fbb.addInt64(10, object.tenantId);
+        fbb.addOffset(11, tenantSlugOffset);
+        fbb.addOffset(12, operatorUserIdOffset);
+        fbb.addInt64(13, object.sessionStartedAt.millisecondsSinceEpoch);
+        fbb.addInt64(14, object.sessionEndedAt?.millisecondsSinceEpoch);
+        fbb.addInt64(15, object.approvedAt?.millisecondsSinceEpoch);
+        fbb.addInt64(16, object.completedAt?.millisecondsSinceEpoch);
+        fbb.addInt64(17, object.createdAt.millisecondsSinceEpoch);
+        fbb.addInt64(18, object.updatedAt.millisecondsSinceEpoch);
+        fbb.addInt64(19, object.sessionDurationMs);
+        fbb.addBool(20, object.isAnonymous);
+        fbb.addOffset(21, memberIdOffset);
+        fbb.addOffset(22, memberFullNameOffset);
+        fbb.addOffset(23, memberTierOffset);
+        fbb.addFloat64(24, object.memberDiscountPct);
+        fbb.addOffset(25, shopperPhoneOffset);
+        fbb.addBool(26, object.piiConsent);
+        fbb.addInt64(27, object.phoneCaptureSourceIndex);
+        fbb.addOffset(28, currencyCodeOffset);
+        fbb.addFloat64(29, object.subtotal);
+        fbb.addFloat64(30, object.memberDiscountAmount);
+        fbb.addFloat64(31, object.taxTotal);
+        fbb.addFloat64(32, object.grandTotal);
+        fbb.addFloat64(33, object.amountTendered);
+        fbb.addInt64(34, object.statusIndex);
+        fbb.addOffset(35, statusReasonOffset);
+        fbb.addInt64(36, object.receiptDeliveryIndex);
+        fbb.addBool(37, object.exchangeSlipPrinted);
+        fbb.addInt64(38, object.schemaVersion);
+        fbb.addOffset(39, appVersionOffset);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final sessionEndedAtValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          32,
+        );
+        final approvedAtValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          34,
+        );
+        final completedAtValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          36,
+        );
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final uuidParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final receiptNumberParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 8, '');
+        final invoiceNumberParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 10);
+        final kioskIdParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          12,
+          0,
+        );
+        final kioskSlugParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 14, '');
+        final kioskNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 16, '');
+        final storeLocationIdParam = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          18,
+        );
+        final storeLocationLabelParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 20);
+        final groupIdParam = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          22,
+        );
+        final tenantIdParam = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          24,
+        );
+        final tenantSlugParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 26);
+        final operatorUserIdParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 28);
+        final sessionStartedAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 30, 0),
+        );
+        final sessionEndedAtParam = sessionEndedAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(sessionEndedAtValue);
+        final approvedAtParam = approvedAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(approvedAtValue);
+        final completedAtParam = completedAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(completedAtValue);
+        final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 38, 0),
+        );
+        final updatedAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 40, 0),
+        );
+        final sessionDurationMsParam = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          42,
+        );
+        final isAnonymousParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          44,
+          false,
+        );
+        final memberIdParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 46);
+        final memberFullNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 48);
+        final memberTierParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 50);
+        final memberDiscountPctParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          52,
+          0,
+        );
+        final shopperPhoneParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 54);
+        final piiConsentParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          56,
+          false,
+        );
+        final phoneCaptureSourceIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          58,
+          0,
+        );
+        final currencyCodeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 60, '');
+        final subtotalParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          62,
+          0,
+        );
+        final memberDiscountAmountParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          64,
+          0,
+        );
+        final taxTotalParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          66,
+          0,
+        );
+        final grandTotalParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          68,
+          0,
+        );
+        final amountTenderedParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          70,
+          0,
+        );
+        final statusIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          72,
+          0,
+        );
+        final statusReasonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 74);
+        final receiptDeliveryIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          76,
+          0,
+        );
+        final exchangeSlipPrintedParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          78,
+          false,
+        );
+        final schemaVersionParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          80,
+          0,
+        );
+        final appVersionParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 82);
+        final object = TxnRecord(
+          id: idParam,
+          uuid: uuidParam,
+          receiptNumber: receiptNumberParam,
+          invoiceNumber: invoiceNumberParam,
+          kioskId: kioskIdParam,
+          kioskSlug: kioskSlugParam,
+          kioskName: kioskNameParam,
+          storeLocationId: storeLocationIdParam,
+          storeLocationLabel: storeLocationLabelParam,
+          groupId: groupIdParam,
+          tenantId: tenantIdParam,
+          tenantSlug: tenantSlugParam,
+          operatorUserId: operatorUserIdParam,
+          sessionStartedAt: sessionStartedAtParam,
+          sessionEndedAt: sessionEndedAtParam,
+          approvedAt: approvedAtParam,
+          completedAt: completedAtParam,
+          createdAt: createdAtParam,
+          updatedAt: updatedAtParam,
+          sessionDurationMs: sessionDurationMsParam,
+          isAnonymous: isAnonymousParam,
+          memberId: memberIdParam,
+          memberFullName: memberFullNameParam,
+          memberTier: memberTierParam,
+          memberDiscountPct: memberDiscountPctParam,
+          shopperPhone: shopperPhoneParam,
+          piiConsent: piiConsentParam,
+          phoneCaptureSourceIndex: phoneCaptureSourceIndexParam,
+          currencyCode: currencyCodeParam,
+          subtotal: subtotalParam,
+          memberDiscountAmount: memberDiscountAmountParam,
+          taxTotal: taxTotalParam,
+          grandTotal: grandTotalParam,
+          amountTendered: amountTenderedParam,
+          statusIndex: statusIndexParam,
+          statusReason: statusReasonParam,
+          receiptDeliveryIndex: receiptDeliveryIndexParam,
+          exchangeSlipPrinted: exchangeSlipPrintedParam,
+          schemaVersion: schemaVersionParam,
+          appVersion: appVersionParam,
+        );
+        obx_int.InternalToManyAccess.setRelInfo<TxnRecord>(
+          object.items,
+          store,
+          obx_int.RelInfo<TxnLineItem>.toOneBacklink(
+            14,
+            object.id,
+            (TxnLineItem srcObject) => srcObject.record,
+          ),
+        );
+        obx_int.InternalToManyAccess.setRelInfo<TxnRecord>(
+          object.payments,
+          store,
+          obx_int.RelInfo<TxnPayment>.toOneBacklink(
+            10,
+            object.id,
+            (TxnPayment srcObject) => srcObject.record,
+          ),
+        );
+        return object;
+      },
+    ),
+    ReceiptCounter: obx_int.EntityDefinition<ReceiptCounter>(
+      model: _entities[5],
+      toOneRelations: (ReceiptCounter object) => [],
+      toManyRelations: (ReceiptCounter object) => {},
+      getId: (ReceiptCounter object) => object.id,
+      setId: (ReceiptCounter object, int id) {
+        object.id = id;
+      },
+      objectToFB: (ReceiptCounter object, fb.Builder fbb) {
+        final scopeOffset = fbb.writeString(object.scope);
+        fbb.startTable(4);
+        fbb.addInt64(0, object.id);
+        fbb.addOffset(1, scopeOffset);
+        fbb.addInt64(2, object.value);
+        fbb.finish(fbb.endTable());
+        return object.id;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final idParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          4,
+          0,
+        );
+        final scopeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final valueParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          8,
+          0,
+        );
+        final object = ReceiptCounter(
+          id: idParam,
+          scope: scopeParam,
+          value: valueParam,
+        );
+
+        return object;
+      },
+    ),
   };
 
   return obx_int.ModelDefinition(model, bindings);
@@ -383,5 +1637,415 @@ class CatalogItem_ {
   /// See [CatalogItem.attrsJson].
   static final attrsJson = obx.QueryStringProperty<CatalogItem>(
     _entities[0].properties[13],
+  );
+}
+
+/// [TxnLineItem] entity fields to define ObjectBox queries.
+class TxnLineItem_ {
+  /// See [TxnLineItem.id].
+  static final id = obx.QueryIntegerProperty<TxnLineItem>(
+    _entities[1].properties[0],
+  );
+
+  /// See [TxnLineItem.epc].
+  static final epc = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[1],
+  );
+
+  /// See [TxnLineItem.barcode].
+  static final barcode = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[2],
+  );
+
+  /// See [TxnLineItem.catalogId].
+  static final catalogId = obx.QueryIntegerProperty<TxnLineItem>(
+    _entities[1].properties[3],
+  );
+
+  /// See [TxnLineItem.productName].
+  static final productName = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[4],
+  );
+
+  /// See [TxnLineItem.model].
+  static final model = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[5],
+  );
+
+  /// See [TxnLineItem.variantLabel].
+  static final variantLabel = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[6],
+  );
+
+  /// See [TxnLineItem.attrsJson].
+  static final attrsJson = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[7],
+  );
+
+  /// See [TxnLineItem.quantity].
+  static final quantity = obx.QueryIntegerProperty<TxnLineItem>(
+    _entities[1].properties[8],
+  );
+
+  /// See [TxnLineItem.unitPrice].
+  static final unitPrice = obx.QueryDoubleProperty<TxnLineItem>(
+    _entities[1].properties[9],
+  );
+
+  /// See [TxnLineItem.lineDiscount].
+  static final lineDiscount = obx.QueryDoubleProperty<TxnLineItem>(
+    _entities[1].properties[10],
+  );
+
+  /// See [TxnLineItem.lineTax].
+  static final lineTax = obx.QueryDoubleProperty<TxnLineItem>(
+    _entities[1].properties[11],
+  );
+
+  /// See [TxnLineItem.lineTotal].
+  static final lineTotal = obx.QueryDoubleProperty<TxnLineItem>(
+    _entities[1].properties[12],
+  );
+
+  /// See [TxnLineItem.record].
+  static final record = obx.QueryRelationToOne<TxnLineItem, TxnRecord>(
+    _entities[1].properties[13],
+  );
+}
+
+/// [TxnOutbox] entity fields to define ObjectBox queries.
+class TxnOutbox_ {
+  /// See [TxnOutbox.id].
+  static final id = obx.QueryIntegerProperty<TxnOutbox>(
+    _entities[2].properties[0],
+  );
+
+  /// See [TxnOutbox.txnUuid].
+  static final txnUuid = obx.QueryStringProperty<TxnOutbox>(
+    _entities[2].properties[1],
+  );
+
+  /// See [TxnOutbox.destinationIndex].
+  static final destinationIndex = obx.QueryIntegerProperty<TxnOutbox>(
+    _entities[2].properties[2],
+  );
+
+  /// See [TxnOutbox.statusIndex].
+  static final statusIndex = obx.QueryIntegerProperty<TxnOutbox>(
+    _entities[2].properties[3],
+  );
+
+  /// See [TxnOutbox.payloadJson].
+  static final payloadJson = obx.QueryStringProperty<TxnOutbox>(
+    _entities[2].properties[4],
+  );
+
+  /// See [TxnOutbox.attemptCount].
+  static final attemptCount = obx.QueryIntegerProperty<TxnOutbox>(
+    _entities[2].properties[5],
+  );
+
+  /// See [TxnOutbox.nextAttemptAt].
+  static final nextAttemptAt = obx.QueryDateProperty<TxnOutbox>(
+    _entities[2].properties[6],
+  );
+
+  /// See [TxnOutbox.lastError].
+  static final lastError = obx.QueryStringProperty<TxnOutbox>(
+    _entities[2].properties[7],
+  );
+
+  /// See [TxnOutbox.createdAt].
+  static final createdAt = obx.QueryDateProperty<TxnOutbox>(
+    _entities[2].properties[8],
+  );
+
+  /// See [TxnOutbox.syncedAt].
+  static final syncedAt = obx.QueryDateProperty<TxnOutbox>(
+    _entities[2].properties[9],
+  );
+}
+
+/// [TxnPayment] entity fields to define ObjectBox queries.
+class TxnPayment_ {
+  /// See [TxnPayment.id].
+  static final id = obx.QueryIntegerProperty<TxnPayment>(
+    _entities[3].properties[0],
+  );
+
+  /// See [TxnPayment.methodIndex].
+  static final methodIndex = obx.QueryIntegerProperty<TxnPayment>(
+    _entities[3].properties[1],
+  );
+
+  /// See [TxnPayment.amount].
+  static final amount = obx.QueryDoubleProperty<TxnPayment>(
+    _entities[3].properties[2],
+  );
+
+  /// See [TxnPayment.currencyCode].
+  static final currencyCode = obx.QueryStringProperty<TxnPayment>(
+    _entities[3].properties[3],
+  );
+
+  /// See [TxnPayment.approved].
+  static final approved = obx.QueryBooleanProperty<TxnPayment>(
+    _entities[3].properties[4],
+  );
+
+  /// See [TxnPayment.resultReason].
+  static final resultReason = obx.QueryStringProperty<TxnPayment>(
+    _entities[3].properties[5],
+  );
+
+  /// See [TxnPayment.paymentSequence].
+  static final paymentSequence = obx.QueryIntegerProperty<TxnPayment>(
+    _entities[3].properties[6],
+  );
+
+  /// See [TxnPayment.terminalResponseJson].
+  static final terminalResponseJson = obx.QueryStringProperty<TxnPayment>(
+    _entities[3].properties[7],
+  );
+
+  /// See [TxnPayment.createdAt].
+  static final createdAt = obx.QueryDateProperty<TxnPayment>(
+    _entities[3].properties[8],
+  );
+
+  /// See [TxnPayment.record].
+  static final record = obx.QueryRelationToOne<TxnPayment, TxnRecord>(
+    _entities[3].properties[9],
+  );
+}
+
+/// [TxnRecord] entity fields to define ObjectBox queries.
+class TxnRecord_ {
+  /// See [TxnRecord.id].
+  static final id = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[0],
+  );
+
+  /// See [TxnRecord.uuid].
+  static final uuid = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[1],
+  );
+
+  /// See [TxnRecord.receiptNumber].
+  static final receiptNumber = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[2],
+  );
+
+  /// See [TxnRecord.invoiceNumber].
+  static final invoiceNumber = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[3],
+  );
+
+  /// See [TxnRecord.kioskId].
+  static final kioskId = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[4],
+  );
+
+  /// See [TxnRecord.kioskSlug].
+  static final kioskSlug = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[5],
+  );
+
+  /// See [TxnRecord.kioskName].
+  static final kioskName = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[6],
+  );
+
+  /// See [TxnRecord.storeLocationId].
+  static final storeLocationId = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[7],
+  );
+
+  /// See [TxnRecord.storeLocationLabel].
+  static final storeLocationLabel = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[8],
+  );
+
+  /// See [TxnRecord.groupId].
+  static final groupId = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[9],
+  );
+
+  /// See [TxnRecord.tenantId].
+  static final tenantId = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[10],
+  );
+
+  /// See [TxnRecord.tenantSlug].
+  static final tenantSlug = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[11],
+  );
+
+  /// See [TxnRecord.operatorUserId].
+  static final operatorUserId = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[12],
+  );
+
+  /// See [TxnRecord.sessionStartedAt].
+  static final sessionStartedAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[13],
+  );
+
+  /// See [TxnRecord.sessionEndedAt].
+  static final sessionEndedAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[14],
+  );
+
+  /// See [TxnRecord.approvedAt].
+  static final approvedAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[15],
+  );
+
+  /// See [TxnRecord.completedAt].
+  static final completedAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[16],
+  );
+
+  /// See [TxnRecord.createdAt].
+  static final createdAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[17],
+  );
+
+  /// See [TxnRecord.updatedAt].
+  static final updatedAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[18],
+  );
+
+  /// See [TxnRecord.sessionDurationMs].
+  static final sessionDurationMs = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[19],
+  );
+
+  /// See [TxnRecord.isAnonymous].
+  static final isAnonymous = obx.QueryBooleanProperty<TxnRecord>(
+    _entities[4].properties[20],
+  );
+
+  /// See [TxnRecord.memberId].
+  static final memberId = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[21],
+  );
+
+  /// See [TxnRecord.memberFullName].
+  static final memberFullName = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[22],
+  );
+
+  /// See [TxnRecord.memberTier].
+  static final memberTier = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[23],
+  );
+
+  /// See [TxnRecord.memberDiscountPct].
+  static final memberDiscountPct = obx.QueryDoubleProperty<TxnRecord>(
+    _entities[4].properties[24],
+  );
+
+  /// See [TxnRecord.shopperPhone].
+  static final shopperPhone = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[25],
+  );
+
+  /// See [TxnRecord.piiConsent].
+  static final piiConsent = obx.QueryBooleanProperty<TxnRecord>(
+    _entities[4].properties[26],
+  );
+
+  /// See [TxnRecord.phoneCaptureSourceIndex].
+  static final phoneCaptureSourceIndex = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[27],
+  );
+
+  /// See [TxnRecord.currencyCode].
+  static final currencyCode = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[28],
+  );
+
+  /// See [TxnRecord.subtotal].
+  static final subtotal = obx.QueryDoubleProperty<TxnRecord>(
+    _entities[4].properties[29],
+  );
+
+  /// See [TxnRecord.memberDiscountAmount].
+  static final memberDiscountAmount = obx.QueryDoubleProperty<TxnRecord>(
+    _entities[4].properties[30],
+  );
+
+  /// See [TxnRecord.taxTotal].
+  static final taxTotal = obx.QueryDoubleProperty<TxnRecord>(
+    _entities[4].properties[31],
+  );
+
+  /// See [TxnRecord.grandTotal].
+  static final grandTotal = obx.QueryDoubleProperty<TxnRecord>(
+    _entities[4].properties[32],
+  );
+
+  /// See [TxnRecord.amountTendered].
+  static final amountTendered = obx.QueryDoubleProperty<TxnRecord>(
+    _entities[4].properties[33],
+  );
+
+  /// See [TxnRecord.statusIndex].
+  static final statusIndex = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[34],
+  );
+
+  /// See [TxnRecord.statusReason].
+  static final statusReason = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[35],
+  );
+
+  /// See [TxnRecord.receiptDeliveryIndex].
+  static final receiptDeliveryIndex = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[36],
+  );
+
+  /// See [TxnRecord.exchangeSlipPrinted].
+  static final exchangeSlipPrinted = obx.QueryBooleanProperty<TxnRecord>(
+    _entities[4].properties[37],
+  );
+
+  /// See [TxnRecord.schemaVersion].
+  static final schemaVersion = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[38],
+  );
+
+  /// See [TxnRecord.appVersion].
+  static final appVersion = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[39],
+  );
+
+  /// see [TxnRecord.items]
+  static final items = obx.QueryBacklinkToMany<TxnLineItem, TxnRecord>(
+    TxnLineItem_.record,
+  );
+
+  /// see [TxnRecord.payments]
+  static final payments = obx.QueryBacklinkToMany<TxnPayment, TxnRecord>(
+    TxnPayment_.record,
+  );
+}
+
+/// [ReceiptCounter] entity fields to define ObjectBox queries.
+class ReceiptCounter_ {
+  /// See [ReceiptCounter.id].
+  static final id = obx.QueryIntegerProperty<ReceiptCounter>(
+    _entities[5].properties[0],
+  );
+
+  /// See [ReceiptCounter.scope].
+  static final scope = obx.QueryStringProperty<ReceiptCounter>(
+    _entities[5].properties[1],
+  );
+
+  /// See [ReceiptCounter.value].
+  static final value = obx.QueryIntegerProperty<ReceiptCounter>(
+    _entities[5].properties[2],
   );
 }

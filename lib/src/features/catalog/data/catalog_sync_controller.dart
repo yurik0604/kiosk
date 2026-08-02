@@ -99,11 +99,19 @@ class CatalogSyncController extends Notifier<CatalogState> {
       final localSyncDate = await _service.getLastSyncDate();
       final localUpdatedAt = await _service.getCatalogUpdatedAt();
 
-      final needsUpdate = _service.needsSyncWithValues(
-        catalogInfo.updatedAt,
-        localSyncDate,
-        localUpdatedAt,
-      );
+      // An empty local box while the server has items is itself a reason to
+      // sync, independent of timestamps — metadata (secure storage) and items
+      // (ObjectBox) are separate stores and can diverge, leaving "synced"
+      // metadata with zero items. Surface that as an available update so the UI
+      // doesn't report "up to date" over an empty catalog.
+      final localCount = _service.itemCount();
+      final missingItems = catalogInfo.hasItems && localCount == 0;
+      final needsUpdate = missingItems ||
+          _service.needsSyncWithValues(
+            catalogInfo.updatedAt,
+            localSyncDate,
+            localUpdatedAt,
+          );
 
       state = state.copyWith(
         catalogInfo: catalogInfo,
@@ -112,7 +120,8 @@ class CatalogSyncController extends Notifier<CatalogState> {
         isUpdateAvailable: needsUpdate,
         isCheckingForUpdates: false,
       );
-      _log.i('Update check: needsUpdate=$needsUpdate');
+      _log.i('Update check: needsUpdate=$needsUpdate '
+          '(localItems=$localCount, missingItems=$missingItems)');
     } catch (e, st) {
       _log.e('Failed to check for updates', error: e, stackTrace: st);
       state = state.copyWith(
@@ -168,12 +177,23 @@ class CatalogSyncController extends Notifier<CatalogState> {
         return;
       }
 
-      // Etag gate: skip the download when the file hasn't changed.
+      // Etag gate: skip the download when the file hasn't changed AND the local
+      // items are actually present. The etag lives in secure storage while the
+      // items live in ObjectBox — the two stores can diverge (a DB reset, a
+      // schema/model change, or an import that crashed after clearing but before
+      // refilling). An etag match with an empty/short local box is a false
+      // "up to date"; require the local count to be non-empty so we re-download
+      // instead of leaving the catalog empty.
       final serverNorm = _normalizeEtag(catalogInfo.fileInfo?.etag);
       final storedNorm =
           _normalizeEtag((await _service.getStoredFileInfo())?.etag);
-      if (serverNorm != null && serverNorm == storedNorm) {
-        _log.i('Catalog file unchanged (etag match) — skipping download');
+      final localCount = _service.itemCount();
+      final localItemsPresent = localCount > 0;
+      if (serverNorm != null &&
+          serverNorm == storedNorm &&
+          localItemsPresent) {
+        _log.i('Catalog file unchanged (etag match, $localCount local items) — '
+            'skipping download');
         await _service.savePostSyncMetadata(
           catalogInfo.updatedAt,
           catalogInfo.fileInfo,
@@ -190,6 +210,11 @@ class CatalogSyncController extends Notifier<CatalogState> {
           clearError: true,
         );
         return;
+      }
+
+      if (serverNorm != null && serverNorm == storedNorm && !localItemsPresent) {
+        _log.w('Catalog etag matches but local box is empty ($localCount '
+            'items) — forcing re-download to recover the missing catalog');
       }
 
       final downloadInfo = await _service.getCatalogDownloadUrl(

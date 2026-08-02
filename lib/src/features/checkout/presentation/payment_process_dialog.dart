@@ -15,8 +15,11 @@ import '../../kiosk/data/kiosk_controller.dart';
 import '../../member/data/current_shopper_controller.dart';
 import '../../printer/domain/receipt_document.dart';
 import '../../session/data/session_controller.dart';
+import '../../transaction/data/checkout_transaction_controller.dart';
+import '../../transaction/domain/transaction_enums.dart';
 import '../data/payment_process_controller.dart';
 import '../data/receipt_delivery_service.dart';
+import '../domain/payment_method.dart';
 import '../domain/payment_transaction.dart';
 
 /// Shared height for the post-payment success and receipt-choice stages so the
@@ -27,6 +30,7 @@ const double _resultStageHeight = 660;
 Future<bool> showPaymentProcessDialog({
   required BuildContext context,
   required double amount,
+  required PaymentMethod method,
 }) async {
   final result = await showGeneralDialog<bool>(
     context: context,
@@ -34,7 +38,8 @@ Future<bool> showPaymentProcessDialog({
     barrierLabel: 'payment-process',
     barrierColor: Colors.black.withValues(alpha: 0.55),
     transitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (ctx, _, _) => _PaymentProcessDialog(amount: amount),
+    pageBuilder: (ctx, _, _) =>
+        _PaymentProcessDialog(amount: amount, method: method),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
       return FadeTransition(
@@ -50,9 +55,10 @@ Future<bool> showPaymentProcessDialog({
 }
 
 class _PaymentProcessDialog extends ConsumerStatefulWidget {
-  const _PaymentProcessDialog({required this.amount});
+  const _PaymentProcessDialog({required this.amount, required this.method});
 
   final double amount;
+  final PaymentMethod method;
 
   @override
   ConsumerState<_PaymentProcessDialog> createState() =>
@@ -62,12 +68,19 @@ class _PaymentProcessDialog extends ConsumerStatefulWidget {
 class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
   bool _started = false;
 
+  /// Whether the terminal result has already been recorded for this attempt, so
+  /// a rebuild that re-observes `approved` doesn't record it twice.
+  bool _approvedRecorded = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_started && mounted) {
         _started = true;
+        // Write-ahead: persist a pending transaction the instant payment starts,
+        // so a crash mid-payment leaves a recoverable record.
+        ref.read(checkoutTransactionControllerProvider).begin();
         ref
             .read(paymentProcessControllerProvider.notifier)
             .chargeCard(widget.amount);
@@ -89,6 +102,30 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       if (prev?.status != PaymentTransactionStatus.approved &&
           next.status == PaymentTransactionStatus.approved) {
         HapticFeedback.mediumImpact();
+        // Record the approved terminal result. The current terminal is a
+        // simulator, so the "raw response" wraps its SIM id; when a real
+        // terminal SDK is integrated, pass its full response map here instead.
+        if (!_approvedRecorded) {
+          _approvedRecorded = true;
+          ref.read(checkoutTransactionControllerProvider).markApproved(
+            method: widget.method,
+            amount: next.amount,
+            terminalResponse: {
+              'simulated': true,
+              'transaction_id': next.transactionId,
+              'status': next.status.name,
+            },
+          );
+        }
+      }
+      // A declined / errored attempt is still recorded (for audit) then the
+      // active handle is released so a retry starts a fresh record.
+      if (prev?.status != next.status &&
+          (next.status == PaymentTransactionStatus.declined ||
+              next.status == PaymentTransactionStatus.error)) {
+        ref
+            .read(checkoutTransactionControllerProvider)
+            .markFailed(next.message ?? next.status.name);
       }
       // Once the receipt has been delivered, the flow is done — close the dialog.
       if (prev?.status != PaymentTransactionStatus.completed &&
@@ -238,6 +275,15 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     await ref
         .read(paymentProcessControllerProvider.notifier)
         .deliverReceipt(job, delivery: delivery);
+
+    // Delivery finished — finalize the transaction: mark completed and enqueue
+    // the sync outbox rows atomically with the persisted sale.
+    ref.read(checkoutTransactionControllerProvider).finalize(
+          delivery: delivery == ReceiptDelivery.sms
+              ? TxnReceiptDelivery.sms
+              : TxnReceiptDelivery.print,
+          exchangeSlipPrinted: includeExchangeSlip,
+        );
   }
 
   /// Assembles a [ReceiptDocument] from the live session cart and the kiosk's
