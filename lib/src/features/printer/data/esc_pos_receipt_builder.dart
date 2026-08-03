@@ -39,6 +39,15 @@ class EscPosReceiptBuilder {
 
     bytes.addAll(g.reset());
 
+    // Shift the whole receipt right by the vendor's left margin so content sits
+    // centered on printers whose head is wider than the library's layout (e.g.
+    // the BTP-S80's 640-dot head vs the assumed 576). `GS L nL nH` sets the
+    // left margin in dots; skipped when zero so generic printers are untouched.
+    if (vendor.leftMarginDots > 0) {
+      final m = vendor.leftMarginDots;
+      bytes.addAll([0x1D, 0x4C, m & 0xFF, (m >> 8) & 0xFF]);
+    }
+
     // ---- Header ---------------------------------------------------------
     if (doc.storeName.isNotEmpty) {
       bytes.addAll(g.text(
@@ -72,25 +81,40 @@ class EscPosReceiptBuilder {
     // ---- Line items -----------------------------------------------------
     for (final line in doc.lines) {
       if (doc.isExchangeSlip) {
-        // Price-less gift receipt: name (+ variant) only.
+        // Price-less gift receipt: name, then the barcode + variant sub-line.
         bytes.addAll(
             g.text(_safe(line.name), styles: const PosStyles(bold: true)));
-        if (line.variant.isNotEmpty) {
-          bytes.addAll(g.text('  ${_safe(line.variant)}'));
+        final sub = _barcodeVariantLine(line);
+        if (sub.isNotEmpty) {
+          bytes.addAll(g.text(sub));
         }
       } else {
-        // Name on the left (9/12), price right-aligned (3/12).
+        // Name on the left (9/12), price right-aligned (3/12). Both columns
+        // pin Font A so every item name prints at full size like the first:
+        // the previous line's variant switches the printer to the smaller
+        // Font B, and the generator only emits a font command when a style's
+        // `fontType` is non-null — a null here would leave the row in Font B.
         bytes.addAll(g.row([
-          PosColumn(text: _safe(line.name), width: 9),
+          PosColumn(
+            text: _safe(line.name),
+            width: 9,
+            styles: const PosStyles(fontType: PosFontType.fontA),
+          ),
           PosColumn(
             text: _safe(doc.formatAmount(line.price)),
             width: 3,
-            styles: const PosStyles(align: PosAlign.right),
+            styles: const PosStyles(
+              align: PosAlign.right,
+              fontType: PosFontType.fontA,
+            ),
           ),
         ]));
-        if (line.variant.isNotEmpty) {
+        // Directly under the name: barcode digits, then the size/color, on the
+        // same sub-line in the small font.
+        final sub = _barcodeVariantLine(line);
+        if (sub.isNotEmpty) {
           bytes.addAll(g.text(
-            '  ${_safe(line.variant)}',
+            sub,
             styles: const PosStyles(fontType: PosFontType.fontB),
           ));
         }
@@ -143,7 +167,28 @@ class EscPosReceiptBuilder {
     return bytes;
   }
 
+  /// The indented sub-line printed under an item name: the barcode digits first,
+  /// then the size/color variant after a gap. Either part may be absent; returns
+  /// an empty string when the line has neither, so the caller can skip it.
+  String _barcodeVariantLine(ReceiptLine line) {
+    final parts = <String>[
+      if (line.barcode.isNotEmpty) _safe(line.barcode),
+      if (line.variant.isNotEmpty) _safe(line.variant),
+    ];
+    if (parts.isEmpty) return '';
+    return '  ${parts.join('   ')}';
+  }
+
   /// A label-left / amount-right row for the totals block.
+  ///
+  /// `fontType: fontA` is pinned on both columns so these rows print at full
+  /// size like the items — the last item's variant leaves the printer in the
+  /// smaller Font B, and a null fontType would carry that over.
+  ///
+  /// The [large] (TOTAL) row prints double-width; a double-width amount is too
+  /// wide for the default 5/12 amount column and the library would wrap its
+  /// last digit onto a new line. Widening the amount column to 6/12 for the
+  /// large case gives it room to stay on one line, big and bold.
   List<int> _amountRow(
     Generator g,
     String label,
@@ -155,16 +200,20 @@ class EscPosReceiptBuilder {
       bold: bold,
       height: large ? PosTextSize.size2 : PosTextSize.size1,
       width: large ? PosTextSize.size2 : PosTextSize.size1,
+      fontType: PosFontType.fontA,
     );
     final amountStyle = PosStyles(
       align: PosAlign.right,
       bold: bold,
       height: large ? PosTextSize.size2 : PosTextSize.size1,
       width: large ? PosTextSize.size2 : PosTextSize.size1,
+      fontType: PosFontType.fontA,
     );
+    final labelWidth = large ? 6 : 7;
+    final amountWidth = large ? 6 : 5;
     return g.row([
-      PosColumn(text: label, width: 7, styles: labelStyle),
-      PosColumn(text: amount, width: 5, styles: amountStyle),
+      PosColumn(text: label, width: labelWidth, styles: labelStyle),
+      PosColumn(text: amount, width: amountWidth, styles: amountStyle),
     ]);
   }
 

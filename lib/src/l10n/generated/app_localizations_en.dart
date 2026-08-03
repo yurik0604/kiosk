@@ -88,6 +88,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This checkout is temporarily unavailable.\nPlease contact a member of staff.';
 
   @override
+  String get outOfServiceDismiss => 'Got it';
+
+  @override
   String get backToHome => 'Back to home';
 
   @override
@@ -531,6 +534,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuPrinterSettings => 'Printer Setup';
 
   @override
+  String get printerStatusReady => 'Printer ready';
+
+  @override
+  String get printerStatusPrinting => 'Printing…';
+
+  @override
+  String get printerStatusUnconfigured => 'Printer not configured';
+
+  @override
+  String get printerStatusError => 'Printer error';
+
+  @override
+  String get printerStatusAttention => 'Printer needs attention';
+
+  @override
+  String get menuPreferences => 'Preferences';
+
+  @override
+  String get preferencesTitle => 'Preferences';
+
+  @override
+  String get preferencesLanguageSection => 'Language';
+
+  @override
+  String get preferencesDefaultLanguage => 'Default language';
+
+  @override
+  String get preferencesDefaultLanguageHelp =>
+      'The language the kiosk starts in on every restart. A shopper\'s on-screen language switch lasts only until the next restart.';
+
+  @override
+  String get preferencesLanguageEnglish => 'English';
+
+  @override
+  String get preferencesLanguageHebrew => 'Hebrew';
+
+  @override
+  String get preferencesLanguageArabic => 'Arabic';
+
+  @override
+  String get preferencesLanguageRussian => 'Russian';
+
+  @override
+  String get preferencesApply => 'Apply';
+
+  @override
+  String get preferencesApplied =>
+      'Language applied for this session (resets on restart)';
+
+  @override
   String get catalogTitle => 'Catalog';
 
   @override
@@ -597,6 +650,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogStatusSyncing => 'Syncing…';
+
+  @override
+  String get catalogStatusInitializing => 'Loading catalog status…';
 
   @override
   String get catalogStatusFailed => 'Sync failed';

@@ -240,6 +240,12 @@ abstract class AppLocalizations {
   /// **'This checkout is temporarily unavailable.\nPlease contact a member of staff.'**
   String get outOfServiceBody;
 
+  /// No description provided for @outOfServiceDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get outOfServiceDismiss;
+
   /// No description provided for @backToHome.
   ///
   /// In en, this message translates to:
@@ -978,6 +984,102 @@ abstract class AppLocalizations {
   /// **'Printer Setup'**
   String get menuPrinterSettings;
 
+  /// No description provided for @printerStatusReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer ready'**
+  String get printerStatusReady;
+
+  /// No description provided for @printerStatusPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing…'**
+  String get printerStatusPrinting;
+
+  /// No description provided for @printerStatusUnconfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer not configured'**
+  String get printerStatusUnconfigured;
+
+  /// No description provided for @printerStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer error'**
+  String get printerStatusError;
+
+  /// No description provided for @printerStatusAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer needs attention'**
+  String get printerStatusAttention;
+
+  /// No description provided for @menuPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get menuPreferences;
+
+  /// No description provided for @preferencesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get preferencesTitle;
+
+  /// No description provided for @preferencesLanguageSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get preferencesLanguageSection;
+
+  /// No description provided for @preferencesDefaultLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Default language'**
+  String get preferencesDefaultLanguage;
+
+  /// No description provided for @preferencesDefaultLanguageHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The language the kiosk starts in on every restart. A shopper\'s on-screen language switch lasts only until the next restart.'**
+  String get preferencesDefaultLanguageHelp;
+
+  /// No description provided for @preferencesLanguageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get preferencesLanguageEnglish;
+
+  /// No description provided for @preferencesLanguageHebrew.
+  ///
+  /// In en, this message translates to:
+  /// **'Hebrew'**
+  String get preferencesLanguageHebrew;
+
+  /// No description provided for @preferencesLanguageArabic.
+  ///
+  /// In en, this message translates to:
+  /// **'Arabic'**
+  String get preferencesLanguageArabic;
+
+  /// No description provided for @preferencesLanguageRussian.
+  ///
+  /// In en, this message translates to:
+  /// **'Russian'**
+  String get preferencesLanguageRussian;
+
+  /// No description provided for @preferencesApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get preferencesApply;
+
+  /// No description provided for @preferencesApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Language applied for this session (resets on restart)'**
+  String get preferencesApplied;
+
   /// No description provided for @catalogTitle.
   ///
   /// In en, this message translates to:
@@ -1097,6 +1199,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Syncing…'**
   String get catalogStatusSyncing;
+
+  /// No description provided for @catalogStatusInitializing.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading catalog status…'**
+  String get catalogStatusInitializing;
 
   /// No description provided for @catalogStatusFailed.
   ///

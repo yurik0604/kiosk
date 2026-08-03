@@ -14,9 +14,21 @@ ReceiptDocument buildSampleReceipt({
   DisplayCurrency currency = DisplayCurrency.ils,
 }) {
   const lines = [
-    ReceiptLine(name: 'Cotton T-Shirt', variant: 'M · Black', price: 49.90),
-    ReceiptLine(name: 'Denim Jacket', variant: 'L · Blue', price: 199.00),
-    ReceiptLine(name: 'Canvas Tote Bag', variant: 'One Size', price: 29.90),
+    ReceiptLine(
+        name: 'Cotton T-Shirt',
+        variant: 'M · Black',
+        barcode: '7290011234567',
+        price: 49.90),
+    ReceiptLine(
+        name: 'Denim Jacket',
+        variant: 'L · Blue',
+        barcode: '7290011234574',
+        price: 199.00),
+    ReceiptLine(
+        name: 'Canvas Tote Bag',
+        variant: 'One Size',
+        barcode: '7290011234581',
+        price: 29.90),
   ];
   const subtotal = 49.90 + 199.00 + 29.90; // 278.80
   const discount = 27.88; // 10% member discount

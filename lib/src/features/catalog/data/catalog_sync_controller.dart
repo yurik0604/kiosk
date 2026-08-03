@@ -300,7 +300,16 @@ class CatalogSyncController extends Notifier<CatalogState> {
     );
   }
 
-  /// Reset catalog state (on logout).
+  /// Reset only the in-memory catalog state, leaving the ObjectBox items and
+  /// sync metadata on disk. Used on logout: the session ends but the synced
+  /// catalog is preserved for the next login (see [AuthController.logout]).
+  void resetState() {
+    state = CatalogState.initial();
+  }
+
+  /// Hard-reset the catalog: delete local items + sync metadata AND clear
+  /// in-memory state. Used only when the device is (re)assigned to a different
+  /// kiosk (see [KioskController]).
   Future<void> reset() async {
     await _service.clearAllSyncMetadata();
     await _service.deleteCatalog();

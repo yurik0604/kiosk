@@ -1,3 +1,4 @@
+import 'package:animated_flip_counter/animated_flip_counter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -813,37 +814,54 @@ class _Footer extends ConsumerWidget {
             ),
             const SizedBox(height: KioskTokens.spaceS),
           ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                l10n.total,
-                style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              AnimatedSwitcher(
-                duration: KioskTokens.motionMedium,
-                transitionBuilder: (child, anim) => ScaleTransition(
-                  scale: anim,
-                  child: FadeTransition(opacity: anim, child: child),
-                ),
-                child: Directionality(
-                  key: ValueKey(total),
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    fmt.format(total),
-                    style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w800,
+          Builder(
+            builder: (context) {
+              final totalStyle = Theme.of(context).textTheme.displayLarge
+                  ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800);
+              // Pin the flip counter to a constant height so its rolling digits
+              // (which briefly report a taller/shorter footprint mid-animation)
+              // can't reflow the row or resize the totals panel — that reflow is
+              // what caused the flicker + card-height jumping. The height is the
+              // style's own line height (fontSize * height), so the number still
+              // occupies exactly one line.
+              final counterHeight =
+                  (totalStyle?.fontSize ?? 0) * (totalStyle?.height ?? 1.0);
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                // Center, not baseline: AnimatedFlipCounter's baseline shifts
+                // frame-to-frame while rolling, and a baseline-aligned row
+                // re-lays-out on every one of those shifts.
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    l10n.total,
+                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
-                ),
-              ),
-            ],
+                  // Rolling "flip counter" animation for the total, matching the
+                  // count-analytics gauge in the app: the digits roll up/down to
+                  // the new value instead of the whole string cross-fading.
+                  // Forced LTR so the symbol prefix always leads in RTL locales.
+                  SizedBox(
+                    height: counterHeight,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: AnimatedFlipCounter(
+                        value: total,
+                        prefix: fmt.symbol,
+                        fractionDigits: 2,
+                        thousandSeparator: ',',
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeOutCubic,
+                        textStyle: totalStyle,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: KioskTokens.spaceM),
           const _BagTile(),

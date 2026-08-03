@@ -298,13 +298,11 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     final group = ref.read(groupControllerProvider).group;
     final currency = group?.settings.displayCurrency ?? DisplayCurrency.ils;
 
-    // Store header: prefer the kiosk's location name, then the group name, then
-    // the kiosk's own name. (Not a printer-config field — it's store data.)
-    final storeName = kiosk?.location?.name.isNotEmpty == true
-        ? kiosk!.location!.name
-        : (group?.name.isNotEmpty == true
-            ? group!.name
-            : (kiosk?.name ?? ''));
+    // Receipt header: the group name is the title, the location label its
+    // subtitle. (Not a printer-config field — it's store data.) Falls back to
+    // the kiosk's own name if the group has no name.
+    final storeName =
+        group?.name.isNotEmpty == true ? group!.name : (kiosk?.name ?? '');
     final storeLocation = kiosk?.location?.label ?? '';
 
     final lines = session.items.map((cartItem) {
@@ -316,6 +314,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       return ReceiptLine(
         name: item.name,
         variant: variantParts.join(' · '),
+        barcode: item.barcode,
         // Print the list (pre-discount) price so the lines sum to the printed
         // subtotal; the member discount is shown as its own line and the final
         // total reflects it.
@@ -1233,14 +1232,21 @@ class _DeliveryButton extends StatelessWidget {
     return FilledButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 32),
-      label: Text(
-        label.toUpperCase(),
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
+      // Shrink-to-fit on a single line so a long label (e.g. "שלחו לי SMS")
+      // scales down on narrow screens instead of wrapping to two lines.
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label.toUpperCase(),
+          maxLines: 1,
+          softWrap: false,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+        ),
       ),
       style: FilledButton.styleFrom(foregroundColor: Colors.white),
     );

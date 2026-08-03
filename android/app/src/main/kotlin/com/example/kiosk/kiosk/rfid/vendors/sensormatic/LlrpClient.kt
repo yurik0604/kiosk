@@ -146,8 +146,27 @@ class LlrpClient(
         val caps = fetchCapabilitiesAndLog()
         capabilities = caps
         configureReader()
+        // Kill any ROSpec left running by a prior DIRTY disconnect (app crash,
+        // force-stop, Wi-Fi drop) before adding ours. Without this the reader can
+        // keep inventorying — antennas energised, LED lit — even though the app
+        // shows "not connected"; in NATIVE mode it self-cycles indefinitely. A
+        // fresh connect must reset the reader's inventory state.
+        clearStaleRoSpec()
         addRoSpec(caps, dutyCycle = null)
         sink.emitStatus(ReaderEventSink.Status.IDLE)
+    }
+
+    /**
+     * Best-effort STOP → DISABLE → DELETE to clear a spec left running by a
+     * previous session that never shut down cleanly. STOP/DISABLE target our
+     * known id; DELETE uses id 0 = "all ROSpecs" (LLRP §) so any orphan spec —
+     * even under an unexpected id — is removed. Each send is independent (a
+     * not-found spec errors harmlessly) so one failure does not abort the rest.
+     */
+    private fun clearStaleRoSpec() {
+        try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(0) }) } catch (_: Throwable) {}
     }
 
     /**
@@ -343,20 +362,30 @@ class LlrpClient(
      * firmware is known to return empty/error caps (no GeneralDeviceCapabilities,
      * no TransmitPowerLevelTable) — tolerated; we fall back to defaults and map
      * power without the reader's table (see [mapDbmToIndex]).
+     *
+     * When the reader does NOT report its antenna count, default to
+     * [DEFAULT_ANTENNA_COUNT] (the IDX-4000 is a 4-port reader), NOT 1 — a
+     * default of 1 was silently clamping the antenna mask in [addRoSpec] down to
+     * antenna 1 only, so enabling antennas 2–4 in the UI had no effect.
      */
     private fun fetchCapabilitiesAndLog(): CapabilitiesSummary {
-        var antennaCount = 1
+        var antennaCount = DEFAULT_ANTENNA_COUNT
 
         queryCaps(GetReaderCapabilitiesRequestedData.General_Device_Capabilities)
             ?.getGeneralDeviceCapabilities()?.let { gen ->
-                antennaCount = gen.getMaxNumberOfAntennaSupported()?.toInteger() ?: 1
+                antennaCount = gen.getMaxNumberOfAntennaSupported()?.toInteger()
+                    ?: DEFAULT_ANTENNA_COUNT
                 Log.i(
                     TAG,
                     "reader: mfr=${gen.getDeviceManufacturerName()?.toInteger()} " +
                         "model=${gen.getModelName()?.toInteger()} " +
                         "fw=${gen.getReaderFirmwareVersion()} antennas=$antennaCount",
                 )
-            } ?: Log.w(TAG, "reader did not report GeneralDeviceCapabilities")
+            } ?: Log.w(
+                TAG,
+                "reader did not report GeneralDeviceCapabilities — " +
+                    "assuming $DEFAULT_ANTENNA_COUNT antennas",
+            )
 
         // Log the reader's power table if it ever reports one (diagnostic only —
         // the dBm→index mapping does not depend on it).
@@ -655,6 +684,11 @@ class LlrpClient(
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val TRANSACT_TIMEOUT_MS = 8_000
         private const val KEEPALIVE_MS = 10_000L
+
+        // The IDX-4000 has four RF ports (RF1–RF4) but its firmware does not
+        // report GeneralDeviceCapabilities, so assume 4 when the reader is
+        // silent — assuming 1 clamped the antenna mask down to antenna 1 only.
+        private const val DEFAULT_ANTENNA_COUNT = 4
 
         // dBm→index mapping (reader reports no power table). The IDX platform
         // documents a 0–30 dBm port range; the verified-valid TransmitPower

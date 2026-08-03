@@ -704,11 +704,12 @@ Future<bool> _confirmRemove(BuildContext context) async {
                       ),
                 ),
                 const SizedBox(height: KioskTokens.spaceXL),
-                FilledButton.icon(
+                FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  icon: const Icon(Icons.arrow_back_rounded,
-                      size: 28, color: Colors.white),
-                  label: Text(
+                  style: FilledButton.styleFrom(
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(
                     l10n.keepShopping.toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                           color: Colors.white,
@@ -716,26 +717,21 @@ Future<bool> _confirmRemove(BuildContext context) async {
                           letterSpacing: 0.5,
                         ),
                   ),
-                  style: FilledButton.styleFrom(
-                    foregroundColor: Colors.white,
-                  ),
                 ),
                 const SizedBox(height: KioskTokens.spaceS),
-                FilledButton.icon(
+                FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      size: 28, color: Colors.white),
-                  label: Text(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.error,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(
                     l10n.removeFromBagConfirm.toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.5,
                         ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: scheme.error,
-                    foregroundColor: Colors.white,
                   ),
                 ),
               ],

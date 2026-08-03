@@ -6,7 +6,6 @@ import '../../../core/config/app_config.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../auth/data/secure_storage.dart';
-import '../../catalog/data/catalog_sync_controller.dart';
 import '../domain/group.dart';
 import '../domain/group_state.dart';
 import 'group_service.dart';
@@ -36,13 +35,14 @@ class GroupController extends Notifier<GroupStateData> {
 
   /// Fetch and initialize the group after login / session-restore.
   ///
-  /// Detects when the logged-in user belongs to a DIFFERENT group or tenant than
-  /// the one cached locally from a previous session. In that case everything is
-  /// wiped and re-initialized from scratch: the local catalog (items + sync
-  /// metadata + state) is reset, the saved group is deleted, and the group is
-  /// re-fetched fresh. When the group matches, the cache is restored for instant
-  /// readiness, then refreshed from the API. No-ops (stays `unknown`) when no
-  /// group id can be resolved.
+  /// Restores the cached group immediately (so downstream catalog work can start
+  /// against a known group even offline), then refreshes it from the API.
+  ///
+  /// This never wipes the catalog. The device's identity is the KIOSK object,
+  /// not the group: deciding when local data must be discarded (a different
+  /// kiosk) is owned by [KioskController], which runs before this. A group whose
+  /// details change for the SAME kiosk simply refreshes here. No-ops (stays
+  /// `unknown`) when no group id can be resolved.
   Future<void> initialize() async {
     final groupId = _resolveGroupId();
     if (groupId == null) {
@@ -52,23 +52,11 @@ class GroupController extends Notifier<GroupStateData> {
 
     final user = ref.read(authControllerProvider).user;
     final slug = user?.tenantSlug;
-    final tenantId = user?.tenantId;
 
-    // Compare the logged-in user's group/tenant against the locally cached
-    // group. A mismatch means a different user/group/tenant → hard reset.
+    // Restore the cached group immediately so downstream (catalog) can start
+    // against a known group even if the network is momentarily unavailable.
     final cached = await _readCachedGroup();
-    final isDifferent = cached != null &&
-        (cached.id != groupId ||
-            (tenantId != null && cached.tenantId != tenantId));
-
-    if (isDifferent) {
-      _log.i('GroupController: logged-in group/tenant differs from cache '
-          '(cached group=${cached.id}/tenant=${cached.tenantId}, '
-          'new group=$groupId/tenant=$tenantId) — wiping local data');
-      await _wipeForNewGroup();
-    } else if (cached != null) {
-      // Same group — restore immediately so downstream (catalog) can start
-      // against a known group even if the network is momentarily unavailable.
+    if (cached != null) {
       state = GroupStateData.ready(cached);
     }
 
@@ -95,19 +83,6 @@ class GroupController extends Notifier<GroupStateData> {
         state = GroupStateData.error(e.toString());
       }
     }
-  }
-
-  /// Wipe all catalog + group data for a group/tenant switch, then start fresh.
-  Future<void> _wipeForNewGroup() async {
-    // Catalog: delete local items, clear sync metadata, reset catalog state.
-    try {
-      await ref.read(catalogSyncControllerProvider.notifier).reset();
-    } catch (e) {
-      _log.w('GroupController: failed to reset catalog on group switch: $e');
-    }
-    // Group: delete the saved group and start from scratch.
-    await _storage.delete(AppConfig.groupStorageKey);
-    state = const GroupStateData.unknown();
   }
 
   /// Peek the cached group from storage WITHOUT committing it to state. Returns

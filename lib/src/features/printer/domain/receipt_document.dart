@@ -6,6 +6,7 @@ class ReceiptLine {
   const ReceiptLine({
     required this.name,
     this.variant = '',
+    this.barcode = '',
     required this.price,
   });
 
@@ -14,6 +15,10 @@ class ReceiptLine {
 
   /// Optional descriptive variant shown under the name, e.g. `"M · Black"`.
   final String variant;
+
+  /// Item barcode digits, printed as text under the name (not a striped
+  /// barcode symbol). Empty when the item has no barcode.
+  final String barcode;
 
   /// Line price in the receipt's currency (major units, e.g. 19.90).
   final double price;

@@ -4,9 +4,12 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/locale/locale_controller.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../auth/data/secure_storage.dart';
+import '../../catalog/data/catalog_sync_controller.dart';
+import '../../group/data/group_controller.dart';
 import '../../printer/data/printer_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
 import '../domain/kiosk.dart';
@@ -59,18 +62,33 @@ class KioskController extends Notifier<KioskStateData> {
       // so an offline boot still works; a fresh fetch re-inits below.
       _initReaderFromKiosk(cached);
       _initPrinterFromKiosk(cached);
+      _initLanguageFromKiosk(cached);
     } else {
       state = const KioskStateData.loading();
     }
 
     try {
       final kiosk = await _service.fetchMyKiosk(tenantSlug: slug);
+
+      // The kiosk object IS the device's identity. If the freshly-resolved
+      // kiosk has a different primary key than the one the local data was built
+      // for, this device now represents a DIFFERENT kiosk — wipe all local data
+      // (catalog + group) and re-init from scratch. Same kiosk id (even if its
+      // group/config changed) keeps the catalog, which is merely outdated at
+      // worst and self-heals on the next sync.
+      if (cached != null && cached.id != 0 && cached.id != kiosk.id) {
+        _log.i('KioskController: resolved kiosk ${kiosk.id} differs from '
+            'cached kiosk ${cached.id} — wiping local data for the new kiosk');
+        await _wipeForNewKiosk();
+      }
+
       state = KioskStateData.ready(kiosk);
       await _persist(kiosk);
       // Server is the source of truth: (re)initialize the reader + printer from
       // the fresh config, overriding any cached/local runtime state.
       _initReaderFromKiosk(kiosk);
       _initPrinterFromKiosk(kiosk);
+      _initLanguageFromKiosk(kiosk);
       _log.i('KioskController: kiosk ${kiosk.id} initialized');
       return true;
     } on KioskUnavailableException catch (e) {
@@ -160,6 +178,39 @@ class KioskController extends Notifier<KioskStateData> {
         _log.w('KioskController: printer init from printer_config failed: $e');
       }),
     );
+  }
+
+  /// Apply the kiosk's default UI language from the server `preferences` on
+  /// init/restart.
+  ///
+  /// The server default is the source of truth at boot: it overrides whatever
+  /// locale the previous session ended on. A shopper's on-screen language
+  /// switch persists only until the next init/restart, at which point this
+  /// re-applies the default (see `LocaleController.applyDefaultLanguage`).
+  void _initLanguageFromKiosk(Kiosk kiosk) {
+    ref
+        .read(localeControllerProvider.notifier)
+        .applyDefaultLanguage(kiosk.preferences.effectiveDefaultLanguage);
+  }
+
+  /// Wipe all kiosk-scoped local data when the device is (re)assigned to a
+  /// DIFFERENT kiosk. The kiosk object is the device's identity; a new kiosk id
+  /// means the catalog + group belong to a different context and must be
+  /// discarded so everything re-initializes fresh for the new kiosk.
+  ///
+  /// The kiosk cache itself is left for [initialize] to overwrite with the fresh
+  /// kiosk immediately after this returns.
+  Future<void> _wipeForNewKiosk() async {
+    try {
+      await ref.read(catalogSyncControllerProvider.notifier).reset();
+    } catch (e) {
+      _log.w('KioskController: failed to reset catalog on kiosk switch: $e');
+    }
+    try {
+      await ref.read(groupControllerProvider.notifier).clear();
+    } catch (e) {
+      _log.w('KioskController: failed to clear group on kiosk switch: $e');
+    }
   }
 
   /// Clear kiosk state and storage (on logout).

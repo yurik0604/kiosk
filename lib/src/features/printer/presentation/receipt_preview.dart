@@ -51,12 +51,17 @@ class ReceiptPreview extends StatelessWidget {
           _divider(),
           for (final line in doc.lines) ...[
             _lineRow(line.name, doc.formatAmount(line.price)),
-            if (line.variant.isNotEmpty)
-              Text('  ${line.variant}',
-                  style: _mono.copyWith(
-                    fontSize: 11,
-                    color: Colors.black54,
-                  )),
+            if (line.barcode.isNotEmpty || line.variant.isNotEmpty)
+              Text(
+                '  ${[
+                  if (line.barcode.isNotEmpty) line.barcode,
+                  if (line.variant.isNotEmpty) line.variant,
+                ].join('   ')}',
+                style: _mono.copyWith(
+                  fontSize: 11,
+                  color: Colors.black54,
+                ),
+              ),
           ],
           _divider(),
           if (doc.hasMemberDiscount) ...[

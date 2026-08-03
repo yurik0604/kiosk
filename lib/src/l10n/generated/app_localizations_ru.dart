@@ -90,6 +90,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Касса временно недоступна.\nПожалуйста, обратитесь к сотруднику.';
 
   @override
+  String get outOfServiceDismiss => 'Понятно';
+
+  @override
   String get backToHome => 'На главный экран';
 
   @override
@@ -543,6 +546,56 @@ class AppLocalizationsRu extends AppLocalizations {
   String get menuPrinterSettings => 'Настройка принтера';
 
   @override
+  String get printerStatusReady => 'Принтер готов';
+
+  @override
+  String get printerStatusPrinting => 'Печать…';
+
+  @override
+  String get printerStatusUnconfigured => 'Принтер не настроен';
+
+  @override
+  String get printerStatusError => 'Ошибка принтера';
+
+  @override
+  String get printerStatusAttention => 'Принтеру требуется внимание';
+
+  @override
+  String get menuPreferences => 'Настройки';
+
+  @override
+  String get preferencesTitle => 'Настройки';
+
+  @override
+  String get preferencesLanguageSection => 'Язык';
+
+  @override
+  String get preferencesDefaultLanguage => 'Язык по умолчанию';
+
+  @override
+  String get preferencesDefaultLanguageHelp =>
+      'Язык, на котором киоск запускается при каждом перезапуске. Выбор языка покупателем на экране сохраняется только до следующего перезапуска.';
+
+  @override
+  String get preferencesLanguageEnglish => 'Английский';
+
+  @override
+  String get preferencesLanguageHebrew => 'Иврит';
+
+  @override
+  String get preferencesLanguageArabic => 'Арабский';
+
+  @override
+  String get preferencesLanguageRussian => 'Русский';
+
+  @override
+  String get preferencesApply => 'Применить';
+
+  @override
+  String get preferencesApplied =>
+      'Язык применён для этого сеанса (сбрасывается при перезапуске)';
+
+  @override
   String get catalogTitle => 'Каталог';
 
   @override
@@ -609,6 +662,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get catalogStatusSyncing => 'Синхронизация…';
+
+  @override
+  String get catalogStatusInitializing => 'Загрузка статуса каталога…';
 
   @override
   String get catalogStatusFailed => 'Ошибка синхронизации';

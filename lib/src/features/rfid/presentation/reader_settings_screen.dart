@@ -256,6 +256,20 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     return null;
   }
 
+  /// Show the recommended periodic (read/idle) values per antenna count.
+  ///
+  /// The read window is split evenly across the enabled antennas — with N
+  /// antennas each dwells `read ÷ N` — so read must be big enough to give every
+  /// antenna ~200–300ms, and idle must be > 0 so the sweep finishes before the
+  /// next one re-arms (otherwise the last antenna is clipped).
+  void _showPeriodicHelp() {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (ctx) => const _PeriodicHelpDialog(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -474,7 +488,21 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                             ],
                           ),
                           const SizedBox(height: KioskTokens.spaceL),
-                          _SectionLabel(label: 'Cart Activation'),
+                          Row(
+                            children: [
+                              _SectionLabel(label: 'Cart Activation'),
+                              const SizedBox(width: KioskTokens.spaceXS),
+                              IconButton(
+                                onPressed: _showPeriodicHelp,
+                                icon: const Icon(Icons.info_outline, size: 20),
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Recommended periodic values',
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: KioskTokens.spaceS),
                           SwitchListTile(
                             value: _cartActivationEnabled,
@@ -945,6 +973,186 @@ class _AntennaRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One recommended periodic profile: antenna count + read/idle windows and the
+/// resulting per-antenna dwell (read ÷ count).
+class _PeriodicRec {
+  const _PeriodicRec({
+    required this.antennas,
+    required this.readMs,
+    required this.idleMs,
+  });
+
+  final int antennas;
+  final int readMs;
+  final int idleMs;
+
+  /// Per-antenna dwell = read window split evenly across the antennas.
+  int get perAntennaMs => (readMs / antennas).round();
+
+  /// Full cart refresh interval (one whole sweep + idle).
+  int get cycleMs => readMs + idleMs;
+}
+
+/// Modal with recommended periodic read/idle values for 1–4 antennas.
+class _PeriodicHelpDialog extends StatelessWidget {
+  const _PeriodicHelpDialog();
+
+  static const List<_PeriodicRec> _recs = [
+    _PeriodicRec(antennas: 1, readMs: 400, idleMs: 200),
+    _PeriodicRec(antennas: 2, readMs: 600, idleMs: 300),
+    _PeriodicRec(antennas: 3, readMs: 900, idleMs: 300),
+    _PeriodicRec(antennas: 4, readMs: 1200, idleMs: 400),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceXL),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+      ),
+      backgroundColor: scheme.surface,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KioskTokens.spaceXL,
+            KioskTokens.spaceXL,
+            KioskTokens.spaceXL,
+            KioskTokens.spaceL,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.timer_outlined, color: scheme.primary),
+                  const SizedBox(width: KioskTokens.spaceS),
+                  Expanded(
+                    child: Text(
+                      'Recommended periodic values',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: KioskTokens.spaceS),
+              Text(
+                'The read window is split evenly across the enabled antennas — '
+                'with N antennas each dwells read ÷ N. Idle is the pause after '
+                'each full sweep; keep it above zero so the last antenna is not '
+                'cut short.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceL),
+              _RecTable(recs: _recs),
+              const SizedBox(height: KioskTokens.spaceM),
+              Container(
+                padding: const EdgeInsets.all(KioskTokens.spaceM),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+                ),
+                child: Text(
+                  'Tips: aim for ~200–300 ms per antenna. Enable only ports '
+                  'that actually have an antenna connected — an empty enabled '
+                  'port steals a dwell slice. Use Native periodic mode so the '
+                  'reader self-cycles and every antenna gets equal airtime.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceM),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('GOT IT'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact table rendering the periodic recommendations.
+class _RecTable extends StatelessWidget {
+  const _RecTable({required this.recs});
+
+  final List<_PeriodicRec> recs;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final headerStyle = theme.textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: scheme.secondary,
+    );
+    final cellStyle = theme.textTheme.bodyMedium;
+
+    TableRow header() => TableRow(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          children: [
+            _cell('Antennas', headerStyle),
+            _cell('Read (ms)', headerStyle),
+            _cell('Idle (ms)', headerStyle),
+            _cell('Per-antenna', headerStyle),
+            _cell('Refresh', headerStyle),
+          ],
+        );
+
+    TableRow row(_PeriodicRec r) => TableRow(
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.4),
+              ),
+            ),
+          ),
+          children: [
+            _cell('${r.antennas}', cellStyle),
+            _cell('${r.readMs}', cellStyle),
+            _cell('${r.idleMs}', cellStyle),
+            _cell('${r.perAntennaMs} ms', cellStyle),
+            _cell('~${(r.cycleMs / 1000).toStringAsFixed(1)} s', cellStyle),
+          ],
+        );
+
+    return Table(
+      columnWidths: const {
+        0: FlexColumnWidth(1.1),
+        1: FlexColumnWidth(1.1),
+        2: FlexColumnWidth(1.0),
+        3: FlexColumnWidth(1.2),
+        4: FlexColumnWidth(1.0),
+      },
+      children: [header(), ...recs.map(row)],
+    );
+  }
+
+  static Widget _cell(String text, TextStyle? style) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceS),
+        child: Text(text, style: style),
+      );
 }
 
 class _SectionLabel extends StatelessWidget {

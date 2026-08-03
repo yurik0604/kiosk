@@ -136,11 +136,17 @@ class AuthController extends Notifier<AuthStateData> {
     return true;
   }
 
+  /// Log out: end the SESSION only. Durable, kiosk-scoped local data (the
+  /// catalog items, cached group, and cached kiosk) is intentionally preserved
+  /// so the same user logging back in keeps their synced catalog — logout is not
+  /// a device re-provisioning. The only thing that wipes local data is a genuine
+  /// kiosk switch, detected on the next login by [KioskController] comparing the
+  /// freshly-resolved kiosk id against the cached one.
   Future<void> logout() async {
     await _service.logout();
-    await ref.read(kioskControllerProvider.notifier).clear();
-    await ref.read(groupControllerProvider.notifier).clear();
-    await ref.read(catalogSyncControllerProvider.notifier).reset();
+    // Drop only the in-memory catalog projection so the UI doesn't show a stale
+    // catalog while logged out; the ObjectBox items stay on disk.
+    ref.read(catalogSyncControllerProvider.notifier).resetState();
     state = const AuthStateData.unauthenticated();
   }
 

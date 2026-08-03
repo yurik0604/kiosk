@@ -89,6 +89,9 @@ class AppLocalizationsHe extends AppLocalizations {
       'עמדת התשלום אינה זמינה כרגע.\nאנא פנו לאחד מאנשי הצוות.';
 
   @override
+  String get outOfServiceDismiss => 'הבנתי';
+
+  @override
   String get backToHome => 'חזרה למסך הבית';
 
   @override
@@ -531,6 +534,56 @@ class AppLocalizationsHe extends AppLocalizations {
   String get menuPrinterSettings => 'הגדרות מדפסת';
 
   @override
+  String get printerStatusReady => 'המדפסת מוכנה';
+
+  @override
+  String get printerStatusPrinting => 'מדפיס…';
+
+  @override
+  String get printerStatusUnconfigured => 'המדפסת אינה מוגדרת';
+
+  @override
+  String get printerStatusError => 'שגיאת מדפסת';
+
+  @override
+  String get printerStatusAttention => 'המדפסת דורשת טיפול';
+
+  @override
+  String get menuPreferences => 'העדפות';
+
+  @override
+  String get preferencesTitle => 'העדפות';
+
+  @override
+  String get preferencesLanguageSection => 'שפה';
+
+  @override
+  String get preferencesDefaultLanguage => 'שפת ברירת מחדל';
+
+  @override
+  String get preferencesDefaultLanguageHelp =>
+      'השפה שבה הקיוסק מופעל בכל הפעלה מחדש. בחירת השפה של הלקוח במסך נשמרת רק עד ההפעלה מחדש הבאה.';
+
+  @override
+  String get preferencesLanguageEnglish => 'אנגלית';
+
+  @override
+  String get preferencesLanguageHebrew => 'עברית';
+
+  @override
+  String get preferencesLanguageArabic => 'ערבית';
+
+  @override
+  String get preferencesLanguageRussian => 'רוסית';
+
+  @override
+  String get preferencesApply => 'החל';
+
+  @override
+  String get preferencesApplied =>
+      'השפה הוחלה עבור מושב זה (מתאפסת בהפעלה מחדש)';
+
+  @override
   String get catalogTitle => 'קטלוג';
 
   @override
@@ -597,6 +650,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get catalogStatusSyncing => 'מסנכרן…';
+
+  @override
+  String get catalogStatusInitializing => 'טוען סטטוס קטלוג…';
 
   @override
   String get catalogStatusFailed => 'הסנכרון נכשל';

@@ -92,6 +92,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'نقطة الدفع غير متاحة مؤقتاً.\nيرجى التواصل مع أحد الموظفين.';
 
   @override
+  String get outOfServiceDismiss => 'حسناً';
+
+  @override
   String get backToHome => 'العودة إلى الصفحة الرئيسية';
 
   @override
@@ -550,6 +553,56 @@ class AppLocalizationsAr extends AppLocalizations {
   String get menuPrinterSettings => 'إعداد الطابعة';
 
   @override
+  String get printerStatusReady => 'الطابعة جاهزة';
+
+  @override
+  String get printerStatusPrinting => 'جارٍ الطباعة…';
+
+  @override
+  String get printerStatusUnconfigured => 'الطابعة غير مهيأة';
+
+  @override
+  String get printerStatusError => 'خطأ في الطابعة';
+
+  @override
+  String get printerStatusAttention => 'الطابعة تحتاج إلى انتباه';
+
+  @override
+  String get menuPreferences => 'التفضيلات';
+
+  @override
+  String get preferencesTitle => 'التفضيلات';
+
+  @override
+  String get preferencesLanguageSection => 'اللغة';
+
+  @override
+  String get preferencesDefaultLanguage => 'اللغة الافتراضية';
+
+  @override
+  String get preferencesDefaultLanguageHelp =>
+      'اللغة التي يبدأ بها الكشك عند كل إعادة تشغيل. يبقى تبديل اللغة الذي يختاره المتسوّق على الشاشة حتى إعادة التشغيل التالية فقط.';
+
+  @override
+  String get preferencesLanguageEnglish => 'الإنجليزية';
+
+  @override
+  String get preferencesLanguageHebrew => 'العبرية';
+
+  @override
+  String get preferencesLanguageArabic => 'العربية';
+
+  @override
+  String get preferencesLanguageRussian => 'الروسية';
+
+  @override
+  String get preferencesApply => 'تطبيق';
+
+  @override
+  String get preferencesApplied =>
+      'تم تطبيق اللغة لهذه الجلسة (تُعاد عند إعادة التشغيل)';
+
+  @override
   String get catalogTitle => 'الكتالوج';
 
   @override
@@ -616,6 +669,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get catalogStatusSyncing => 'جارٍ المزامنة…';
+
+  @override
+  String get catalogStatusInitializing => 'جارٍ تحميل حالة الكتالوج…';
 
   @override
   String get catalogStatusFailed => 'فشلت المزامنة';

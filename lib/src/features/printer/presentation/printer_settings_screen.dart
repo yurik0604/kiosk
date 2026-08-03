@@ -135,11 +135,13 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       ref.read(groupControllerProvider).group?.settings.displayCurrency ??
       DisplayCurrency.ils;
 
+  /// Receipt title: the group name (with the location label as its subtitle,
+  /// set in [_sampleDocument]). Mirrors the real receipt in
+  /// `_buildReceipt` so the preview matches what prints. Falls back to the
+  /// kiosk name, then a placeholder.
   String get _storeName {
     final kiosk = ref.read(kioskControllerProvider).kiosk;
     final group = ref.read(groupControllerProvider).group;
-    final location = kiosk?.location?.name;
-    if (location != null && location.isNotEmpty) return location;
     if (group?.name.isNotEmpty == true) return group!.name;
     return kiosk?.name ?? 'Sample Store';
   }

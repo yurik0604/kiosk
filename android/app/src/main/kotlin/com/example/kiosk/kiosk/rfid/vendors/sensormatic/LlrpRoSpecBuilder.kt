@@ -32,13 +32,22 @@ import org.llrp.ltk.types.UnsignedShort
 import org.llrp.ltk.types.UnsignedShortArray
 
 /**
- * Builds the "continuous inventory" ROSpec the kiosk uses:
- *   - start immediately on ENABLE_ROSPEC,
- *   - never auto-stop (host-driven via STOP_ROSPEC),
- *   - one InventoryParameterSpec, optionally carrying per-antenna
- *     AntennaConfiguration/RFTransmitter for TX power,
+ * Builds the inventory ROSpec the kiosk uses:
+ *   - ONE AISpec per enabled antenna (see below), each Duration-stopped,
+ *   - a Periodic ROSpec start trigger that re-arms the whole antenna sweep so it
+ *     loops continuously until STOP_ROSPEC,
  *   - report on every tag (N=1) with RSSI, antenna, channel, timestamp and
  *     seen-count.
+ *
+ * ## Multi-antenna on the IDX-4000 — one AISpec PER antenna (VERIFIED)
+ *
+ * The LLRP spec says a single AISpec listing several antennas should inventory
+ * them all, but the **IDX-4000 does not** — a live probe (2026-08-03) showed
+ * `AntennaIDs=[1,3]` in ONE AISpec reads only antenna 1 (`{1=79}`), while ONE
+ * AISpec PER antenna reads both (`{1=8, 3=30}`). So we emit a separate AISpec
+ * per antenna and re-arm the sweep with a Periodic start trigger. Each AISpec is
+ * Duration-stopped; because a Null-stop multi-AISpec ROSpec would end on
+ * AllSpecsDone after one sweep, the Periodic re-arm is what makes it continuous.
  *
  * ## Per-antenna power on the IDX-4000 — VERIFIED
  *
@@ -63,6 +72,23 @@ object LlrpRoSpecBuilder {
     private const val READER_MANAGED_HOP_TABLE = 0
 
     /**
+     * Per-antenna dwell (ms) for continuous multi-antenna inventory. Each
+     * antenna's AISpec runs for this long before the reader advances to the
+     * next; the ROSpec then repeats, so every antenna is visited ~every
+     * (dwell × antennaCount) ms. Small enough to feel simultaneous, large enough
+     * to singulate the tags in front of each antenna.
+     */
+    private const val ANTENNA_DWELL_MS = 250L
+
+    /**
+     * Headroom (ms) added to the Periodic re-arm period beyond the raw sweep
+     * length, so the whole antenna sweep completes before the ROSpec re-arms.
+     * Without it the period equals the sweep and the re-arm clips the last
+     * antenna's dwell — the reason antenna 1 ran far longer than antenna 2.
+     */
+    private const val REARM_HEADROOM_MS = 100L
+
+    /**
      * @param antennaPowers ordered (antennaId, powerIndex) pairs. antennaId 0 =
      *   all antennas. Empty ⇒ no per-antenna power.
      * @param epcFilter optional reader-side EPC filter (drops non-matching tags).
@@ -76,14 +102,27 @@ object LlrpRoSpecBuilder {
         epcFilter: EpcFilterSpec? = null,
         singulation: SingulationSetting? = null,
     ): ROSpec {
+        // One AISpec per antenna — the IDX-4000 does NOT service multiple
+        // antennas listed in a single AISpec (verified on hardware: AntennaIDs=
+        // [1,3] in one AISpec only ever reads antenna 1; separate AISpecs read
+        // both). Each antenna dwells ANTENNA_DWELL_MS, then the reader advances.
+        val aiSpecs = buildAiSpecs(antennaMask, antennaPowers, epcFilter, singulation, ANTENNA_DWELL_MS)
+        // Each AISpec is Duration-stopped, so after the last one the ROSpec hits
+        // AllSpecsDone and ENDS. To read continuously we re-arm the whole sweep
+        // with a Periodic start trigger. The period MUST exceed the sweep length,
+        // or the re-arm fires while the LAST antenna is mid-dwell and cuts it off
+        // — biasing time toward antenna 1 (which always gets a fresh start) and
+        // starving the last antenna (observed: antenna 2 read only ~½s). Adding
+        // REARM_HEADROOM_MS guarantees the whole sweep completes before the next
+        // one begins, so every antenna gets equal airtime.
+        val sweepMs = ANTENNA_DWELL_MS * aiSpecs.size.coerceAtLeast(1)
+        val periodMs = sweepMs + REARM_HEADROOM_MS
         return ROSpec().apply {
             roSpecID = UnsignedInteger(roSpecId)
             priority = org.llrp.ltk.types.UnsignedByte(0)
             currentState = ROSpecState(ROSpecState.Disabled)
-            roBoundarySpec = buildImmediateBoundary()
-            addToSpecParameterList(
-                buildAiSpec(antennaMask, antennaPowers, epcFilter, singulation, durationMs = 0L),
-            )
+            roBoundarySpec = buildPeriodicBoundary(periodMs)
+            aiSpecs.forEach { addToSpecParameterList(it) }
             roReportSpec = buildReportSpec()
         }
     }
@@ -103,26 +142,24 @@ object LlrpRoSpecBuilder {
         epcFilter: EpcFilterSpec? = null,
         singulation: SingulationSetting? = null,
     ): ROSpec {
+        // Period = readMs + idleMs; the antenna sweep runs for ~readMs, so idleMs
+        // is the built-in re-arm headroom — the last antenna is never clipped as
+        // long as idleMs > 0 (validated upstream). This is why NATIVE mode is
+        // balanced across antennas where HOST/continuous needed REARM_HEADROOM_MS.
         val periodMs = readMs + idleMs
+        // Split the read window across the enabled antennas so each is visited
+        // within one burst; one AISpec per antenna (see continuousInventory —
+        // this reader ignores extra antennas listed in a single AISpec).
+        val perAntennaMs = perAntennaDwell(antennaMask, readMs)
+        val aiSpecs =
+            buildAiSpecs(antennaMask, antennaPowers, epcFilter, singulation, perAntennaMs)
         return ROSpec().apply {
             roSpecID = UnsignedInteger(roSpecId)
             priority = org.llrp.ltk.types.UnsignedByte(0)
             currentState = ROSpecState(ROSpecState.Disabled)
             roBoundarySpec = buildPeriodicBoundary(periodMs)
-            addToSpecParameterList(
-                buildAiSpec(antennaMask, antennaPowers, epcFilter, singulation, durationMs = readMs),
-            )
+            aiSpecs.forEach { addToSpecParameterList(it) }
             roReportSpec = buildReportSpec()
-        }
-    }
-
-    private fun buildImmediateBoundary(): ROBoundarySpec = ROBoundarySpec().apply {
-        roSpecStartTrigger = ROSpecStartTrigger().apply {
-            roSpecStartTriggerType = ROSpecStartTriggerType(ROSpecStartTriggerType.Immediate)
-        }
-        roSpecStopTrigger = ROSpecStopTrigger().apply {
-            roSpecStopTriggerType = ROSpecStopTriggerType(ROSpecStopTriggerType.Null)
-            durationTriggerValue = UnsignedInteger(0)
         }
     }
 
@@ -140,21 +177,58 @@ object LlrpRoSpecBuilder {
         }
     }
 
-    private fun buildAiSpec(
+    /**
+     * One AISpec per enabled antenna so the reader cycles through them all. The
+     * IDX-4000 only services the FIRST antenna of a multi-antenna AISpec
+     * (verified on hardware), so each antenna needs its own AISpec.
+     *
+     * Empty mask ⇒ a single all-antennas (id 0) AISpec and let the reader manage
+     * its own sweep.
+     */
+    private fun buildAiSpecs(
         antennaMask: Int,
         antennaPowers: List<Pair<Int, Int>>,
         epcFilter: EpcFilterSpec?,
         singulation: SingulationSetting?,
         durationMs: Long,
-    ): AISpec {
+    ): List<AISpec> {
         val antennas = expandMask(antennaMask)
-        val antennaIds = UnsignedShortArray()
         if (antennas.isEmpty()) {
-            // "0" means "all antennas" in LLRP.
-            antennaIds.add(UnsignedShort(0))
-        } else {
-            antennas.forEach { antennaIds.add(UnsignedShort(it)) }
+            return listOf(
+                buildOneAiSpec(0, antennaPowers, epcFilter, singulation, durationMs),
+            )
         }
+        val powerByAntenna = antennaPowers.toMap()
+        return antennas.map { antennaId ->
+            // Only this antenna's power rides on its AISpec (plus any id-0
+            // "all antennas" power entry, which applies everywhere).
+            val powers = buildList {
+                powerByAntenna[0]?.let { add(0 to it) }
+                powerByAntenna[antennaId]?.let { add(antennaId to it) }
+            }
+            buildOneAiSpec(antennaId, powers, epcFilter, singulation, durationMs)
+        }
+    }
+
+    /**
+     * Per-antenna dwell for a periodic read window: split [readMs] evenly across
+     * the enabled antennas so all are visited within one burst. Never below 1ms;
+     * the whole window when a single (or no) antenna is enabled.
+     */
+    private fun perAntennaDwell(antennaMask: Int, readMs: Long): Long {
+        val count = expandMask(antennaMask).size
+        if (count <= 1) return readMs
+        return (readMs / count).coerceAtLeast(1L)
+    }
+
+    private fun buildOneAiSpec(
+        antennaId: Int,
+        antennaPowers: List<Pair<Int, Int>>,
+        epcFilter: EpcFilterSpec?,
+        singulation: SingulationSetting?,
+        durationMs: Long,
+    ): AISpec {
+        val antennaIds = UnsignedShortArray().apply { add(UnsignedShort(antennaId)) }
         return AISpec().apply {
             this.antennaIDs = antennaIds
             aiSpecStopTrigger = AISpecStopTrigger().apply {
@@ -170,18 +244,16 @@ object LlrpRoSpecBuilder {
                 InventoryParameterSpec().apply {
                     inventoryParameterSpecID = UnsignedShort(1)
                     protocolID = AirProtocols(AirProtocols.EPCGlobalClass1Gen2)
-                    // Per-antenna power. IDX-4000 verified to accept this when
-                    // ChannelIndex/HopTableID = 0 (reader-managed hopping).
-                    antennaPowers.forEach { (antennaId, powerIndex) ->
-                        addToAntennaConfigurationList(
-                            buildAntennaConfiguration(antennaId, powerIndex),
-                        )
-                    }
-                    // Reader-side EPC filter AND Gen2 session/target ride on a
-                    // single all-antennas (id 0) AntennaConfiguration whose one
-                    // C1G2InventoryCommand carries both (LLRP allows at most one
-                    // C1G2InventoryCommand per antenna config, so they must merge).
-                    buildInventoryControlConfiguration(epcFilter, singulation)?.let {
+                    // Power AND filter/singulation ride on a SINGLE
+                    // AntennaConfiguration for this antenna. The IDX-4000 rejects
+                    // (M_ParameterError) a per-antenna power config (id N) plus a
+                    // SEPARATE all-antennas (id 0) inventory-command config in the
+                    // same InventoryParameterSpec — verified by probe: variant C
+                    // (id1 power + id0 singulation) fails, variant D (both folded
+                    // into one id=N config) succeeds. So merge them here.
+                    val powerIndex = antennaPowers.firstOrNull { it.first == antennaId }?.second
+                        ?: antennaPowers.firstOrNull { it.first == 0 }?.second
+                    buildAntennaConfiguration(antennaId, powerIndex, epcFilter, singulation)?.let {
                         addToAntennaConfigurationList(it)
                     }
                 }
@@ -189,52 +261,49 @@ object LlrpRoSpecBuilder {
         }
     }
 
+    /**
+     * A single AntennaConfiguration for [antennaId] carrying — as needed — the
+     * RFTransmitter (per-antenna power) AND the C1G2InventoryCommand (EPC filter
+     * + Gen2 session/target). Folding both onto ONE config is required: the
+     * IDX-4000 rejects a separate per-antenna power config plus an all-antennas
+     * inventory-command config in the same InventoryParameterSpec (probe
+     * variant C). Returns null when nothing at all is requested.
+     *
+     * [powerIndex] null ⇒ no RFTransmitter (reader-side power). [filter]/
+     * [singulation] null ⇒ no C1G2InventoryCommand.
+     */
     private fun buildAntennaConfiguration(
         antennaId: Int,
-        powerIndex: Int,
-    ): AntennaConfiguration = AntennaConfiguration().apply {
-        // antennaId 0 = applies to all antennas per LLRP §12.2.6.
-        this.antennaID = UnsignedShort(antennaId)
-        rfTransmitter = RFTransmitter().apply {
-            transmitPower = UnsignedShort(powerIndex)
-            channelIndex = UnsignedShort(READER_MANAGED_CHANNEL)
-            hopTableID = UnsignedShort(READER_MANAGED_HOP_TABLE)
-        }
-    }
-
-    /**
-     * All-antennas (id 0) AntennaConfiguration carrying the reader-side EPC
-     * filter and/or the Gen2 session/target control, both inside a single
-     * C1G2InventoryCommand (LLRP permits only one per antenna config, so the two
-     * features share it). Returns null when neither is requested — nothing to add.
-     *
-     *  - [filter]: a C1G2Filter that keeps only EPCs matching the pattern;
-     *    non-matching tags are unselected and never reach the host.
-     *  - [singulation]: a C1G2SingulationControl setting the Gen2 session (and
-     *    tag population). A short-persistence session (S0) plus reader-managed
-     *    ("dual") singulation keeps overlapping antennas all re-reporting a tag
-     *    instead of the first one flipping it to B and silencing the rest.
-     */
-    private fun buildInventoryControlConfiguration(
+        powerIndex: Int?,
         filter: EpcFilterSpec?,
         singulation: SingulationSetting?,
     ): AntennaConfiguration? {
-        if (filter == null && singulation == null) return null
+        if (powerIndex == null && filter == null && singulation == null) return null
         return AntennaConfiguration().apply {
-            antennaID = UnsignedShort(0) // all antennas
-            addToAirProtocolInventoryCommandSettingsList(
-                C1G2InventoryCommand().apply {
-                    // State-unaware: the reader manages the Gen2 A/B inventoried
-                    // flag itself (the standard "dual target" ping-pong) rather
-                    // than the host driving it. A single-target request still
-                    // rides here via C1G2SingulationControl.session persistence.
-                    tagInventoryStateAware = Bit(false)
-                    if (filter != null) addToC1G2FilterList(buildC1G2Filter(filter))
-                    if (singulation != null) {
-                        c1G2SingulationControl = buildSingulationControl(singulation)
-                    }
+            // antennaId 0 = applies to all antennas per LLRP §12.2.6.
+            this.antennaID = UnsignedShort(antennaId)
+            if (powerIndex != null) {
+                rfTransmitter = RFTransmitter().apply {
+                    transmitPower = UnsignedShort(powerIndex)
+                    channelIndex = UnsignedShort(READER_MANAGED_CHANNEL)
+                    hopTableID = UnsignedShort(READER_MANAGED_HOP_TABLE)
                 }
-            )
+            }
+            if (filter != null || singulation != null) {
+                addToAirProtocolInventoryCommandSettingsList(
+                    C1G2InventoryCommand().apply {
+                        // State-unaware: the reader manages the Gen2 A/B
+                        // inventoried flag itself (standard "dual target"
+                        // ping-pong). A single-target request still rides here via
+                        // C1G2SingulationControl.session persistence.
+                        tagInventoryStateAware = Bit(false)
+                        if (filter != null) addToC1G2FilterList(buildC1G2Filter(filter))
+                        if (singulation != null) {
+                            c1G2SingulationControl = buildSingulationControl(singulation)
+                        }
+                    }
+                )
+            }
         }
     }
 

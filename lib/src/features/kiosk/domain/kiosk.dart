@@ -1,5 +1,6 @@
 import 'kiosk_group_ref.dart';
 import 'kiosk_location.dart';
+import 'kiosk_preferences.dart';
 import 'kiosk_printer_config.dart';
 import 'kiosk_rfid_config.dart';
 
@@ -27,6 +28,7 @@ import 'kiosk_rfid_config.dart';
 ///     "power": [18, 18, 18, 18],
 ///     "mask": ""
 ///   },
+///   "preferences": {"default_language": "he"},
 ///   "created_at": "2026-07-26T12:34:56Z"
 /// }
 /// ```
@@ -42,6 +44,7 @@ class Kiosk {
     required this.catalogConfig,
     required this.rfidConfig,
     this.printerConfig = const KioskPrinterConfig(),
+    this.preferences = const KioskPreferences(),
     this.createdAt,
   });
 
@@ -78,6 +81,10 @@ class Kiosk {
   /// receipt delivery.
   final KioskPrinterConfig printerConfig;
 
+  /// Device-level preferences (`preferences`), e.g. the default UI language.
+  /// Defaults to app defaults when the backend omits the blob.
+  final KioskPreferences preferences;
+
   /// Server-side creation timestamp (read-only).
   final DateTime? createdAt;
 
@@ -107,6 +114,9 @@ class Kiosk {
       printerConfig: KioskPrinterConfig.fromJson(
         json['printer_config'] as Map<String, dynamic>? ?? const {},
       ),
+      preferences: KioskPreferences.fromJson(
+        json['preferences'] as Map<String, dynamic>? ?? const {},
+      ),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
   }
@@ -123,6 +133,7 @@ class Kiosk {
       'catalog_config': catalogConfig,
       'rfid_config': rfidConfig.toJson(),
       'printer_config': printerConfig.toJson(),
+      'preferences': preferences.toJson(),
       'created_at': createdAt?.toIso8601String(),
     };
   }
@@ -138,6 +149,7 @@ class Kiosk {
     Map<String, dynamic>? catalogConfig,
     KioskRfidConfig? rfidConfig,
     KioskPrinterConfig? printerConfig,
+    KioskPreferences? preferences,
     DateTime? createdAt,
   }) {
     return Kiosk(
@@ -151,6 +163,7 @@ class Kiosk {
       catalogConfig: catalogConfig ?? this.catalogConfig,
       rfidConfig: rfidConfig ?? this.rfidConfig,
       printerConfig: printerConfig ?? this.printerConfig,
+      preferences: preferences ?? this.preferences,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -172,6 +185,7 @@ class Kiosk {
         other.accessCode == accessCode &&
         other.rfidConfig == rfidConfig &&
         other.printerConfig == printerConfig &&
+        other.preferences == preferences &&
         other.createdAt == createdAt;
   }
 
@@ -186,6 +200,7 @@ class Kiosk {
         accessCode,
         rfidConfig,
         printerConfig,
+        preferences,
         createdAt,
       );
 }

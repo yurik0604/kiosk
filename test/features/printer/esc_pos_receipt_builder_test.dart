@@ -30,8 +30,16 @@ void main() {
       storeName: 'Downtown Store',
       storeLocation: 'DT-01',
       lines: const [
-        ReceiptLine(name: 'Cotton Tee', variant: 'M · Black', price: 49.90),
-        ReceiptLine(name: 'Denim Jacket', variant: 'L · Blue', price: 199.00),
+        ReceiptLine(
+            name: 'Cotton Tee',
+            variant: 'M · Black',
+            barcode: '7290011234567',
+            price: 49.90),
+        ReceiptLine(
+            name: 'Denim Jacket',
+            variant: 'L · Blue',
+            barcode: '7290011234574',
+            price: 199.00),
       ],
       subtotal: 248.90,
       memberDiscount: discount,
@@ -62,6 +70,22 @@ void main() {
     expect(text, contains('ILS 248.90'));
     expect(text, contains('SIM-ABC123'));
     expect(text, contains('Thank you'));
+  });
+
+  test('item barcode digits print under the name', () async {
+    final builder =
+        await EscPosReceiptBuilder.forVendor(PrinterVendor.snbcBtpS80);
+    final lines = _printableText(builder.build(doc())).split('\n');
+
+    // Each barcode prints on its own sub-line right after its item name.
+    final nameIdx = lines.indexWhere((l) => l.contains('Cotton Tee'));
+    expect(nameIdx, isNonNegative);
+    // The barcode appears within the item block (name, then variant, then
+    // barcode) — before the next item.
+    final denimIdx = lines.indexWhere((l) => l.contains('Denim Jacket'));
+    final barcodeIdx =
+        lines.indexWhere((l) => l.contains('7290011234567'), nameIdx);
+    expect(barcodeIdx, inInclusiveRange(nameIdx + 1, denimIdx - 1));
   });
 
   test('non-latin1 text (e.g. Hebrew) is sanitized, never crashes the print',

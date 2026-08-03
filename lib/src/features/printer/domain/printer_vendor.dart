@@ -23,12 +23,18 @@ enum PrinterVendor {
 
   /// SNBC / Beeprt BTP-S80 — 80mm ESC/POS thermal receipt printer with an
   /// auto-cutter (full cut).
+  ///
+  /// Its head is 640 dots (80mm at 203 DPI), but `esc_pos_utils_plus` lays
+  /// content out for 576 dots — leaving ~64 dots of unused width on the right
+  /// and the content clipped against the left edge. [leftMarginDots] shifts the
+  /// whole receipt right by half that gap so it sits centered on the paper.
   snbcBtpS80(
     'snbc_btp_s80',
     'SNBC BTP-S80',
     profileName: 'default',
     paperWidthMm: 80,
     partialCut: false,
+    leftMarginDots: 32,
   );
 
   const PrinterVendor(
@@ -37,6 +43,7 @@ enum PrinterVendor {
     required this.profileName,
     this.paperWidthMm = 80,
     this.partialCut = false,
+    this.leftMarginDots = 0,
   });
 
   /// Stable identifier persisted in config.
@@ -55,6 +62,12 @@ enum PrinterVendor {
   /// Whether to use a partial (vs full) paper cut. Most receipt workflows use a
   /// full cut so the receipt separates cleanly.
   final bool partialCut;
+
+  /// Left print margin in dots, applied once at the top of the receipt via the
+  /// ESC/POS `GS L` command. Shifts the whole receipt right so content sits
+  /// centered on printers whose real head is wider than the layout the ESC/POS
+  /// library assumes. `0` (the default) leaves the origin at the left edge.
+  final int leftMarginDots;
 
   /// Maps [paperWidthMm] to the library's [PaperSize]. Falls back to 80mm for
   /// any unrecognized width.

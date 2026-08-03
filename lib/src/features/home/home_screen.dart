@@ -9,17 +9,28 @@ import '../../core/network/connectivity_controller.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/logout_confirm_dialog.dart';
+import '../../core/widgets/out_of_service_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../auth/data/auth_controller.dart';
 import '../catalog/data/catalog_sync_controller.dart';
 import '../catalog/domain/catalog_state.dart';
 import '../member/presentation/member_lookup_dialog.dart';
+import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
 import '../rfid/domain/reader_status.dart';
 import '../session/data/session_controller.dart';
 import 'widgets/ad_card.dart';
 
 Future<void> _startSession(BuildContext context, WidgetRef ref) async {
+  // Gate the session on a ready reader: if it isn't connected (offline,
+  // errored, disconnected, or still connecting) the kiosk can't scan, so tell
+  // the shopper it's out of service and don't enter a dead session.
+  final readerReady =
+      ref.read(rfidReaderControllerProvider).status.isConnected;
+  if (!readerReady) {
+    await showOutOfServiceDialog(context);
+    return;
+  }
   // Reset before showing the modal so the member controller is in a clean
   // state for the new shopper.
   ref.read(sessionControllerProvider.notifier).reset();
@@ -93,6 +104,15 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
             ),
             const SizedBox(height: KioskTokens.spaceXS),
             ListTile(
+              leading: Icon(Icons.tune_rounded, color: scheme.primary),
+              title: Text(l10n.menuPreferences),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              ),
+              onTap: () => Navigator.of(context).pop(_MenuAction.preferences),
+            ),
+            const SizedBox(height: KioskTokens.spaceXS),
+            ListTile(
               leading: Icon(Icons.receipt_long_rounded, color: scheme.primary),
               title: const Text('Transactions'),
               shape: RoundedRectangleBorder(
@@ -123,6 +143,8 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
       context.push(AppRoutes.readerSettings);
     case _MenuAction.printerSettings:
       context.push(AppRoutes.printerSettings);
+    case _MenuAction.preferences:
+      context.push(AppRoutes.preferences);
     case _MenuAction.transactions:
       context.push(AppRoutes.transactions);
     case _MenuAction.logout:
@@ -136,6 +158,7 @@ enum _MenuAction {
   catalog,
   readerSettings,
   printerSettings,
+  preferences,
   transactions,
   logout,
 }
@@ -185,6 +208,14 @@ class _TopBar extends ConsumerWidget {
 
   final VoidCallback onOpenMenu;
 
+  /// Size for the status glyphs (internet / catalog / reader / printer). Larger
+  /// than Flutter's 24px default so they read clearly from kiosk distance.
+  static const double _statusIconSize = 32;
+
+  /// The hamburger sits slightly larger than the status glyphs so it stands out
+  /// as the primary tappable control in the row.
+  static const double _menuIconSize = 36;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
@@ -192,6 +223,7 @@ class _TopBar extends ConsumerWidget {
     final readerStatus = ref.watch(
       rfidReaderControllerProvider.select((s) => s.status),
     );
+    final printerState = ref.watch(printerControllerProvider);
     final internetStatus = ref.watch(
       connectivityControllerProvider.select((s) => s.status),
     );
@@ -251,29 +283,42 @@ class _TopBar extends ConsumerWidget {
                 internetStatus.isOnline
                     ? Icons.cloud_done_rounded
                     : Icons.cloud_off_rounded,
+                size: _statusIconSize,
                 color: _internetColor(internetStatus, scheme),
               ),
             ),
-            // Catalog sync status: only shown once a catalog is being tracked
-            // for the selected group (hidden while uninitialized so it doesn't
-            // clutter an unconfigured kiosk).
-            if (_catalogVisible(catalog)) ...[
-              const SizedBox(width: KioskTokens.spaceS),
-              Tooltip(
-                message: _catalogTooltip(catalog, l10n),
-                child: Icon(
-                  _catalogIcon(catalog),
-                  color: _catalogColor(catalog, scheme),
-                ),
+            // Catalog sync status: ALWAYS shown. Before a group/catalog is
+            // initialized there is no status yet, so it renders gray; once a
+            // group is set the color reflects the real sync state.
+            const SizedBox(width: KioskTokens.spaceM),
+            Tooltip(
+              message: _catalogTooltip(catalog, l10n),
+              child: Icon(
+                _catalogIcon(catalog),
+                size: _statusIconSize,
+                color: _catalogColor(catalog, scheme),
               ),
-            ],
-            const SizedBox(width: KioskTokens.spaceS),
+            ),
+            const SizedBox(width: KioskTokens.spaceM),
             // Reader status: the icon is color-coded to the RFID reader state.
             Tooltip(
               message: readerStatus.isConnected ? l10n.online : l10n.offline,
               child: Icon(
                 Icons.sensors_rounded,
+                size: _statusIconSize,
                 color: _statusColor(readerStatus, scheme),
+              ),
+            ),
+            const SizedBox(width: KioskTokens.spaceM),
+            // Printer status: color-coded to the receipt-printer state. Reflects
+            // both the lifecycle status and the last hardware snapshot (paper /
+            // cover / error), so a jam or empty roll shows red here too.
+            Tooltip(
+              message: _printerTooltip(printerState, l10n),
+              child: Icon(
+                Icons.print_rounded,
+                size: _statusIconSize,
+                color: _printerColor(printerState, scheme),
               ),
             ),
             const SizedBox(width: KioskTokens.spaceS),
@@ -281,6 +326,7 @@ class _TopBar extends ConsumerWidget {
               message: l10n.menu,
               child: IconButton(
                 onPressed: onOpenMenu,
+                iconSize: _menuIconSize,
                 icon: Icon(
                   Icons.menu_rounded,
                   color: scheme.onSurfaceVariant,
@@ -320,6 +366,45 @@ class _TopBar extends ConsumerWidget {
     }
   }
 
+  /// True when the last hardware snapshot reports a blocking condition (out of
+  /// paper, cover open, offline, mechanical error). A healthy or never-queried
+  /// snapshot doesn't trip this.
+  bool _printerHardwareBlocked(PrinterState s) =>
+      s.hardware?.blocksPrinting ?? false;
+
+  Color _printerColor(PrinterState s, ColorScheme scheme) {
+    // Hardware trouble (jam / empty roll / open cover) overrides an otherwise
+    // "ready" lifecycle status.
+    if (_printerHardwareBlocked(s)) return scheme.error;
+    switch (s.status) {
+      case PrinterStatus.ready:
+        return KioskTokens.statusOnline;
+      case PrinterStatus.printing:
+        return scheme.secondary;
+      case PrinterStatus.error:
+        return scheme.error;
+      case PrinterStatus.unconfigured:
+        return scheme.outline; // no printer set up yet (gray)
+    }
+  }
+
+  String _printerTooltip(PrinterState s, AppLocalizations l10n) {
+    if (_printerHardwareBlocked(s)) {
+      // Prefer the specific hardware reason (e.g. "Out of paper") when known.
+      return s.hardware?.blockReason ?? l10n.printerStatusAttention;
+    }
+    switch (s.status) {
+      case PrinterStatus.ready:
+        return l10n.printerStatusReady;
+      case PrinterStatus.printing:
+        return l10n.printerStatusPrinting;
+      case PrinterStatus.error:
+        return s.lastError ?? l10n.printerStatusError;
+      case PrinterStatus.unconfigured:
+        return l10n.printerStatusUnconfigured;
+    }
+  }
+
   /// True when a group is selected but the catalog has never synced locally —
   /// no local sync date and nothing imported, and no sync/check in flight.
   /// This is the "catalog doesn't exist yet" state, flagged red.
@@ -330,16 +415,16 @@ class _TopBar extends ConsumerWidget {
       c.localSyncDate == null &&
       c.totalItems == 0;
 
-  /// Whether the catalog-sync icon should be shown. Shown once a group is
-  /// selected (so a never-synced catalog surfaces in red); hidden only when no
-  /// group is set yet, so a truly unconfigured kiosk stays clean.
-  bool _catalogVisible(CatalogState c) => c.currentGroupId != null;
+  /// True before any catalog status exists — no group has been resolved yet
+  /// (the window between login and group init). The icon renders gray here.
+  bool _catalogUninitialized(CatalogState c) => c.currentGroupId == null;
 
   // Always the product-catalog glyph (matches the menu's "Catalog" entry); the
   // sync state is conveyed by color + tooltip, not by swapping the icon.
   IconData _catalogIcon(CatalogState c) => Icons.category_rounded;
 
   Color _catalogColor(CatalogState c, ColorScheme scheme) {
+    if (_catalogUninitialized(c)) return scheme.outline; // no status yet (gray)
     if (c.isSyncing || c.isCheckingForUpdates) return scheme.secondary;
     if (c.hasError || _catalogNeverSynced(c)) return scheme.error; // red
     if (c.needsSync) return scheme.tertiary; // update available
@@ -347,6 +432,7 @@ class _TopBar extends ConsumerWidget {
   }
 
   String _catalogTooltip(CatalogState c, AppLocalizations l10n) {
+    if (_catalogUninitialized(c)) return l10n.catalogStatusInitializing;
     if (c.isSyncing || c.isCheckingForUpdates) return l10n.catalogStatusSyncing;
     if (c.hasError) return l10n.catalogStatusFailed;
     if (_catalogNeverSynced(c)) return l10n.catalogPressSyncToStart;
