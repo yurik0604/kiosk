@@ -169,4 +169,9 @@ class KioskTokens {
   /// reader). The theme's `tertiary` is a warm beige, which does not read as a
   /// positive/OK signal, so status greens use this dedicated token instead.
   static const Color statusOnline = Color(0xFF2E7D32);
+
+  /// Semantic "not good / not connected" red for status indicators. Matches the
+  /// error red so an offline reader, dropped internet, or failed sync all read
+  /// as the same clear "there's a problem" signal.
+  static const Color statusOffline = Color(0xFFC62828);
 }

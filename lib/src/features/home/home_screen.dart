@@ -348,10 +348,11 @@ class _TopBar extends ConsumerWidget {
       case ReaderStatus.connecting:
         return scheme.secondary;
       case ReaderStatus.error:
-        return scheme.error;
       case ReaderStatus.offline:
       case ReaderStatus.disconnected:
-        return scheme.outline;
+        // Not connected is a real problem for a kiosk that can't scan, so flag
+        // it red rather than a passive gray.
+        return KioskTokens.statusOffline;
     }
   }
 
@@ -360,7 +361,7 @@ class _TopBar extends ConsumerWidget {
       case ConnectivityStatus.online:
         return KioskTokens.statusOnline;
       case ConnectivityStatus.offline:
-        return scheme.error;
+        return KioskTokens.statusOffline;
       case ConnectivityStatus.unknown:
         return scheme.outline;
     }
@@ -375,14 +376,14 @@ class _TopBar extends ConsumerWidget {
   Color _printerColor(PrinterState s, ColorScheme scheme) {
     // Hardware trouble (jam / empty roll / open cover) overrides an otherwise
     // "ready" lifecycle status.
-    if (_printerHardwareBlocked(s)) return scheme.error;
+    if (_printerHardwareBlocked(s)) return KioskTokens.statusOffline;
     switch (s.status) {
       case PrinterStatus.ready:
         return KioskTokens.statusOnline;
       case PrinterStatus.printing:
         return scheme.secondary;
       case PrinterStatus.error:
-        return scheme.error;
+        return KioskTokens.statusOffline;
       case PrinterStatus.unconfigured:
         return scheme.outline; // no printer set up yet (gray)
     }
@@ -426,7 +427,9 @@ class _TopBar extends ConsumerWidget {
   Color _catalogColor(CatalogState c, ColorScheme scheme) {
     if (_catalogUninitialized(c)) return scheme.outline; // no status yet (gray)
     if (c.isSyncing || c.isCheckingForUpdates) return scheme.secondary;
-    if (c.hasError || _catalogNeverSynced(c)) return scheme.error; // red
+    if (c.hasError || _catalogNeverSynced(c)) {
+      return KioskTokens.statusOffline; // failed / not synced yet (red)
+    }
     if (c.needsSync) return scheme.tertiary; // update available
     return KioskTokens.statusOnline; // ready
   }
