@@ -187,10 +187,10 @@
   "paymentDeclinedBody": "تعذّر على الجهاز إتمام المعاملة. يرجى المحاولة مرة أخرى.",
   "paymentRetry": "حاول مجدداً",
   "deactivationRunningTitle": "جارٍ إلغاء تفعيل مشترياتك",
-  "deactivationRunningBody": "نقوم بإلغاء تفعيل بطاقات الأمان. لن يستغرق الأمر سوى لحظة — يرجى انتظار التأكيد قبل أخذ منتجاتك.",
+  "deactivationRunningBody": "نزيل بطاقات الأمان — لن يستغرق ذلك سوى لحظة. سنُعلمك فور اكتمال العملية؛ يرجى الانتظار حتى ذلك الحين قبل أخذ منتجاتك.",
   "deactivationDoNotRemove": "لا تأخذ المنتجات بعد",
   "cartLeaveTitle": "جاهز للدفع؟",
-  "cartLeaveBody": "يرجى إبقاء جميع منتجاتك على الطاولة. لا تأخذها حتى يتم إخبارك بالانتهاء — بعد الدفع وإلغاء تفعيل البطاقات.",
+  "cartLeaveBody": "يرجى إبقاء جميع المنتجات في السلة. لا تُخرجها حتى تظهر رسالة الانتهاء — بعد الدفع وإلغاء تفعيل البطاقات.",
   "cartLeaveItemsCount": "{count, plural, =1{منتج واحد للدفع} other{{count} منتجات للدفع}}",
   "cartLeaveConfirm": "فهمت — المتابعة إلى الدفع",
   "cartLeaveCancel": "العودة إلى السلة",
@@ -203,12 +203,15 @@
       "count": {"type": "int"}
     }
   },
-  "deactivationPartialBody": "يرجى التأكد من إعادة المنتجات التالية إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّمها لأحد الموظفين قبل المغادرة.",
+  "deactivationPartialBody": "تأكد من وجود هذه المنتجات في السلة ثم اضغط على حاول مجدداً. إذا استمرت المشكلة، لا تضغط على متابعة — فبطاقات الأمان لا تزال مفعّلة وستُطلق جهاز الإنذار. اطلب من أحد الموظفين إلغاء تفعيلها قبل المغادرة.",
   "deactivationFailedTitle": "يرجى مراجعة أحد الموظفين",
   "deactivationFailedBody": "تعذّر علينا إلغاء تفعيل بطاقات الأمان. يرجى التأكد من إعادة جميع منتجاتك إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّم منتجاتك لأحد الموظفين لإتمام عملية الشراء.",
+  "deactivationFailedListTitle": "منتجات تعذّر إلغاء تفعيلها",
   "deactivationRetry": "حاول مجدداً",
   "deactivationContinueAnyway": "متابعة",
   "thankYouTitle": "شكراً لك!",
+  "thankYouTakeItems": "اكتملت العملية بنجاح — يمكنك الآن أخذ منتجاتك من السلة.",
+  "thankYouFinish": "إنهاء",
   "thankYouBody": "نأمل أن نراك مجدداً قريباً.",
   "thankYouAutoClose": "{seconds, plural, zero{جارٍ الإغلاق…} one{الإغلاق خلال ثانية…} two{الإغلاق خلال ثانيتين…} few{الإغلاق خلال {seconds} ثوانٍ…} many{الإغلاق خلال {seconds} ثانية…} other{الإغلاق خلال {seconds} ثانية…}}",
   "@thankYouAutoClose": {
@@ -315,6 +318,17 @@
     }
   },
   "memberRetry": "حاول مرة أخرى",
+  "memberNotFoundContinuePhone": "المتابعة بهذا الرقم",
+  "memberNotFoundContinueGuest": "المتابعة بدون رقم",
+  "smsConfirmTitle": "إرسال الإيصال عبر SMS",
+  "smsConfirmBody": "سنرسل إيصالك إلى {phone}.",
+  "@smsConfirmBody": {
+    "placeholders": {
+      "phone": {"type": "String"}
+    }
+  },
+  "smsConfirmSend": "إرسال",
+  "smsConfirmDifferent": "استخدام رقم آخر",
   "memberAttachedTitle": "مرحبًا بعودتك يا {name}!",
   "@memberAttachedTitle": {
     "placeholders": {

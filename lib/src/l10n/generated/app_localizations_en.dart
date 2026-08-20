@@ -434,7 +434,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deactivationRunningBody =>
-      'We\'re deactivating the security tags. This only takes a moment — please wait for the confirmation before taking your items.';
+      'Removing the security tags — this takes just a moment. You\'ll be notified as soon as it\'s complete; please wait until then before collecting your items.';
 
   @override
   String get deactivationDoNotRemove => 'Do not take out the items yet';
@@ -444,7 +444,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cartLeaveBody =>
-      'Please keep all your items on the counter. Do not remove them until you are told it\'s done — after payment and tag deactivation.';
+      'Please keep all your items in the basket. Don\'t take them out until you\'re told it\'s done — after payment and tag deactivation.';
 
   @override
   String cartLeaveItemsCount(int count) {
@@ -486,7 +486,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deactivationPartialBody =>
-      'Please make sure these items are placed back in the basket, then press Try again. If it still doesn\'t work, hand them to a staff member before leaving.';
+      'Make sure these items are back in the basket, then press Try again. If it still doesn\'t work, do not press Continue — their security tags are still active and will set off the alarm. Ask a staff member to deactivate them before you leave.';
 
   @override
   String get deactivationFailedTitle => 'Please see a staff member';
@@ -496,6 +496,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn\'t deactivate the security tags. Please make sure all your items are placed back in the basket, then press Try again. If it still doesn\'t work, hand your items to a staff member to complete your purchase.';
 
   @override
+  String get deactivationFailedListTitle =>
+      'Items that couldn\'t be deactivated';
+
+  @override
   String get deactivationRetry => 'Try again';
 
   @override
@@ -503,6 +507,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thankYouTitle => 'Thank you!';
+
+  @override
+  String get thankYouTakeItems =>
+      'All done — you can now take your items from the basket.';
+
+  @override
+  String get thankYouFinish => 'Finish';
 
   @override
   String get thankYouBody => 'We hope to see you again soon.';
@@ -795,6 +806,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memberRetry => 'Try again';
+
+  @override
+  String get memberNotFoundContinuePhone => 'Continue with this number';
+
+  @override
+  String get memberNotFoundContinueGuest => 'Continue without a number';
+
+  @override
+  String get smsConfirmTitle => 'Send receipt by SMS';
+
+  @override
+  String smsConfirmBody(String phone) {
+    return 'We\'ll text your receipt to $phone.';
+  }
+
+  @override
+  String get smsConfirmSend => 'Send';
+
+  @override
+  String get smsConfirmDifferent => 'Use a different number';
 
   @override
   String memberAttachedTitle(String name) {

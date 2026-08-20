@@ -446,7 +446,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deactivationRunningBody =>
-      'نقوم بإلغاء تفعيل بطاقات الأمان. لن يستغرق الأمر سوى لحظة — يرجى انتظار التأكيد قبل أخذ منتجاتك.';
+      'نزيل بطاقات الأمان — لن يستغرق ذلك سوى لحظة. سنُعلمك فور اكتمال العملية؛ يرجى الانتظار حتى ذلك الحين قبل أخذ منتجاتك.';
 
   @override
   String get deactivationDoNotRemove => 'لا تأخذ المنتجات بعد';
@@ -456,7 +456,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cartLeaveBody =>
-      'يرجى إبقاء جميع منتجاتك على الطاولة. لا تأخذها حتى يتم إخبارك بالانتهاء — بعد الدفع وإلغاء تفعيل البطاقات.';
+      'يرجى إبقاء جميع المنتجات في السلة. لا تُخرجها حتى تظهر رسالة الانتهاء — بعد الدفع وإلغاء تفعيل البطاقات.';
 
   @override
   String cartLeaveItemsCount(int count) {
@@ -498,7 +498,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deactivationPartialBody =>
-      'يرجى التأكد من إعادة المنتجات التالية إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّمها لأحد الموظفين قبل المغادرة.';
+      'تأكد من وجود هذه المنتجات في السلة ثم اضغط على حاول مجدداً. إذا استمرت المشكلة، لا تضغط على متابعة — فبطاقات الأمان لا تزال مفعّلة وستُطلق جهاز الإنذار. اطلب من أحد الموظفين إلغاء تفعيلها قبل المغادرة.';
 
   @override
   String get deactivationFailedTitle => 'يرجى مراجعة أحد الموظفين';
@@ -508,6 +508,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر علينا إلغاء تفعيل بطاقات الأمان. يرجى التأكد من إعادة جميع منتجاتك إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّم منتجاتك لأحد الموظفين لإتمام عملية الشراء.';
 
   @override
+  String get deactivationFailedListTitle => 'منتجات تعذّر إلغاء تفعيلها';
+
+  @override
   String get deactivationRetry => 'حاول مجدداً';
 
   @override
@@ -515,6 +518,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get thankYouTitle => 'شكراً لك!';
+
+  @override
+  String get thankYouTakeItems =>
+      'اكتملت العملية بنجاح — يمكنك الآن أخذ منتجاتك من السلة.';
+
+  @override
+  String get thankYouFinish => 'إنهاء';
 
   @override
   String get thankYouBody => 'نأمل أن نراك مجدداً قريباً.';
@@ -814,6 +824,26 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get memberRetry => 'حاول مرة أخرى';
+
+  @override
+  String get memberNotFoundContinuePhone => 'المتابعة بهذا الرقم';
+
+  @override
+  String get memberNotFoundContinueGuest => 'المتابعة بدون رقم';
+
+  @override
+  String get smsConfirmTitle => 'إرسال الإيصال عبر SMS';
+
+  @override
+  String smsConfirmBody(String phone) {
+    return 'سنرسل إيصالك إلى $phone.';
+  }
+
+  @override
+  String get smsConfirmSend => 'إرسال';
+
+  @override
+  String get smsConfirmDifferent => 'استخدام رقم آخر';
 
   @override
   String memberAttachedTitle(String name) {

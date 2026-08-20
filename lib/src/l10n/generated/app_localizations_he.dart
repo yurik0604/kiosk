@@ -433,7 +433,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get deactivationRunningBody =>
-      'אנחנו מנטרלים את תגי האבטחה. זה ייקח רק רגע — אנא המתינו לאישור לפני שתיקחו את הפריטים.';
+      'מסירים את תגי האבטחה — זה ייקח רק רגע. תקבלו הודעה ברגע שהתהליך יסתיים; אנא המתינו עד אז לפני שתיקחו את הפריטים.';
 
   @override
   String get deactivationDoNotRemove => 'אין להוציא את הפריטים עדיין';
@@ -443,7 +443,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get cartLeaveBody =>
-      'אנא השאירו את כל הפריטים על הדלפק. אין להסיר אותם עד שתקבלו הודעה שהסתיים — לאחר התשלום וניטרול התגים.';
+      'אנא השאירו את כל הפריטים בסל. אין להוציא אותם עד שתקבלו הודעה שהסתיים — לאחר התשלום וניטרול התגים.';
 
   @override
   String cartLeaveItemsCount(int count) {
@@ -485,7 +485,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get deactivationPartialBody =>
-      'אנא ודאו שהפריטים הבאים נמצאים בסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו אותם לאיש צוות לפני היציאה.';
+      'ודאו שהפריטים הבאים נמצאים בסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, אין ללחוץ על המשך — תגי האבטחה עדיין פעילים והם יפעילו את האזעקה. פנו לאיש צוות שינטרל אותם לפני היציאה.';
 
   @override
   String get deactivationFailedTitle => 'אנא פנו לאיש צוות';
@@ -495,6 +495,9 @@ class AppLocalizationsHe extends AppLocalizations {
       'לא הצלחנו לנטרל את תגי האבטחה. אנא ודאו שכל הפריטים חזרו לסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו את הפריטים לאיש צוות להשלמת הרכישה.';
 
   @override
+  String get deactivationFailedListTitle => 'פריטים שלא ניתן היה לנטרל';
+
+  @override
   String get deactivationRetry => 'ניסיון נוסף';
 
   @override
@@ -502,6 +505,13 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get thankYouTitle => 'תודה רבה!';
+
+  @override
+  String get thankYouTakeItems =>
+      'התהליך הושלם בהצלחה — אפשר לקחת את הפריטים מהסל.';
+
+  @override
+  String get thankYouFinish => 'סיום';
 
   @override
   String get thankYouBody => 'נשמח לראותכם שוב בקרוב.';
@@ -795,6 +805,26 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get memberRetry => 'נסה שוב';
+
+  @override
+  String get memberNotFoundContinuePhone => 'המשך עם המספר הזה';
+
+  @override
+  String get memberNotFoundContinueGuest => 'המשך ללא מספר';
+
+  @override
+  String get smsConfirmTitle => 'שליחת קבלה ב-SMS';
+
+  @override
+  String smsConfirmBody(String phone) {
+    return 'נשלח את הקבלה שלכם ל-$phone.';
+  }
+
+  @override
+  String get smsConfirmSend => 'שלח';
+
+  @override
+  String get smsConfirmDifferent => 'השתמש במספר אחר';
 
   @override
   String memberAttachedTitle(String name) {

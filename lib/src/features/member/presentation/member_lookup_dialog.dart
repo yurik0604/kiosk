@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/numeric_keypad.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../data/current_shopper_controller.dart';
 import '../data/member_controller.dart';
 import '../domain/member.dart';
 import '../domain/member_state.dart';
@@ -78,6 +79,21 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
   void _skip() {
     HapticFeedback.lightImpact();
     ref.read(memberControllerProvider.notifier).clear();
+    Navigator.of(context).pop(MemberLookupOutcome.skipped);
+  }
+
+  /// Not a member, but the shopper wants to keep going with the number they
+  /// typed — save it as an anonymous (guest) phone so downstream flows (e.g. an
+  /// SMS receipt) can use it, then continue the session as a guest.
+  void _continueWithGuestPhone(String phone) {
+    final trimmed = phone.trim();
+    if (trimmed.isEmpty) {
+      _skip();
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    ref.read(memberControllerProvider.notifier).clear();
+    ref.read(currentShopperProvider.notifier).setPhone(trimmed);
     Navigator.of(context).pop(MemberLookupOutcome.skipped);
   }
 
@@ -197,6 +213,8 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
           query: state.lastQuery ?? _input,
           message: state.errorMessage,
           onRetry: _retry,
+          onContinueWithPhone: () =>
+              _continueWithGuestPhone(state.lastQuery ?? _input),
           onSkip: _skip,
         );
       case MemberStatus.idle:
@@ -767,12 +785,16 @@ class _NotFoundView extends StatelessWidget {
     required this.query,
     required this.message,
     required this.onRetry,
+    required this.onContinueWithPhone,
     required this.onSkip,
   });
 
   final String query;
   final String? message;
   final VoidCallback onRetry;
+
+  /// Continue as a guest, saving the entered number for e.g. an SMS receipt.
+  final VoidCallback onContinueWithPhone;
   final VoidCallback onSkip;
 
   @override
@@ -820,16 +842,19 @@ class _NotFoundView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: KioskTokens.spaceXL),
+        // Primary path: continue as a guest, keeping the number they typed so
+        // an SMS receipt can be sent to it.
         SizedBox(
           height: KioskTokens.touchTargetLarge,
           child: FilledButton(
-            onPressed: onRetry,
+            onPressed: onContinueWithPhone,
             style: FilledButton.styleFrom(foregroundColor: Colors.white),
             child: Text(
-              l10n.memberRetry.toUpperCase(),
+              l10n.memberNotFoundContinuePhone.toUpperCase(),
+              textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: Colors.white,
-                fontSize: 26,
+                fontSize: 24,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
               ),
@@ -840,7 +865,7 @@ class _NotFoundView extends StatelessWidget {
         SizedBox(
           height: KioskTokens.touchTargetLarge,
           child: OutlinedButton(
-            onPressed: onSkip,
+            onPressed: onRetry,
             style: OutlinedButton.styleFrom(
               foregroundColor: scheme.primary,
               side: BorderSide(color: scheme.primary, width: 2),
@@ -849,10 +874,26 @@ class _NotFoundView extends StatelessWidget {
               ),
             ),
             child: Text(
-              l10n.memberSkip.toUpperCase(),
+              l10n.memberRetry.toUpperCase(),
               style: theme.textTheme.titleLarge?.copyWith(
                 color: scheme.primary,
-                fontSize: 26,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceS),
+        // Tertiary: continue with no number at all (pure guest).
+        SizedBox(
+          height: KioskTokens.touchTargetLarge,
+          child: TextButton(
+            onPressed: onSkip,
+            child: Text(
+              l10n.memberNotFoundContinueGuest.toUpperCase(),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
               ),

@@ -37,13 +37,13 @@ class _KeepItemsDialog extends StatelessWidget {
       ),
       backgroundColor: scheme.surface,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
+            KioskTokens.spaceXXL,
+            KioskTokens.spaceXXL,
+            KioskTokens.spaceXXL,
             KioskTokens.spaceXL,
-            KioskTokens.spaceXL,
-            KioskTokens.spaceXL,
-            KioskTokens.spaceL,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -51,8 +51,8 @@ class _KeepItemsDialog extends StatelessWidget {
             children: [
               // Hand "stop / hold" glyph in an error-tinted circle.
               Container(
-                width: 96,
-                height: 96,
+                width: 120,
+                height: 120,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.errorContainer,
@@ -62,10 +62,10 @@ class _KeepItemsDialog extends StatelessWidget {
                 // bounding box, so nudge it left and down a few px to look
                 // optically centred in the circle.
                 child: Transform.translate(
-                  offset: const Offset(-3, 2),
+                  offset: const Offset(-4, 3),
                   child: Icon(
                     Icons.pan_tool_rounded,
-                    size: 52,
+                    size: 64,
                     color: scheme.onErrorContainer,
                   ),
                 ),
@@ -74,19 +74,31 @@ class _KeepItemsDialog extends StatelessWidget {
               Text(
                 l10n.cartLeaveTitle,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.displaySmall?.copyWith(
+                style: theme.textTheme.displayMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: scheme.onSurface,
                 ),
               ),
-              const SizedBox(height: KioskTokens.spaceM),
-              Text(
-                l10n.cartLeaveBody,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
+              const SizedBox(height: KioskTokens.spaceL),
+              // Critical instruction in an error-tinted callout so it clearly
+              // draws the shopper's attention before they proceed to pay.
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KioskTokens.spaceL,
+                  vertical: KioskTokens.spaceL,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.errorContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+                ),
+                child: Text(
+                  l10n.cartLeaveBody,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: scheme.onSurface,
+                    height: 1.45,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: KioskTokens.spaceXL),

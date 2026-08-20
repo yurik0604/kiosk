@@ -442,7 +442,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deactivationRunningBody =>
-      'Мы деактивируем защитные метки. Это займёт всего мгновение — пожалуйста, дождитесь подтверждения, прежде чем забирать товары.';
+      'Снимаем защитные метки — это займёт мгновение. Вы получите уведомление, как только всё будет готово; пожалуйста, дождитесь его, прежде чем забрать товары.';
 
   @override
   String get deactivationDoNotRemove => 'Пока не забирайте товары';
@@ -452,7 +452,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get cartLeaveBody =>
-      'Пожалуйста, оставьте все товары на стойке. Не забирайте их, пока вам не сообщат — после оплаты и деактивации меток.';
+      'Пожалуйста, оставьте все товары в корзине. Не доставайте их, пока не появится сообщение о завершении — после оплаты и деактивации меток.';
 
   @override
   String cartLeaveItemsCount(int count) {
@@ -494,7 +494,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deactivationPartialBody =>
-      'Пожалуйста, убедитесь, что эти товары находятся в корзине, и нажмите «Повторить». Если снова не получится, передайте их сотруднику перед выходом.';
+      'Убедитесь, что эти товары в корзине, и нажмите «Повторить». Если снова не получится, не нажимайте «Продолжить» — защитные метки всё ещё активны и вызовут сигнал тревоги. Обратитесь к сотруднику, чтобы он их деактивировал, прежде чем выходить.';
 
   @override
   String get deactivationFailedTitle => 'Обратитесь к сотруднику';
@@ -504,6 +504,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось деактивировать защитные метки. Пожалуйста, убедитесь, что все ваши товары снова в корзине, и нажмите «Повторить». Если снова не получится, передайте товары сотруднику для завершения покупки.';
 
   @override
+  String get deactivationFailedListTitle =>
+      'Товары, которые не удалось деактивировать';
+
+  @override
   String get deactivationRetry => 'Повторить';
 
   @override
@@ -511,6 +515,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get thankYouTitle => 'Спасибо!';
+
+  @override
+  String get thankYouTakeItems =>
+      'Готово — теперь вы можете забрать товары из корзины.';
+
+  @override
+  String get thankYouFinish => 'Завершить';
 
   @override
   String get thankYouBody => 'Будем рады видеть вас снова.';
@@ -807,6 +818,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get memberRetry => 'Попробовать снова';
+
+  @override
+  String get memberNotFoundContinuePhone => 'Продолжить с этим номером';
+
+  @override
+  String get memberNotFoundContinueGuest => 'Продолжить без номера';
+
+  @override
+  String get smsConfirmTitle => 'Отправить чек по SMS';
+
+  @override
+  String smsConfirmBody(String phone) {
+    return 'Мы отправим чек на номер $phone.';
+  }
+
+  @override
+  String get smsConfirmSend => 'Отправить';
+
+  @override
+  String get smsConfirmDifferent => 'Использовать другой номер';
 
   @override
   String memberAttachedTitle(String name) {

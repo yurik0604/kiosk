@@ -163,7 +163,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(KioskTokens.spaceL),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
+        constraints: const BoxConstraints(maxWidth: 640),
         child: _StageContainer(
           child: AnimatedSwitcher(
             duration: KioskTokens.motionMedium,
@@ -299,15 +299,27 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     final shopper = ref.read(currentShopperProvider);
     String? phone = shopper.effectivePhone;
 
-    if (delivery == ReceiptDelivery.sms && phone == null) {
-      // SMS chosen but no phone captured earlier — ask for it now.
-      final entered = await showPhoneEntryDialog(context);
-      if (entered == null || entered.isEmpty) {
-        // Cancelled phone entry — stay on the receipt-choice step.
-        return;
+    if (delivery == ReceiptDelivery.sms) {
+      if (phone != null) {
+        // A number is already on file (member or guest) — confirm it before
+        // sending, letting the shopper switch to a different one.
+        final confirmed = await showSmsConfirmDialog(context, phone: phone);
+        if (confirmed == null || confirmed.isEmpty) {
+          // Backed out — stay on the receipt-choice step.
+          return;
+        }
+        ref.read(currentShopperProvider.notifier).setPhone(confirmed);
+        phone = confirmed;
+      } else {
+        // SMS chosen but no phone captured earlier — ask for it now.
+        final entered = await showPhoneEntryDialog(context);
+        if (entered == null || entered.isEmpty) {
+          // Cancelled phone entry — stay on the receipt-choice step.
+          return;
+        }
+        ref.read(currentShopperProvider.notifier).setPhone(entered);
+        phone = entered;
       }
-      ref.read(currentShopperProvider.notifier).setPhone(entered);
-      phone = entered;
     }
 
     final receipt = _buildReceipt(txn, isExchangeSlip: false);

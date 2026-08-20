@@ -88,10 +88,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         paymentStatus != PaymentTransactionStatus.idle &&
         paymentStatus != PaymentTransactionStatus.completed;
 
+    // Never auto-reset while tags are being (or failed to be) deactivated. This
+    // is a critical state: the items are paid-for but still alarm-active, so the
+    // shopper must resolve it (retry / hand to staff) and leave manually — an
+    // "are you there?" timeout must not wipe the session out from under them.
+    final holdItems = ref.watch(
+      deactivationControllerProvider.select((s) => s.holdItems),
+    );
+
     return PopScope(
       canPop: false,
       child: IdleTimeoutDetector(
-        enabled: !_warningOpen && !isPaymentInFlight,
+        enabled: !_warningOpen && !isPaymentInFlight && !holdItems,
         timeout: _idleTimeout,
         onTimeout: _onIdleTimeout,
         child: Scaffold(

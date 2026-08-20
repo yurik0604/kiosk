@@ -8,7 +8,7 @@ import '../../../l10n/generated/app_localizations.dart';
 
 Future<void> showThankYouDialog({
   required BuildContext context,
-  Duration autoClose = const Duration(seconds: 3),
+  Duration autoClose = const Duration(seconds: 10),
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -194,14 +194,68 @@ class _ThankYouDialogState extends State<_ThankYouDialog>
                       fontSize: 30,
                     ),
               ),
+              const SizedBox(height: KioskTokens.spaceL),
+              // Notable success confirmation, in green text (no card), animated
+              // in shortly after the header lands: the process is done and the
+              // shopper may now take their items from the basket.
+              _SuccessPanel(
+                animation: _entry,
+                message: l10n.thankYouTakeItems,
+              ),
               const SizedBox(height: KioskTokens.spaceXL),
-              _AutoCloseHint(
+              // Finish button doubles as the auto-close countdown: the shopper
+              // can dismiss immediately, or it closes itself when time runs out.
+              _FinishButton(
                 duration: widget.autoClose,
-                color: scheme.onSurfaceVariant,
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The green "all done — take your items" success message. Plain green text
+/// (no card); scales and fades in over the tail of [animation] so it lands just
+/// after the header.
+class _SuccessPanel extends StatelessWidget {
+  const _SuccessPanel({required this.animation, required this.message});
+
+  final Animation<double> animation;
+  final String message;
+
+  // A brand-neutral success green that reads well in light and dark.
+  static const Color _green = Color(0xFF2E9E5B);
+
+  @override
+  Widget build(BuildContext context) {
+    // Play only over the last 40% of the entry animation.
+    final reveal = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.6, 1, curve: Curves.easeOutBack),
+    );
+    return AnimatedBuilder(
+      animation: reveal,
+      builder: (context, child) {
+        final t = reveal.value.clamp(0.0, 1.0);
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(
+            scale: 0.85 + 0.15 * t,
+            child: child,
+          ),
+        );
+      },
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: _green,
+              fontWeight: FontWeight.w800,
+              height: 1.35,
+            ),
       ),
     );
   }
@@ -265,17 +319,19 @@ class _Sparkle extends StatelessWidget {
   }
 }
 
-class _AutoCloseHint extends StatefulWidget {
-  const _AutoCloseHint({required this.duration, required this.color});
+/// A full-width "Finish" button that closes the dialog immediately, labelled
+/// with a live countdown so the shopper knows it will also close on its own.
+class _FinishButton extends StatefulWidget {
+  const _FinishButton({required this.duration, required this.onPressed});
 
   final Duration duration;
-  final Color color;
+  final VoidCallback onPressed;
 
   @override
-  State<_AutoCloseHint> createState() => _AutoCloseHintState();
+  State<_FinishButton> createState() => _FinishButtonState();
 }
 
-class _AutoCloseHintState extends State<_AutoCloseHint>
+class _FinishButtonState extends State<_FinishButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ticker;
 
@@ -294,23 +350,38 @@ class _AutoCloseHintState extends State<_AutoCloseHint>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _ticker,
-      builder: (context, _) {
-        final remaining = (widget.duration.inMilliseconds *
-                (1 - _ticker.value) /
-                1000)
-            .ceil()
-            .clamp(0, widget.duration.inSeconds);
-        return Text(
-          AppLocalizations.of(context).thankYouAutoClose(remaining),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: widget.color,
-                fontSize: 20,
-              ),
-        );
-      },
+    final l10n = AppLocalizations.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: widget.onPressed,
+        style: FilledButton.styleFrom(
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceL),
+        ),
+        child: AnimatedBuilder(
+          animation: _ticker,
+          builder: (context, _) {
+            final remaining = (widget.duration.inMilliseconds *
+                    (1 - _ticker.value) /
+                    1000)
+                .ceil()
+                .clamp(0, widget.duration.inSeconds);
+            final label = remaining > 0
+                ? '${l10n.thankYouFinish.toUpperCase()}  ·  $remaining'
+                : l10n.thankYouFinish.toUpperCase();
+            return Text(
+              label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

@@ -75,11 +75,10 @@ class TagDeactivationStage extends ConsumerWidget {
           title: l10n.deactivationPartialTitle(state.failedCount),
           body: l10n.deactivationPartialBody,
           failedItems: _resolveFailedItems(ref, state.failedEpcs),
+          failedListTitle: l10n.deactivationFailedListTitle,
           retryLabel: l10n.deactivationRetry,
-          continueLabel: l10n.deactivationContinueAnyway,
           onRetry: () =>
               ref.read(deactivationControllerProvider.notifier).retryFailed(),
-          onContinue: onDone,
         );
       case DeactivationPhase.failed:
         return _ProblemView(
@@ -87,10 +86,8 @@ class TagDeactivationStage extends ConsumerWidget {
           body: l10n.deactivationFailedBody,
           failedItems: const [],
           retryLabel: l10n.deactivationRetry,
-          continueLabel: l10n.deactivationContinueAnyway,
           onRetry: () =>
               ref.read(deactivationControllerProvider.notifier).run(),
-          onContinue: onDone,
         );
     }
   }
@@ -157,8 +154,8 @@ class _RunningViewState extends State<_RunningView>
             builder: (context, child) {
               final glow = 0.15 + 0.20 * _pulse.value;
               return Container(
-                width: 140,
-                height: 140,
+                width: 156,
+                height: 156,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -181,7 +178,7 @@ class _RunningViewState extends State<_RunningView>
               offset: const Offset(-4, 3),
               child: Icon(
                 Icons.pan_tool_rounded,
-                size: 68,
+                size: 76,
                 color: scheme.onErrorContainer,
               ),
             ),
@@ -194,22 +191,30 @@ class _RunningViewState extends State<_RunningView>
             child: Text(
               widget.title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
             ),
           ),
-          const SizedBox(height: KioskTokens.spaceS),
-          // Subtitle: the description of what's happening.
-          Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
+          const SizedBox(height: KioskTokens.spaceL),
+          // Subtitle: the description of what's happening — shown in an
+          // error-tinted callout so it clearly draws the shopper's attention.
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KioskTokens.spaceL,
+              vertical: KioskTokens.spaceL,
+            ),
+            decoration: BoxDecoration(
+              color: scheme.errorContainer.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+            ),
             child: Text(
               widget.body,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.4,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: scheme.onSurface,
+                    height: 1.45,
+                    fontWeight: FontWeight.w700,
                   ),
             ),
           ),
@@ -235,26 +240,31 @@ class _ProblemView extends StatelessWidget {
     required this.title,
     required this.body,
     required this.failedItems,
+    this.failedListTitle,
     required this.retryLabel,
-    required this.continueLabel,
     required this.onRetry,
-    required this.onContinue,
   });
 
   final String title;
   final String body;
   final List<_FailedItem> failedItems;
+
+  /// Section header shown above the failed-items list (null ⇒ no header).
+  final String? failedListTitle;
   final String retryLabel;
-  final String continueLabel;
   final VoidCallback onRetry;
-  final VoidCallback onContinue;
 
-  /// Height of one failed-item row (image + two text lines + vertical padding).
-  static const double _rowHeight = 72;
+  /// Height of one failed-item card (thumbnail + two text lines + the gap
+  /// between cards).
+  static const double _rowHeight = 84;
 
-  /// Show up to this many rows before the list starts scrolling. Sized so the
+  /// Show up to this many cards before the list starts scrolling. Sized so the
   /// modal grows to fit small lists but never runs off a kiosk screen.
-  static const int _maxVisibleRows = 4;
+  static const int _maxVisibleRows = 5;
+
+  /// Top/bottom padding inside the scroll area so the first/last card don't sit
+  /// flush against the edges.
+  static const double _listPadding = KioskTokens.spaceS;
 
   @override
   Widget build(BuildContext context) {
@@ -263,14 +273,14 @@ class _ProblemView extends StatelessWidget {
     // the list directly (rather than the whole modal) lets the surrounding
     // Column size to content, so the header/buttons never squeeze the list.
     final visibleRows = failedItems.length.clamp(0, _maxVisibleRows);
-    final listHeight = visibleRows * _rowHeight;
+    final listHeight = visibleRows * _rowHeight + _listPadding * 2;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 120,
-          height: 120,
+          width: 136,
+          height: 136,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -278,7 +288,7 @@ class _ProblemView extends StatelessWidget {
           ),
           child: Icon(
             Icons.warning_amber_rounded,
-            size: 68,
+            size: 80,
             color: scheme.onErrorContainer,
           ),
         ),
@@ -286,105 +296,113 @@ class _ProblemView extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          style: Theme.of(context).textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.w800,
                 color: scheme.error,
               ),
         ),
-        const SizedBox(height: KioskTokens.spaceS),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
+        const SizedBox(height: KioskTokens.spaceL),
+        // Critical instruction in an error-tinted callout so the warning about
+        // continuing with still-active tags is impossible to miss.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: KioskTokens.spaceL,
+            vertical: KioskTokens.spaceL,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.errorContainer.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+          ),
           child: Text(
             body,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  color: scheme.onSurface,
+                  height: 1.45,
+                  fontWeight: FontWeight.w700,
                 ),
           ),
         ),
         if (failedItems.isNotEmpty) ...[
-          const SizedBox(height: KioskTokens.spaceM),
-          // Full content width — no extra horizontal margin — so the list's
-          // edges line up with the button row below it.
-          Container(
+          const SizedBox(height: KioskTokens.spaceL),
+          if (failedListTitle != null) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                failedListTitle!,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+            ),
+            const SizedBox(height: KioskTokens.spaceS),
+          ],
+          // Full content width — no extra horizontal margin — so the cards'
+          // edges line up with the button row below it. Each item is its own
+          // card (like the basket) rather than a divider-separated flat row.
+          SizedBox(
             width: double.infinity,
             height: listHeight,
-            padding: const EdgeInsets.symmetric(
-              horizontal: KioskTokens.spaceM,
-            ),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-            ),
             child: ListView.separated(
-              padding: EdgeInsets.zero,
+              padding: const EdgeInsets.symmetric(vertical: _listPadding),
               itemCount: failedItems.length,
-              separatorBuilder: (_, _) => Divider(
-                height: 1,
-                color: scheme.outlineVariant.withValues(alpha: 0.5),
-              ),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(height: KioskTokens.spaceS),
               itemBuilder: (context, i) =>
                   _FailedItemRow(item: failedItems[i]),
             ),
           ),
         ],
         const SizedBox(height: KioskTokens.spaceL),
-        Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: onContinue,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: KioskTokens.spaceM,
-                    ),
-                  ),
-                  child: Text(continueLabel),
-                ),
+        // No "Continue" escape: the shopper cannot proceed while any tag is
+        // still active. The only path forward is to retry (or have staff
+        // resolve it), so items never leave the store alarm-active.
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              onRetry();
+            },
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(
+                vertical: KioskTokens.spaceM,
               ),
-              const SizedBox(width: KioskTokens.spaceS),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () {
-                    HapticFeedback.mediumImpact();
-                    onRetry();
-                  },
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: KioskTokens.spaceM,
-                    ),
-                  ),
-                  child: Text(retryLabel),
-                ),
-              ),
-            ],
+            ),
+            child: Text(retryLabel),
           ),
-        ],
-      );
+        ),
+      ],
+    );
   }
 }
 
-/// One row in the failed-items list: the product image on the trailing side,
-/// then the product name + barcode. Falls back to a color swatch / tag icon
-/// when the item has no image.
+/// One card in the failed-items list — styled like a basket line: a leading
+/// rounded-square product image, then the product name + barcode. Falls back to
+/// a color swatch when the item has no image.
 class _FailedItemRow extends StatelessWidget {
   const _FailedItemRow({required this.item});
 
   final _FailedItem item;
 
-  static const double _thumb = 48;
+  static const double _thumb = 56;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KioskTokens.spaceS,
-        vertical: KioskTokens.spaceS,
+    return Container(
+      padding: const EdgeInsets.all(KioskTokens.spaceS),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: Row(
         children: [
+          _ItemThumb(item: item, size: _thumb),
+          const SizedBox(width: KioskTokens.spaceM),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -394,34 +412,35 @@ class _FailedItemRow extends StatelessWidget {
                   item.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: scheme.onSurface,
                       ),
                 ),
-                if (item.barcode.isNotEmpty)
+                if (item.barcode.isNotEmpty) ...[
+                  const SizedBox(height: 2),
                   Text(
                     item.barcode,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: scheme.onSurfaceVariant,
                         ),
                   ),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: KioskTokens.spaceM),
-          _ItemThumb(item: item, size: _thumb),
         ],
       ),
     );
   }
 }
 
-/// The product thumbnail: network image when available, otherwise a color-swatch
-/// square with a tag glyph. Mirrors the checkout screen's thumbnail treatment.
+/// The product thumbnail — a rounded-square image (cover) that mirrors the
+/// basket's `_Thumb`; falls back to the product's color swatch when there's no
+/// image.
 class _ItemThumb extends StatelessWidget {
   const _ItemThumb({required this.item, required this.size});
 
@@ -436,9 +455,9 @@ class _ItemThumb extends StatelessWidget {
       final hex = item.colorHex.replaceFirst('#', '');
       fallback = hex.length == 6
           ? Color(int.parse('FF$hex', radix: 16))
-          : scheme.surfaceContainerHigh;
+          : scheme.tertiary;
     } catch (_) {
-      fallback = scheme.surfaceContainerHigh;
+      fallback = scheme.tertiary;
     }
     final radius = BorderRadius.circular(size / 4);
     return Container(
@@ -450,19 +469,11 @@ class _ItemThumb extends StatelessWidget {
           ? Image.network(
               item.imgUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _fallbackGlyph(scheme),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
               loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : _fallbackGlyph(scheme),
+                  progress == null ? child : const SizedBox.shrink(),
             )
-          : _fallbackGlyph(scheme),
+          : null,
     );
   }
-
-  Widget _fallbackGlyph(ColorScheme scheme) => Center(
-        child: Icon(
-          Icons.sell_outlined,
-          size: size * 0.42,
-          color: scheme.error,
-        ),
-      );
 }

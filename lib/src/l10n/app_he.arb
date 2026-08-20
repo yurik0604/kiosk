@@ -187,10 +187,10 @@
   "paymentDeclinedBody": "המסוף לא הצליח להשלים את העסקה. נסו שוב.",
   "paymentRetry": "ניסיון נוסף",
   "deactivationRunningTitle": "מנטרלים את הפריטים שלך",
-  "deactivationRunningBody": "אנחנו מנטרלים את תגי האבטחה. זה ייקח רק רגע — אנא המתינו לאישור לפני שתיקחו את הפריטים.",
+  "deactivationRunningBody": "מסירים את תגי האבטחה — זה ייקח רק רגע. תקבלו הודעה ברגע שהתהליך יסתיים; אנא המתינו עד אז לפני שתיקחו את הפריטים.",
   "deactivationDoNotRemove": "אין להוציא את הפריטים עדיין",
   "cartLeaveTitle": "מוכנים לתשלום?",
-  "cartLeaveBody": "אנא השאירו את כל הפריטים על הדלפק. אין להסיר אותם עד שתקבלו הודעה שהסתיים — לאחר התשלום וניטרול התגים.",
+  "cartLeaveBody": "אנא השאירו את כל הפריטים בסל. אין להוציא אותם עד שתקבלו הודעה שהסתיים — לאחר התשלום וניטרול התגים.",
   "cartLeaveItemsCount": "{count, plural, =1{פריט אחד לתשלום} other{{count} פריטים לתשלום}}",
   "cartLeaveConfirm": "הבנתי — המשך לתשלום",
   "cartLeaveCancel": "חזרה לעגלה",
@@ -203,12 +203,15 @@
       "count": {"type": "int"}
     }
   },
-  "deactivationPartialBody": "אנא ודאו שהפריטים הבאים נמצאים בסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו אותם לאיש צוות לפני היציאה.",
+  "deactivationPartialBody": "ודאו שהפריטים הבאים נמצאים בסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, אין ללחוץ על המשך — תגי האבטחה עדיין פעילים והם יפעילו את האזעקה. פנו לאיש צוות שינטרל אותם לפני היציאה.",
   "deactivationFailedTitle": "אנא פנו לאיש צוות",
   "deactivationFailedBody": "לא הצלחנו לנטרל את תגי האבטחה. אנא ודאו שכל הפריטים חזרו לסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו את הפריטים לאיש צוות להשלמת הרכישה.",
+  "deactivationFailedListTitle": "פריטים שלא ניתן היה לנטרל",
   "deactivationRetry": "ניסיון נוסף",
   "deactivationContinueAnyway": "המשך",
   "thankYouTitle": "תודה רבה!",
+  "thankYouTakeItems": "התהליך הושלם בהצלחה — אפשר לקחת את הפריטים מהסל.",
+  "thankYouFinish": "סיום",
   "thankYouBody": "נשמח לראותכם שוב בקרוב.",
   "thankYouAutoClose": "{seconds, plural, =0{סוגר…} =1{נסגר בעוד שנייה…} two{נסגר בעוד {seconds} שניות…} other{נסגר בעוד {seconds} שניות…}}",
   "@thankYouAutoClose": {
@@ -315,6 +318,17 @@
     }
   },
   "memberRetry": "נסה שוב",
+  "memberNotFoundContinuePhone": "המשך עם המספר הזה",
+  "memberNotFoundContinueGuest": "המשך ללא מספר",
+  "smsConfirmTitle": "שליחת קבלה ב-SMS",
+  "smsConfirmBody": "נשלח את הקבלה שלכם ל-{phone}.",
+  "@smsConfirmBody": {
+    "placeholders": {
+      "phone": {"type": "String"}
+    }
+  },
+  "smsConfirmSend": "שלח",
+  "smsConfirmDifferent": "השתמש במספר אחר",
   "memberAttachedTitle": "ברוך שובך, {name}!",
   "@memberAttachedTitle": {
     "placeholders": {

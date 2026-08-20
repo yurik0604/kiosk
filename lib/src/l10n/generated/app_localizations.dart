@@ -825,7 +825,7 @@ abstract class AppLocalizations {
   /// No description provided for @deactivationRunningBody.
   ///
   /// In en, this message translates to:
-  /// **'We\'re deactivating the security tags. This only takes a moment — please wait for the confirmation before taking your items.'**
+  /// **'Removing the security tags — this takes just a moment. You\'ll be notified as soon as it\'s complete; please wait until then before collecting your items.'**
   String get deactivationRunningBody;
 
   /// No description provided for @deactivationDoNotRemove.
@@ -843,7 +843,7 @@ abstract class AppLocalizations {
   /// No description provided for @cartLeaveBody.
   ///
   /// In en, this message translates to:
-  /// **'Please keep all your items on the counter. Do not remove them until you are told it\'s done — after payment and tag deactivation.'**
+  /// **'Please keep all your items in the basket. Don\'t take them out until you\'re told it\'s done — after payment and tag deactivation.'**
   String get cartLeaveBody;
 
   /// No description provided for @cartLeaveItemsCount.
@@ -891,7 +891,7 @@ abstract class AppLocalizations {
   /// No description provided for @deactivationPartialBody.
   ///
   /// In en, this message translates to:
-  /// **'Please make sure these items are placed back in the basket, then press Try again. If it still doesn\'t work, hand them to a staff member before leaving.'**
+  /// **'Make sure these items are back in the basket, then press Try again. If it still doesn\'t work, do not press Continue — their security tags are still active and will set off the alarm. Ask a staff member to deactivate them before you leave.'**
   String get deactivationPartialBody;
 
   /// No description provided for @deactivationFailedTitle.
@@ -905,6 +905,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t deactivate the security tags. Please make sure all your items are placed back in the basket, then press Try again. If it still doesn\'t work, hand your items to a staff member to complete your purchase.'**
   String get deactivationFailedBody;
+
+  /// No description provided for @deactivationFailedListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Items that couldn\'t be deactivated'**
+  String get deactivationFailedListTitle;
 
   /// No description provided for @deactivationRetry.
   ///
@@ -923,6 +929,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thank you!'**
   String get thankYouTitle;
+
+  /// No description provided for @thankYouTakeItems.
+  ///
+  /// In en, this message translates to:
+  /// **'All done — you can now take your items from the basket.'**
+  String get thankYouTakeItems;
+
+  /// No description provided for @thankYouFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish'**
+  String get thankYouFinish;
 
   /// No description provided for @thankYouBody.
   ///
@@ -1439,6 +1457,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get memberRetry;
+
+  /// No description provided for @memberNotFoundContinuePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with this number'**
+  String get memberNotFoundContinuePhone;
+
+  /// No description provided for @memberNotFoundContinueGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without a number'**
+  String get memberNotFoundContinueGuest;
+
+  /// No description provided for @smsConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send receipt by SMS'**
+  String get smsConfirmTitle;
+
+  /// No description provided for @smsConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll text your receipt to {phone}.'**
+  String smsConfirmBody(String phone);
+
+  /// No description provided for @smsConfirmSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get smsConfirmSend;
+
+  /// No description provided for @smsConfirmDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a different number'**
+  String get smsConfirmDifferent;
 
   /// No description provided for @memberAttachedTitle.
   ///

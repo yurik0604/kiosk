@@ -187,10 +187,10 @@
   "paymentDeclinedBody": "The terminal could not complete the transaction. Please try again.",
   "paymentRetry": "Try again",
   "deactivationRunningTitle": "Deactivating your items",
-  "deactivationRunningBody": "We're deactivating the security tags. This only takes a moment — please wait for the confirmation before taking your items.",
+  "deactivationRunningBody": "Removing the security tags — this takes just a moment. You'll be notified as soon as it's complete; please wait until then before collecting your items.",
   "deactivationDoNotRemove": "Do not take out the items yet",
   "cartLeaveTitle": "Ready to pay?",
-  "cartLeaveBody": "Please keep all your items on the counter. Do not remove them until you are told it's done — after payment and tag deactivation.",
+  "cartLeaveBody": "Please keep all your items in the basket. Don't take them out until you're told it's done — after payment and tag deactivation.",
   "cartLeaveItemsCount": "{count, plural, =1{1 item to pay for} other{{count} items to pay for}}",
   "@cartLeaveItemsCount": {
     "placeholders": {
@@ -208,12 +208,15 @@
       "count": {"type": "int"}
     }
   },
-  "deactivationPartialBody": "Please make sure these items are placed back in the basket, then press Try again. If it still doesn't work, hand them to a staff member before leaving.",
+  "deactivationPartialBody": "Make sure these items are back in the basket, then press Try again. If it still doesn't work, do not press Continue — their security tags are still active and will set off the alarm. Ask a staff member to deactivate them before you leave.",
   "deactivationFailedTitle": "Please see a staff member",
   "deactivationFailedBody": "We couldn't deactivate the security tags. Please make sure all your items are placed back in the basket, then press Try again. If it still doesn't work, hand your items to a staff member to complete your purchase.",
+  "deactivationFailedListTitle": "Items that couldn't be deactivated",
   "deactivationRetry": "Try again",
   "deactivationContinueAnyway": "Continue",
   "thankYouTitle": "Thank you!",
+  "thankYouTakeItems": "All done — you can now take your items from the basket.",
+  "thankYouFinish": "Finish",
   "thankYouBody": "We hope to see you again soon.",
   "thankYouAutoClose": "{seconds, plural, =0{Closing…} =1{Closing in 1 second…} other{Closing in {seconds} seconds…}}",
   "@thankYouAutoClose": {
@@ -320,6 +323,17 @@
     }
   },
   "memberRetry": "Try again",
+  "memberNotFoundContinuePhone": "Continue with this number",
+  "memberNotFoundContinueGuest": "Continue without a number",
+  "smsConfirmTitle": "Send receipt by SMS",
+  "smsConfirmBody": "We'll text your receipt to {phone}.",
+  "@smsConfirmBody": {
+    "placeholders": {
+      "phone": {"type": "String"}
+    }
+  },
+  "smsConfirmSend": "Send",
+  "smsConfirmDifferent": "Use a different number",
   "memberAttachedTitle": "Welcome back, {name}!",
   "@memberAttachedTitle": {
     "placeholders": {

@@ -960,56 +960,27 @@ class _Footer extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: KioskTokens.spaceM),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KioskTokens.spaceL,
-                      vertical: KioskTokens.spaceM,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.info_rounded,
-                          size: 32,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: KioskTokens.spaceM),
-                        Flexible(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                l10n.confirmQtyBody(nonBagCount),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  color: scheme.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.35,
-                                ),
-                              ),
-                              if (bagCount == 0) ...[
-                                const SizedBox(height: KioskTokens.spaceS),
-                                Text(
-                                  l10n.confirmQtyBagHint,
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.headlineSmall?.copyWith(
-                                    color: scheme.onSurface,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.35,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
+                  Text(
+                    l10n.confirmQtyBody(nonBagCount),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      height: 1.35,
                     ),
                   ),
+                  if (bagCount == 0) ...[
+                    const SizedBox(height: KioskTokens.spaceS),
+                    Text(
+                      l10n.confirmQtyBagHint,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: KioskTokens.spaceL),
                   _ConfirmQtySection(
                     icon: Icons.checkroom_rounded,

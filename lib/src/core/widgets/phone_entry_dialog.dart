@@ -19,6 +19,170 @@ Future<String?> showPhoneEntryDialog(BuildContext context) {
   );
 }
 
+/// Confirms which number an SMS receipt should go to.
+///
+/// Shows the [phone] already on file (member or guest) and lets the shopper
+/// either send to it, or pick a different number (which opens the numeric
+/// [showPhoneEntryDialog]). Returns the chosen phone, or `null` if the shopper
+/// backed out entirely.
+Future<String?> showSmsConfirmDialog(
+  BuildContext context, {
+  required String phone,
+}) async {
+  final choice = await showDialog<_SmsConfirmChoice>(
+    context: context,
+    barrierColor: Colors.black54,
+    barrierDismissible: false,
+    builder: (_) => _SmsConfirmDialog(phone: phone),
+  );
+  switch (choice) {
+    case null:
+    case _SmsConfirmChoice.cancel:
+      return null;
+    case _SmsConfirmChoice.send:
+      return phone;
+    case _SmsConfirmChoice.different:
+      if (!context.mounted) return null;
+      // Fall through to manual entry; null there means "backed out".
+      return showPhoneEntryDialog(context);
+  }
+}
+
+enum _SmsConfirmChoice { send, different, cancel }
+
+class _SmsConfirmDialog extends StatelessWidget {
+  const _SmsConfirmDialog({required this.phone});
+
+  final String phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceXL),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+      ),
+      backgroundColor: scheme.surface,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KioskTokens.spaceXL,
+            KioskTokens.spaceXL,
+            KioskTokens.spaceXL,
+            KioskTokens.spaceL,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.sms_rounded,
+                    size: 48,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceL),
+              Text(
+                l10n.smsConfirmTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceM),
+              Text(
+                l10n.smsConfirmBody(phone),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: scheme.onSurface,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceXL),
+              SizedBox(
+                height: KioskTokens.touchTargetLarge,
+                child: FilledButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(_SmsConfirmChoice.send),
+                  style: FilledButton.styleFrom(foregroundColor: Colors.white),
+                  child: Text(
+                    l10n.smsConfirmSend.toUpperCase(),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceS),
+              SizedBox(
+                height: KioskTokens.touchTargetLarge,
+                child: OutlinedButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(_SmsConfirmChoice.different),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.primary,
+                    side: BorderSide(color: scheme.primary, width: 2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        KioskTokens.radiusLarge,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.smsConfirmDifferent.toUpperCase(),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: scheme.primary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: KioskTokens.spaceS),
+              SizedBox(
+                height: KioskTokens.touchTargetLarge,
+                child: TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(_SmsConfirmChoice.cancel),
+                  child: Text(
+                    l10n.cancel.toUpperCase(),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PhoneEntryDialog extends StatefulWidget {
   const _PhoneEntryDialog();
 
