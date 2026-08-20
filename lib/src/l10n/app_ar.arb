@@ -51,6 +51,7 @@
       "count": {"type": "int"}
     }
   },
+  "confirmQtyBagHint": "لم تختر كيس تسوق. يمكنك إضافة كيس قبل الدفع.",
   "confirmQtyItemsSection": "القطع",
   "confirmQtyItemsLabel": "{count, plural, zero{لا توجد قطع} one{قطعة واحدة للتحقق} two{قطعتان للتحقق} few{{count} قطع للتحقق} many{{count} قطعة للتحقق} other{{count} قطعة للتحقق}}",
   "@confirmQtyItemsLabel": {

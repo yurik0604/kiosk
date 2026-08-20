@@ -51,6 +51,7 @@
       "count": {"type": "int"}
     }
   },
+  "confirmQtyBagHint": "You haven't chosen a shopping bag. You can add one before paying.",
   "confirmQtyItemsSection": "Items",
   "confirmQtyItemsLabel": "{count, plural, =0{No items} =1{1 item to verify} other{{count} items to verify}}",
   "@confirmQtyItemsLabel": {

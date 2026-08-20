@@ -142,6 +142,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get confirmQtyBagHint =>
+      'Вы не выбрали пакет. Его можно добавить перед оплатой.';
+
+  @override
   String get confirmQtyItemsSection => 'Товары';
 
   @override

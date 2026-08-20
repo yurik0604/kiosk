@@ -145,6 +145,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get confirmQtyBagHint =>
+      'لم تختر كيس تسوق. يمكنك إضافة كيس قبل الدفع.';
+
+  @override
   String get confirmQtyItemsSection => 'القطع';
 
   @override

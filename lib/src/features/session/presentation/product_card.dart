@@ -492,40 +492,69 @@ class _FadingChipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      // The mask multiplies the child's alpha, so we only need the alpha
-      // channel of these colours to matter — opaque = keep, transparent = fade.
-      shaderCallback: (bounds) {
-        // Opaque across the whole row, fading to transparent only over the
-        // last `_fadeWidth` pixels. If the row is narrower than the fade, keep
-        // it fully opaque so short rows aren't dimmed.
-        final fadeStop = bounds.width <= _fadeWidth
-            ? 1.0
-            : 1.0 - (_fadeWidth / bounds.width);
-        return LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: const [Colors.white, Colors.white, Colors.transparent],
-          stops: [0.0, fadeStop, 1.0],
-        ).createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height));
-      },
-      blendMode: BlendMode.dstIn,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.hardEdge,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsetsDirectional.only(end: _fadeWidth),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(width: KioskTokens.spaceXS),
-              children[i],
-            ],
-          ],
-        ),
-      ),
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(width: KioskTokens.spaceXS),
+          children[i],
+        ],
+      ],
     );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scroller = SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.hardEdge,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsetsDirectional.only(end: _fadeWidth),
+          child: row,
+        );
+
+        // Only fade the trailing edge when the chips actually overflow the
+        // available width — otherwise a fully-visible chip (the one nearest the
+        // price column) would be needlessly dimmed. A dry layout of the row at
+        // unbounded width tells us its intrinsic extent.
+        final needsFade = constraints.maxWidth.isFinite &&
+            _intrinsicRowWidth(context) + _fadeWidth > constraints.maxWidth + 0.5;
+        if (!needsFade) return scroller;
+
+        return ShaderMask(
+          // The mask multiplies the child's alpha, so we only need the alpha
+          // channel of these colours to matter — opaque = keep, transparent =
+          // fade. The fade sits on the trailing (swipe-from) edge, which is the
+          // left in RTL and the right in LTR.
+          shaderCallback: (bounds) {
+            final fadeStop = bounds.width <= _fadeWidth
+                ? 1.0
+                : 1.0 - (_fadeWidth / bounds.width);
+            return LinearGradient(
+              begin: isRtl ? Alignment.centerRight : Alignment.centerLeft,
+              end: isRtl ? Alignment.centerLeft : Alignment.centerRight,
+              colors: const [Colors.white, Colors.white, Colors.transparent],
+              stops: [0.0, fadeStop, 1.0],
+            ).createShader(Rect.fromLTWH(0, 0, bounds.width, bounds.height));
+          },
+          blendMode: BlendMode.dstIn,
+          child: scroller,
+        );
+      },
+    );
+  }
+
+  /// Intrinsic width of the chip row (chips + inter-chip gaps) measured against
+  /// the current text scale, without the trailing fade padding.
+  double _intrinsicRowWidth(BuildContext context) {
+    var total = 0.0;
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) total += KioskTokens.spaceXS;
+      final chip = children[i];
+      if (chip is _InfoChip) total += chip.intrinsicWidth(context);
+    }
+    return total;
   }
 }
 
@@ -534,6 +563,30 @@ class _InfoChip extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color? swatchColor;
+
+  // Layout constants — kept in sync with build() so the row can predict its
+  // own extent without a real layout pass.
+  static const double _hPadding = 10;
+  static const double _leadingGap = 6;
+  static const double _swatchSize = 12;
+  static const double _iconSize = 14;
+
+  /// Predicted laid-out width of this chip at the current text scale. Mirrors
+  /// the structure built in [build]: horizontal padding + leading glyph + gap +
+  /// text. Used by [_FadingChipRow] to decide whether the row overflows.
+  double intrinsicWidth(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          fontSize: 13,
+        );
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final leading = swatchColor != null ? _swatchSize : _iconSize;
+    return _hPadding * 2 + leading + _leadingGap + painter.width;
+  }
 
   @override
   Widget build(BuildContext context) {

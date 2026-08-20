@@ -51,6 +51,7 @@
       "count": {"type": "int"}
     }
   },
+  "confirmQtyBagHint": "לא בחרתם שקית קנייה. תוכלו להוסיף שקית לפני התשלום.",
   "confirmQtyItemsSection": "פריטים",
   "confirmQtyItemsLabel": "{count, plural, =0{אין פריטים} =1{פריט אחד לאימות} two{{count} פריטים לאימות} other{{count} פריטים לאימות}}",
   "@confirmQtyItemsLabel": {

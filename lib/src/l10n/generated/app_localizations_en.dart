@@ -138,6 +138,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get confirmQtyBagHint =>
+      'You haven\'t chosen a shopping bag. You can add one before paying.';
+
+  @override
   String get confirmQtyItemsSection => 'Items';
 
   @override

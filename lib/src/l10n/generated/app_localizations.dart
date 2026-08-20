@@ -318,6 +318,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Please verify 1 item is in the bin before paying.} other{Please verify {count} items are in the bin before paying.}}'**
   String confirmQtyBody(int count);
 
+  /// No description provided for @confirmQtyBagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You haven\'t chosen a shopping bag. You can add one before paying.'**
+  String get confirmQtyBagHint;
+
   /// No description provided for @confirmQtyItemsSection.
   ///
   /// In en, this message translates to:

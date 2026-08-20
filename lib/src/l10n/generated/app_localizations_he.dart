@@ -139,6 +139,10 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
+  String get confirmQtyBagHint =>
+      'לא בחרתם שקית קנייה. תוכלו להוסיף שקית לפני התשלום.';
+
+  @override
   String get confirmQtyItemsSection => 'פריטים';
 
   @override
