@@ -252,6 +252,7 @@
   "printerStatusError": "שגיאת מדפסת",
   "printerStatusAttention": "המדפסת דורשת טיפול",
   "menuPreferences": "העדפות",
+  "menuTransactions": "עסקאות",
   "preferencesTitle": "העדפות",
   "preferencesLanguageSection": "שפה",
   "preferencesDefaultLanguage": "שפת ברירת מחדל",

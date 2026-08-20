@@ -252,6 +252,7 @@
   "printerStatusError": "Ошибка принтера",
   "printerStatusAttention": "Принтеру требуется внимание",
   "menuPreferences": "Настройки",
+  "menuTransactions": "Транзакции",
   "preferencesTitle": "Настройки",
   "preferencesLanguageSection": "Язык",
   "preferencesDefaultLanguage": "Язык по умолчанию",

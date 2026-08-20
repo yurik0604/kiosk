@@ -624,6 +624,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuPreferences => 'Preferences';
 
   @override
+  String get menuTransactions => 'Transactions';
+
+  @override
   String get preferencesTitle => 'Preferences';
 
   @override

@@ -114,7 +114,7 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
             const SizedBox(height: KioskTokens.spaceXS),
             ListTile(
               leading: Icon(Icons.receipt_long_rounded, color: scheme.primary),
-              title: const Text('Transactions'),
+              title: Text(l10n.menuTransactions),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
               ),

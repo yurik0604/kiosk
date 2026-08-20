@@ -1122,6 +1122,12 @@ abstract class AppLocalizations {
   /// **'Preferences'**
   String get menuPreferences;
 
+  /// No description provided for @menuTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions'**
+  String get menuTransactions;
+
   /// No description provided for @preferencesTitle.
   ///
   /// In en, this message translates to:

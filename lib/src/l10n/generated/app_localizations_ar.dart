@@ -643,6 +643,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get menuPreferences => 'التفضيلات';
 
   @override
+  String get menuTransactions => 'المعاملات';
+
+  @override
   String get preferencesTitle => 'التفضيلات';
 
   @override

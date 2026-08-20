@@ -257,6 +257,7 @@
   "printerStatusError": "Printer error",
   "printerStatusAttention": "Printer needs attention",
   "menuPreferences": "Preferences",
+  "menuTransactions": "Transactions",
   "preferencesTitle": "Preferences",
   "preferencesLanguageSection": "Language",
   "preferencesDefaultLanguage": "Default language",

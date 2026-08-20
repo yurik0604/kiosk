@@ -252,6 +252,7 @@
   "printerStatusError": "خطأ في الطابعة",
   "printerStatusAttention": "الطابعة تحتاج إلى انتباه",
   "menuPreferences": "التفضيلات",
+  "menuTransactions": "المعاملات",
   "preferencesTitle": "التفضيلات",
   "preferencesLanguageSection": "اللغة",
   "preferencesDefaultLanguage": "اللغة الافتراضية",

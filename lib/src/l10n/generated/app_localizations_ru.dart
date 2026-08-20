@@ -636,6 +636,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get menuPreferences => 'Настройки';
 
   @override
+  String get menuTransactions => 'Транзакции';
+
+  @override
   String get preferencesTitle => 'Настройки';
 
   @override
