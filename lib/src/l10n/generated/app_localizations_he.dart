@@ -425,6 +425,78 @@ class AppLocalizationsHe extends AppLocalizations {
   String get paymentRetry => 'ניסיון נוסף';
 
   @override
+  String get deactivationRunningTitle => 'מנטרלים את הפריטים שלך';
+
+  @override
+  String get deactivationRunningBody =>
+      'אנחנו מנטרלים את תגי האבטחה. זה ייקח רק רגע — אנא המתינו לאישור לפני שתיקחו את הפריטים.';
+
+  @override
+  String get deactivationDoNotRemove => 'אין להוציא את הפריטים עדיין';
+
+  @override
+  String get cartLeaveTitle => 'מוכנים לתשלום?';
+
+  @override
+  String get cartLeaveBody =>
+      'אנא השאירו את כל הפריטים על הדלפק. אין להסיר אותם עד שתקבלו הודעה שהסתיים — לאחר התשלום וניטרול התגים.';
+
+  @override
+  String cartLeaveItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count פריטים לתשלום',
+      one: 'פריט אחד לתשלום',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cartLeaveConfirm => 'הבנתי — המשך לתשלום';
+
+  @override
+  String get cartLeaveCancel => 'חזרה לעגלה';
+
+  @override
+  String get deactivationDoneTitle => 'הכול מוכן!';
+
+  @override
+  String get deactivationDoneBody =>
+      'הפריטים שלך נוטרלו. אפשר לקחת אותם ולצאת.';
+
+  @override
+  String get deactivationDoneAction => 'סיום';
+
+  @override
+  String deactivationPartialTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count פריטים לא נוטרלו',
+      one: 'פריט אחד לא נוטרל',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deactivationPartialBody =>
+      'אנא ודאו שהפריטים הבאים נמצאים בסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו אותם לאיש צוות לפני היציאה.';
+
+  @override
+  String get deactivationFailedTitle => 'אנא פנו לאיש צוות';
+
+  @override
+  String get deactivationFailedBody =>
+      'לא הצלחנו לנטרל את תגי האבטחה. אנא ודאו שכל הפריטים חזרו לסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו את הפריטים לאיש צוות להשלמת הרכישה.';
+
+  @override
+  String get deactivationRetry => 'ניסיון נוסף';
+
+  @override
+  String get deactivationContinueAnyway => 'המשך';
+
+  @override
   String get thankYouTitle => 'תודה רבה!';
 
   @override

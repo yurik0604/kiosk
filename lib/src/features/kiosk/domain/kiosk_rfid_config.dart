@@ -1,5 +1,6 @@
 import '../../rfid/domain/antenna_settings.dart';
 import '../../rfid/domain/cart_activation.dart';
+import '../../rfid/domain/deactivation_config.dart';
 import '../../rfid/domain/epc_filter.dart';
 import '../../rfid/domain/reader_config.dart';
 import '../../rfid/domain/reader_vendor.dart';
@@ -21,6 +22,21 @@ import '../../rfid/domain/singulation_settings.dart';
 /// The legacy shape — a flat `antennas: [1,2,3,4]` list with an index-aligned
 /// `power: [..]` list — is still accepted on read for backward compatibility
 /// (see [_parseAntennas]); output always uses the map shape.
+///
+/// Post-payment tag deactivation is a nested `deactivation` object (parsed into
+/// [DeactivationConfig]). When absent the step is disabled:
+///
+/// ```json
+/// "deactivation": {
+///   "method": "maskEpc",   // none | maskEpc | easBit | kill
+///   "mask_word": "1111",   // maskEpc: the 16-bit hex word written into the EPC
+///   "word_pointer": 2      // maskEpc: EPC-bank word to overwrite (2 = SGTIN header)
+/// }
+/// ```
+///
+/// Only `maskEpc` is implemented today (overwrites one EPC word with `mask_word`
+/// on successful payment); `easBit`/`kill` are reserved for future methods and
+/// treated as inactive until the native driver supports them.
 class KioskRfidConfig {
   const KioskRfidConfig({
     this.vendor = '',
@@ -31,6 +47,7 @@ class KioskRfidConfig {
     this.mask = '',
     this.cartActivation = CartActivation.disabled,
     this.singulation = SingulationSettings.cartDefault,
+    this.deactivation = DeactivationConfig.disabled,
   });
 
   /// Reader vendor/model, e.g. `Sensormatic IDX-4000`, `Keonn AdvanReader-160`.
@@ -61,6 +78,14 @@ class KioskRfidConfig {
   /// absent so overlapping antennas all keep reporting a tag.
   final SingulationSettings singulation;
 
+  /// Post-payment tag-deactivation settings (nested `deactivation` object).
+  /// Disabled when absent, so kiosks that don't deactivate tags are unaffected.
+  ///
+  /// Example: `{ "method": "maskEpc", "mask_word": "1111", "word_pointer": 2 }`
+  /// → on successful payment, overwrite EPC word 2 (the `0x3036` SGTIN header)
+  /// of every basket tag with `0x1111`. See [DeactivationConfig].
+  final DeactivationConfig deactivation;
+
   bool get isConfigured => vendor.isNotEmpty && ip.isNotEmpty;
 
   factory KioskRfidConfig.fromJson(Map<String, dynamic> json) {
@@ -80,6 +105,11 @@ class KioskRfidConfig {
               json['singulation'] as Map<String, dynamic>,
             )
           : SingulationSettings.cartDefault,
+      deactivation: json['deactivation'] is Map<String, dynamic>
+          ? DeactivationConfig.fromJson(
+              json['deactivation'] as Map<String, dynamic>,
+            )
+          : DeactivationConfig.disabled,
     );
   }
 
@@ -95,6 +125,7 @@ class KioskRfidConfig {
       'mask': mask,
       'cart_activation': cartActivation.toJson(),
       'singulation': singulation.toJson(),
+      'deactivation': deactivation.toJson(),
     };
   }
 
@@ -166,6 +197,7 @@ class KioskRfidConfig {
       cartActivation: cartActivation,
       epcFilter: EpcFilter.tryParse(mask),
       singulation: singulation,
+      deactivation: deactivation,
     );
   }
 
@@ -179,7 +211,8 @@ class KioskRfidConfig {
       _antennasEqual(other.antennas, antennas) &&
       other.mask == mask &&
       other.cartActivation == cartActivation &&
-      other.singulation == singulation;
+      other.singulation == singulation &&
+      other.deactivation == deactivation;
 
   @override
   int get hashCode => Object.hash(
@@ -193,6 +226,7 @@ class KioskRfidConfig {
         mask,
         cartActivation,
         singulation,
+        deactivation,
       );
 
   static List<MapEntry<int, AntennaSettings>> _sortedEntries(

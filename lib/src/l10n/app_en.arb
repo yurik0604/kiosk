@@ -185,6 +185,33 @@
   "paymentDeclinedTitle": "Payment declined",
   "paymentDeclinedBody": "The terminal could not complete the transaction. Please try again.",
   "paymentRetry": "Try again",
+  "deactivationRunningTitle": "Deactivating your items",
+  "deactivationRunningBody": "We're deactivating the security tags. This only takes a moment — please wait for the confirmation before taking your items.",
+  "deactivationDoNotRemove": "Do not take out the items yet",
+  "cartLeaveTitle": "Ready to pay?",
+  "cartLeaveBody": "Please keep all your items on the counter. Do not remove them until you are told it's done — after payment and tag deactivation.",
+  "cartLeaveItemsCount": "{count, plural, =1{1 item to pay for} other{{count} items to pay for}}",
+  "@cartLeaveItemsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "cartLeaveConfirm": "I understand — continue to payment",
+  "cartLeaveCancel": "Back to cart",
+  "deactivationDoneTitle": "All set!",
+  "deactivationDoneBody": "Your items are deactivated. You can now take them and leave.",
+  "deactivationDoneAction": "Done",
+  "deactivationPartialTitle": "{count, plural, =1{1 item not deactivated} other{{count} items not deactivated}}",
+  "@deactivationPartialTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "deactivationPartialBody": "Please make sure these items are placed back in the basket, then press Try again. If it still doesn't work, hand them to a staff member before leaving.",
+  "deactivationFailedTitle": "Please see a staff member",
+  "deactivationFailedBody": "We couldn't deactivate the security tags. Please make sure all your items are placed back in the basket, then press Try again. If it still doesn't work, hand your items to a staff member to complete your purchase.",
+  "deactivationRetry": "Try again",
+  "deactivationContinueAnyway": "Continue",
   "thankYouTitle": "Thank you!",
   "thankYouBody": "We hope to see you again soon.",
   "thankYouAutoClose": "{seconds, plural, =0{Closing…} =1{Closing in 1 second…} other{Closing in {seconds} seconds…}}",

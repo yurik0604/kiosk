@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
+import com.example.kiosk.kiosk.rfid.TagWriteResult
 import java.util.concurrent.Executors
 
 /**
@@ -53,6 +54,12 @@ class LlrpForegroundService : Service() {
         fun startInventory(dutyCycle: DutyCycle?) =
             this@LlrpForegroundService.handleStart(dutyCycle)
         fun stopInventory() = this@LlrpForegroundService.handleStop()
+        fun writeEpc(
+            epcs: List<String>,
+            hexWord: String,
+            wordPointer: Int,
+            onDone: (List<TagWriteResult>) -> Unit,
+        ) = this@LlrpForegroundService.handleWrite(epcs, hexWord, wordPointer, onDone)
     }
 
     private val binder = LocalBinder()
@@ -189,6 +196,45 @@ class LlrpForegroundService : Service() {
                 Log.w(TAG, "Stop inventory: $t")
                 sink?.emitError(t.message ?: t.toString(), code = "STOP_FAILED")
             }
+        }
+    }
+
+    /**
+     * Run the post-payment tag-write pass on the LLRP executor thread (so it
+     * serializes with inventory sends), then deliver the per-EPC results via
+     * [onDone]. The client pauses inventory internally and resumes it after.
+     */
+    private fun handleWrite(
+        epcs: List<String>,
+        hexWord: String,
+        wordPointer: Int,
+        onDone: (List<TagWriteResult>) -> Unit,
+    ) {
+        executor.execute {
+            val c = client
+            if (c == null) {
+                onDone(
+                    epcs.map {
+                        TagWriteResult(
+                            it, ok = false,
+                            code = TagWriteResult.CODE_NOT_CONNECTED,
+                            message = "Reader not connected",
+                        )
+                    },
+                )
+                return@execute
+            }
+            updateNotification("Deactivating ${epcs.size} tag(s)")
+            val results = try {
+                c.writeEpc(epcs, hexWord, wordPointer)
+            } catch (t: Throwable) {
+                Log.e(TAG, "writeEpc failed", t)
+                epcs.map {
+                    TagWriteResult(it, ok = false, message = t.message ?: t.toString())
+                }
+            }
+            updateNotification("Connected")
+            onDone(results)
         }
     }
 

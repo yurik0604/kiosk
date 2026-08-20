@@ -1,6 +1,8 @@
 package com.example.kiosk.kiosk.rfid
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.example.kiosk.kiosk.rfid.vendors.sensormatic.SensormaticIdx4000Driver
 import io.flutter.embedding.engine.FlutterEngine
@@ -24,6 +26,7 @@ class RfidPlugin(private val context: Context) {
 
     private val eventSink = ReaderEventSink()
     private var driver: VendorDriver? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun attach(engine: FlutterEngine) {
         val messenger = engine.dartExecutor.binaryMessenger
@@ -73,6 +76,25 @@ class RfidPlugin(private val context: Context) {
                 "stopInventory" -> {
                     requireDriver().stopInventory()
                     result.success(null)
+                }
+                "writeEpc" -> {
+                    val args = call.arguments<Map<String, Any?>>()
+                        ?: throw IllegalArgumentException("writeEpc() requires args")
+                    @Suppress("UNCHECKED_CAST")
+                    val epcs = (args["epcs"] as? List<*>)
+                        ?.mapNotNull { it as? String }
+                        ?: throw IllegalArgumentException("Missing 'epcs'")
+                    val hexWord = args["hexWord"] as? String
+                        ?: throw IllegalArgumentException("Missing 'hexWord'")
+                    val wordPointer = (args["wordPointer"] as? Number)?.toInt() ?: 2
+                    // Long-running: the driver replies via the callback once the
+                    // whole write pass finishes. Marshal back to the main thread.
+                    requireDriver().writeEpc(epcs, hexWord, wordPointer) { results ->
+                        mainHandler.post {
+                            result.success(results.map { it.toMap() })
+                        }
+                    }
+                    // Do NOT call result.success here — the callback owns the reply.
                 }
                 "dispose" -> {
                     driver?.dispose()

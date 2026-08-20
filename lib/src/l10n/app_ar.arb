@@ -185,6 +185,28 @@
   "paymentDeclinedTitle": "تم رفض الدفع",
   "paymentDeclinedBody": "تعذّر على الجهاز إتمام المعاملة. يرجى المحاولة مرة أخرى.",
   "paymentRetry": "حاول مجدداً",
+  "deactivationRunningTitle": "جارٍ إلغاء تفعيل مشترياتك",
+  "deactivationRunningBody": "نقوم بإلغاء تفعيل بطاقات الأمان. لن يستغرق الأمر سوى لحظة — يرجى انتظار التأكيد قبل أخذ منتجاتك.",
+  "deactivationDoNotRemove": "لا تأخذ المنتجات بعد",
+  "cartLeaveTitle": "جاهز للدفع؟",
+  "cartLeaveBody": "يرجى إبقاء جميع منتجاتك على الطاولة. لا تأخذها حتى يتم إخبارك بالانتهاء — بعد الدفع وإلغاء تفعيل البطاقات.",
+  "cartLeaveItemsCount": "{count, plural, =1{منتج واحد للدفع} other{{count} منتجات للدفع}}",
+  "cartLeaveConfirm": "فهمت — المتابعة إلى الدفع",
+  "cartLeaveCancel": "العودة إلى السلة",
+  "deactivationDoneTitle": "تم كل شيء!",
+  "deactivationDoneBody": "تم إلغاء تفعيل منتجاتك. يمكنك الآن أخذها والمغادرة.",
+  "deactivationDoneAction": "تم",
+  "deactivationPartialTitle": "{count, plural, =1{لم يتم إلغاء تفعيل منتج واحد} other{لم يتم إلغاء تفعيل {count} منتجات}}",
+  "@deactivationPartialTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "deactivationPartialBody": "يرجى التأكد من إعادة المنتجات التالية إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّمها لأحد الموظفين قبل المغادرة.",
+  "deactivationFailedTitle": "يرجى مراجعة أحد الموظفين",
+  "deactivationFailedBody": "تعذّر علينا إلغاء تفعيل بطاقات الأمان. يرجى التأكد من إعادة جميع منتجاتك إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّم منتجاتك لأحد الموظفين لإتمام عملية الشراء.",
+  "deactivationRetry": "حاول مجدداً",
+  "deactivationContinueAnyway": "متابعة",
   "thankYouTitle": "شكراً لك!",
   "thankYouBody": "نأمل أن نراك مجدداً قريباً.",
   "thankYouAutoClose": "{seconds, plural, zero{جارٍ الإغلاق…} one{الإغلاق خلال ثانية…} two{الإغلاق خلال ثانيتين…} few{الإغلاق خلال {seconds} ثوانٍ…} many{الإغلاق خلال {seconds} ثانية…} other{الإغلاق خلال {seconds} ثانية…}}",

@@ -3,13 +3,18 @@ package com.example.kiosk.kiosk.rfid.vendors.sensormatic
 import android.util.Log
 import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
+import com.example.kiosk.kiosk.rfid.TagWriteResult
 import org.llrp.ltk.generated.enumerations.GetReaderCapabilitiesRequestedData
 import org.llrp.ltk.generated.enumerations.KeepaliveTriggerType
 import org.llrp.ltk.generated.enumerations.StatusCode
+import org.llrp.ltk.generated.messages.ADD_ACCESSSPEC
+import org.llrp.ltk.generated.messages.ADD_ACCESSSPEC_RESPONSE
 import org.llrp.ltk.generated.messages.ADD_ROSPEC
 import org.llrp.ltk.generated.messages.ADD_ROSPEC_RESPONSE
+import org.llrp.ltk.generated.messages.DELETE_ACCESSSPEC
 import org.llrp.ltk.generated.messages.DELETE_ROSPEC
 import org.llrp.ltk.generated.messages.DISABLE_ROSPEC
+import org.llrp.ltk.generated.messages.ENABLE_ACCESSSPEC
 import org.llrp.ltk.generated.messages.ENABLE_ROSPEC
 import org.llrp.ltk.generated.messages.GET_READER_CAPABILITIES
 import org.llrp.ltk.generated.messages.GET_READER_CAPABILITIES_RESPONSE
@@ -19,6 +24,7 @@ import org.llrp.ltk.generated.messages.RO_ACCESS_REPORT
 import org.llrp.ltk.generated.messages.SET_READER_CONFIG
 import org.llrp.ltk.generated.messages.START_ROSPEC
 import org.llrp.ltk.generated.messages.STOP_ROSPEC
+import org.llrp.ltk.generated.parameters.C1G2WriteOpSpecResult
 import org.llrp.ltk.generated.parameters.EPCData
 import org.llrp.ltk.generated.parameters.EPC_96
 import org.llrp.ltk.generated.parameters.KeepaliveSpec
@@ -106,6 +112,38 @@ class LlrpClient(
 
     /** Reader capabilities captured at connect; needed to rebuild the ROSpec. */
     private var capabilities: CapabilitiesSummary? = null
+
+    /**
+     * When a write pass is active, the LTK receive thread ([handleReport]) routes
+     * any `C1G2WriteOpSpecResult` it sees into this collector so the executor
+     * thread can await it. Null when no write is in progress. Keyed by OpSpecID.
+     */
+    @Volatile private var writeCollector: WriteResultCollector? = null
+
+    /** Thread-safe rendezvous for one write OpSpec's result. */
+    private class WriteResultCollector {
+        private val lock = Object()
+        @Volatile var resultCode: Int? = null
+            private set
+
+        fun offer(code: Int) = synchronized(lock) {
+            if (resultCode == null) {
+                resultCode = code
+                lock.notifyAll()
+            }
+        }
+
+        /** Wait up to [timeoutMs] for a result; returns the code or null on timeout. */
+        fun await(timeoutMs: Long): Int? = synchronized(lock) {
+            val deadline = System.nanoTime() + timeoutMs * 1_000_000
+            while (resultCode == null) {
+                val remainingMs = (deadline - System.nanoTime()) / 1_000_000
+                if (remainingMs <= 0) break
+                lock.wait(remainingMs)
+            }
+            resultCode
+        }
+    }
 
     // --- host-mode duty cycle state ---------------------------------------
     // A single-thread scheduler that toggles START/STOP_ROSPEC on the read/idle
@@ -242,6 +280,139 @@ class LlrpClient(
     private fun enableAndStart() {
         send(ENABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
         send(START_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
+    }
+
+    /**
+     * Deactivate tags by writing [hexWord] (one 16-bit word) into EPC-bank word
+     * [wordPointer] of each EPC in [epcs] — the post-payment "mark sold" op.
+     *
+     * MUST be called on the service executor thread (all LLRP sends serialize
+     * there). Inventory is paused for the whole pass and a continuous ROSpec is
+     * (re)installed + started so AccessSpec OpSpecs execute; it's torn back down
+     * and inventory left stopped when done (the caller decides whether/how to
+     * resume reading). Per-antenna power comes from the ROSpec's own
+     * AntennaConfiguration, so the tag is energised exactly as during inventory.
+     *
+     * This firmware reports `C1G2WriteOpSpecResult` (unlike reads), so each EPC's
+     * outcome is read from that result; a tag that never singulates within the
+     * window is reported as [TagWriteResult.CODE_TAG_NOT_SEEN].
+     */
+    fun writeEpc(
+        epcs: List<String>,
+        hexWord: String,
+        wordPointer: Int,
+    ): List<TagWriteResult> {
+        if (closed) throw IllegalStateException("Client closed")
+        val caps = capabilities ?: throw IllegalStateException("Not connected")
+        val results = ArrayList<TagWriteResult>(epcs.size)
+
+        // Pause inventory: cancel any duty loop and stop/disable the read ROSpec.
+        cancelDutyLoop()
+        try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+
+        // Install a plain continuous ROSpec (no EPC filter — we target per-EPC via
+        // the AccessSpec) so the reader singulates the target tag and runs the op.
+        val effectiveMask = if (caps.antennaCount > 0) {
+            antennaMask and ((1 shl caps.antennaCount) - 1)
+        } else antennaMask
+        val powers = if (antennaConfigRejected) emptyList() else antennaPowerPairs(caps)
+        try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        sendAddRoSpec(
+            LlrpRoSpecBuilder.continuousInventory(
+                roSpecId = ROSPEC_ID,
+                antennaMask = effectiveMask,
+                antennaPowers = powers,
+                epcFilter = null,
+                singulation = if (singulationRejected) null else singulation,
+                reportOpSpecResults = true,
+            ),
+        )
+        // Report OpSpec results as soon as they occur.
+        installAccessReportSpec()
+
+        try {
+            for (epc in epcs) {
+                results += writeOneEpc(epc, hexWord, wordPointer)
+            }
+        } finally {
+            // Leave the reader stopped + ROSpec rebuilt to its normal (filtered)
+            // inventory shape so a subsequent startInventory() behaves normally.
+            try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+            try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+            try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+            try { addRoSpec(caps, dutyCycle = null) } catch (_: Throwable) {}
+            sink.emitStatus(ReaderEventSink.Status.IDLE)
+        }
+        return results
+    }
+
+    /** Write one EPC via an AccessSpec + C1G2Write, awaiting the OpSpec result. */
+    private fun writeOneEpc(
+        epc: String,
+        hexWord: String,
+        wordPointer: Int,
+    ): TagWriteResult {
+        val collector = WriteResultCollector()
+        writeCollector = collector
+        try {
+            send(
+                LlrpRoSpecBuilder.buildWriteAccessSpec(
+                    accessSpecId = ACCESSSPEC_ID,
+                    roSpecId = ROSPEC_ID,
+                    targetEpcHex = epc,
+                    wordPointer = wordPointer,
+                    dataHexWord = hexWord,
+                ),
+            )
+            send(ENABLE_ACCESSSPEC().apply { accessSpecID = UnsignedInteger(ACCESSSPEC_ID) })
+            // Run inventory so the reader singulates the tag and executes the write.
+            enableAndStart()
+            val code = collector.await(WRITE_WINDOW_MS)
+            // Stop this pass's inventory before tearing the AccessSpec down.
+            try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+            return if (code == null) {
+                Log.w(TAG, "write $epc: no OpSpec result within ${WRITE_WINDOW_MS}ms")
+                TagWriteResult(
+                    epc, ok = false,
+                    code = TagWriteResult.CODE_TAG_NOT_SEEN,
+                    message = "Tag not found",
+                )
+            } else {
+                TagWriteResult(
+                    epc, ok = code == 0, code = code,
+                    message = if (code == 0) null else writeResultName(code),
+                )
+            }
+        } finally {
+            writeCollector = null
+            try {
+                send(DELETE_ACCESSSPEC().apply { accessSpecID = UnsignedInteger(ACCESSSPEC_ID) })
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun writeResultName(code: Int): String = when (code) {
+        1 -> "Tag memory overrun"
+        2 -> "Tag memory locked"
+        3 -> "Insufficient power"
+        4 -> "Tag error"
+        5 -> "No response from tag"
+        6 -> "Reader error"
+        else -> "Write failed (code $code)"
+    }
+
+    /**
+     * SET_READER_CONFIG with an AccessReportSpec so the reader reports OpSpec
+     * results promptly during the write pass. Best-effort — a failure here just
+     * means results may arrive on the normal RO report cadence instead.
+     */
+    private fun installAccessReportSpec() {
+        try {
+            send(LlrpRoSpecBuilder.accessReportConfig())
+        } catch (t: Throwable) {
+            Log.w(TAG, "AccessReportSpec config warning: ${t.message}")
+        }
     }
 
     /**
@@ -639,6 +810,19 @@ class LlrpClient(
     private fun handleReport(report: RO_ACCESS_REPORT) {
         val tags = report.tagReportDataList ?: return
         if (tags.isEmpty()) return
+        // During a write pass, harvest any C1G2WriteOpSpecResult and hand it to the
+        // waiting executor thread. This firmware reports write (but not read)
+        // OpSpec results, so this is how a write's success/failure is observed.
+        writeCollector?.let { collector ->
+            for (data in tags) {
+                val opResults = data.getAccessCommandOpSpecResultList() ?: continue
+                for (res in opResults) {
+                    if (res is C1G2WriteOpSpecResult) {
+                        collector.offer(res.getResult().toInteger())
+                    }
+                }
+            }
+        }
         val out = ArrayList<Map<String, Any?>>(tags.size)
         for (data in tags) {
             out += toTagMap(data) ?: continue
@@ -681,9 +865,14 @@ class LlrpClient(
     companion object {
         private const val TAG = "LlrpClient"
         private const val ROSPEC_ID = 1L
+        private const val ACCESSSPEC_ID = 100L
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val TRANSACT_TIMEOUT_MS = 8_000
         private const val KEEPALIVE_MS = 10_000L
+
+        // Per-EPC window to wait for a write OpSpec result before giving up and
+        // marking the tag "not found" (it must singulate within this time).
+        private const val WRITE_WINDOW_MS = 2_500L
 
         // The IDX-4000 has four RF ports (RF1–RF4) but its firmware does not
         // report GeneralDeviceCapabilities, so assume 4 when the reader is

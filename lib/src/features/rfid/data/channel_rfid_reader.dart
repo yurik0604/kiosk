@@ -7,6 +7,7 @@ import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
+import '../domain/tag_write_result.dart';
 import 'rfid_reader.dart';
 
 /// Default [RfidReader] implementation backed by the native `kiosk/rfid`
@@ -108,6 +109,33 @@ class ChannelRfidReader implements RfidReader {
   @override
   Future<void> stopInventory() async {
     await _method.invokeMethod<void>('stopInventory');
+  }
+
+  @override
+  Future<List<TagWriteResult>> writeEpcWord(
+    List<String> epcs, {
+    required String hexWord,
+    int wordPointer = 2,
+  }) async {
+    if (epcs.isEmpty) return const [];
+    try {
+      final raw = await _method.invokeMethod<List<dynamic>>('writeEpc', {
+        'epcs': epcs,
+        'hexWord': hexWord,
+        'wordPointer': wordPointer,
+      });
+      if (raw == null) return const [];
+      return raw
+          .whereType<Map>()
+          .map((m) => TagWriteResult.fromMap(m))
+          .toList();
+    } on MissingPluginException {
+      // Vendor driver doesn't implement writes at all.
+      throw UnimplementedError('Reader does not support tag writes');
+    } on PlatformException catch (e) {
+      AppLogger.instance.e('RFID writeEpc failed: ${e.code} ${e.message}');
+      rethrow;
+    }
   }
 
   @override

@@ -7,6 +7,7 @@ import org.llrp.ltk.generated.enumerations.ROSpecStartTriggerType
 import org.llrp.ltk.generated.enumerations.ROSpecState
 import org.llrp.ltk.generated.enumerations.ROSpecStopTriggerType
 import org.llrp.ltk.generated.enumerations.C1G2StateUnawareAction
+import org.llrp.ltk.generated.messages.SET_READER_CONFIG
 import org.llrp.ltk.generated.parameters.AISpec
 import org.llrp.ltk.generated.parameters.AISpecStopTrigger
 import org.llrp.ltk.generated.parameters.AntennaConfiguration
@@ -72,6 +73,12 @@ object LlrpRoSpecBuilder {
     private const val READER_MANAGED_HOP_TABLE = 0
 
     /**
+     * Bit offset of the EPC content within the EPC bank: 32 bits (16-bit StoredCRC
+     * + 16-bit StoredPC) precede it. Used as the C1G2TargetTag compare pointer.
+     */
+    private const val EPC_CONTENT_BIT_OFFSET = 32
+
+    /**
      * Per-antenna dwell (ms) for continuous multi-antenna inventory. Each
      * antenna's AISpec runs for this long before the reader advances to the
      * next; the ROSpec then repeats, so every antenna is visited ~every
@@ -101,6 +108,7 @@ object LlrpRoSpecBuilder {
         antennaPowers: List<Pair<Int, Int>>,
         epcFilter: EpcFilterSpec? = null,
         singulation: SingulationSetting? = null,
+        reportOpSpecResults: Boolean = false,
     ): ROSpec {
         // One AISpec per antenna — the IDX-4000 does NOT service multiple
         // antennas listed in a single AISpec (verified on hardware: AntennaIDs=
@@ -123,7 +131,7 @@ object LlrpRoSpecBuilder {
             currentState = ROSpecState(ROSpecState.Disabled)
             roBoundarySpec = buildPeriodicBoundary(periodMs)
             aiSpecs.forEach { addToSpecParameterList(it) }
-            roReportSpec = buildReportSpec()
+            roReportSpec = buildReportSpec(reportOpSpecResults)
         }
     }
 
@@ -159,7 +167,7 @@ object LlrpRoSpecBuilder {
             currentState = ROSpecState(ROSpecState.Disabled)
             roBoundarySpec = buildPeriodicBoundary(periodMs)
             aiSpecs.forEach { addToSpecParameterList(it) }
-            roReportSpec = buildReportSpec()
+            roReportSpec = buildReportSpec(false)
         }
     }
 
@@ -353,7 +361,7 @@ object LlrpRoSpecBuilder {
             }
     }
 
-    private fun buildReportSpec(): ROReportSpec = ROReportSpec().apply {
+    private fun buildReportSpec(reportOpSpecResults: Boolean): ROReportSpec = ROReportSpec().apply {
         roReportTrigger = ROReportTriggerType(
             ROReportTriggerType.Upon_N_Tags_Or_End_Of_ROSpec
         )
@@ -368,7 +376,97 @@ object LlrpRoSpecBuilder {
             enableFirstSeenTimestamp = Bit(true)
             enableLastSeenTimestamp = Bit(false)
             enableTagSeenCount = Bit(true)
-            enableAccessSpecID = Bit(false)
+            // During a write pass, surface the AccessSpec id so OpSpec results
+            // (C1G2WriteOpSpecResult) ride along in the tag report.
+            enableAccessSpecID = Bit(reportOpSpecResults)
+        }
+    }
+
+    /**
+     * Build an AccessSpec that runs a single `C1G2Write` OpSpec against the tag
+     * whose EPC matches [targetEpcHex], writing [dataHexWord] (one 16-bit hex
+     * word) into EPC-bank word [wordPointer]. Fires once per matching tag (op
+     * count 1). Executes during the given [roSpecId]'s inventory rounds, so the
+     * ROSpec must be running for the write to happen.
+     *
+     * Verified on hardware (2026-08): the IDX-4000 honors standard C1G2Write
+     * AccessSpecs and returns a C1G2WriteOpSpecResult (see tools/llrp-probe).
+     */
+    fun buildWriteAccessSpec(
+        accessSpecId: Long,
+        roSpecId: Long,
+        targetEpcHex: String,
+        wordPointer: Int,
+        dataHexWord: String,
+    ): org.llrp.ltk.generated.messages.ADD_ACCESSSPEC {
+        val epc = targetEpcHex.trim()
+        // Target-tag match: EPC bank (MB=01), compare the full EPC starting at bit
+        // 32 (after the 16-bit CRC + 16-bit PC), exact match via an all-ones mask.
+        val target = org.llrp.ltk.generated.parameters.C1G2TargetTag().apply {
+            setMB(TwoBitField().apply { set(1) }) // bank 01 = EPC
+            match = Bit(true)
+            pointer = UnsignedShort(EPC_CONTENT_BIT_OFFSET)
+            tagMask = BitArray_HEX("F".repeat(epc.length))
+            tagData = BitArray_HEX(epc)
+        }
+        val tagSpec = org.llrp.ltk.generated.parameters.C1G2TagSpec().apply {
+            addToC1G2TargetTagList(target)
+        }
+        val writeOp = org.llrp.ltk.generated.parameters.C1G2Write().apply {
+            opSpecID = UnsignedShort(1)
+            accessPassword = UnsignedInteger(0) // tags are unlocked (probe-confirmed)
+            setMB(TwoBitField().apply { set(1) }) // bank 01 = EPC
+            this.wordPointer = UnsignedShort(wordPointer)
+            writeData = org.llrp.ltk.types.UnsignedShortArray_HEX(pad4(dataHexWord))
+        }
+        val accessCommand = org.llrp.ltk.generated.parameters.AccessCommand().apply {
+            airProtocolTagSpec = tagSpec
+            addToAccessCommandOpSpecList(writeOp)
+        }
+        val stopTrigger = org.llrp.ltk.generated.parameters.AccessSpecStopTrigger().apply {
+            accessSpecStopTrigger =
+                org.llrp.ltk.generated.enumerations.AccessSpecStopTriggerType(
+                    org.llrp.ltk.generated.enumerations.AccessSpecStopTriggerType.Operation_Count,
+                )
+            operationCountValue = UnsignedShort(1) // fire once, then auto-disable
+        }
+        val spec = org.llrp.ltk.generated.parameters.AccessSpec().apply {
+            accessSpecID = UnsignedInteger(accessSpecId)
+            antennaID = UnsignedShort(0) // any antenna
+            protocolID = AirProtocols(AirProtocols.EPCGlobalClass1Gen2)
+            currentState = org.llrp.ltk.generated.enumerations.AccessSpecState(
+                org.llrp.ltk.generated.enumerations.AccessSpecState.Disabled,
+            )
+            this.roSpecID = UnsignedInteger(roSpecId)
+            accessSpecStopTrigger = stopTrigger
+            this.accessCommand = accessCommand
+        }
+        return org.llrp.ltk.generated.messages.ADD_ACCESSSPEC().apply { accessSpec = spec }
+    }
+
+    /**
+     * SET_READER_CONFIG carrying an AccessReportSpec so OpSpec results are
+     * reported promptly (End_Of_AccessSpec). Sent before a write pass.
+     */
+    fun accessReportConfig(): SET_READER_CONFIG {
+        val ars = org.llrp.ltk.generated.parameters.AccessReportSpec().apply {
+            accessReportTrigger =
+                org.llrp.ltk.generated.enumerations.AccessReportTriggerType(
+                    org.llrp.ltk.generated.enumerations.AccessReportTriggerType.Whenever_ROReport_Is_Generated,
+                )
+        }
+        return SET_READER_CONFIG().apply {
+            resetToFactoryDefault = Bit(false)
+            accessReportSpec = ars
+        }
+    }
+
+    /** Pad/truncate a hex word to exactly 4 hex chars (16 bits). */
+    private fun pad4(hex: String): String {
+        val h = hex.trim().removePrefix("0x").removePrefix("0X")
+        return when {
+            h.length >= 4 -> h.substring(0, 4)
+            else -> h.padStart(4, '0')
         }
     }
 

@@ -185,6 +185,28 @@
   "paymentDeclinedTitle": "Платёж отклонён",
   "paymentDeclinedBody": "Терминал не смог завершить операцию. Попробуйте ещё раз.",
   "paymentRetry": "Повторить",
+  "deactivationRunningTitle": "Деактивация ваших товаров",
+  "deactivationRunningBody": "Мы деактивируем защитные метки. Это займёт всего мгновение — пожалуйста, дождитесь подтверждения, прежде чем забирать товары.",
+  "deactivationDoNotRemove": "Пока не забирайте товары",
+  "cartLeaveTitle": "Готовы к оплате?",
+  "cartLeaveBody": "Пожалуйста, оставьте все товары на стойке. Не забирайте их, пока вам не сообщат — после оплаты и деактивации меток.",
+  "cartLeaveItemsCount": "{count, plural, =1{1 товар к оплате} other{{count} товаров к оплате}}",
+  "cartLeaveConfirm": "Понятно — перейти к оплате",
+  "cartLeaveCancel": "Назад в корзину",
+  "deactivationDoneTitle": "Готово!",
+  "deactivationDoneBody": "Ваши товары деактивированы. Теперь вы можете забрать их и выйти.",
+  "deactivationDoneAction": "Готово",
+  "deactivationPartialTitle": "{count, plural, =1{1 товар не деактивирован} other{Не деактивировано товаров: {count}}}",
+  "@deactivationPartialTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "deactivationPartialBody": "Пожалуйста, убедитесь, что эти товары находятся в корзине, и нажмите «Повторить». Если снова не получится, передайте их сотруднику перед выходом.",
+  "deactivationFailedTitle": "Обратитесь к сотруднику",
+  "deactivationFailedBody": "Не удалось деактивировать защитные метки. Пожалуйста, убедитесь, что все ваши товары снова в корзине, и нажмите «Повторить». Если снова не получится, передайте товары сотруднику для завершения покупки.",
+  "deactivationRetry": "Повторить",
+  "deactivationContinueAnyway": "Продолжить",
   "thankYouTitle": "Спасибо!",
   "thankYouBody": "Будем рады видеть вас снова.",
   "thankYouAutoClose": "{seconds, plural, =0{Закрывается…} =1{Закрытие через 1 секунду…} few{Закрытие через {seconds} секунды…} many{Закрытие через {seconds} секунд…} other{Закрытие через {seconds} секунды…}}",

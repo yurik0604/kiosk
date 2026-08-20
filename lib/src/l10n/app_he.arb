@@ -185,6 +185,28 @@
   "paymentDeclinedTitle": "התשלום נדחה",
   "paymentDeclinedBody": "המסוף לא הצליח להשלים את העסקה. נסו שוב.",
   "paymentRetry": "ניסיון נוסף",
+  "deactivationRunningTitle": "מנטרלים את הפריטים שלך",
+  "deactivationRunningBody": "אנחנו מנטרלים את תגי האבטחה. זה ייקח רק רגע — אנא המתינו לאישור לפני שתיקחו את הפריטים.",
+  "deactivationDoNotRemove": "אין להוציא את הפריטים עדיין",
+  "cartLeaveTitle": "מוכנים לתשלום?",
+  "cartLeaveBody": "אנא השאירו את כל הפריטים על הדלפק. אין להסיר אותם עד שתקבלו הודעה שהסתיים — לאחר התשלום וניטרול התגים.",
+  "cartLeaveItemsCount": "{count, plural, =1{פריט אחד לתשלום} other{{count} פריטים לתשלום}}",
+  "cartLeaveConfirm": "הבנתי — המשך לתשלום",
+  "cartLeaveCancel": "חזרה לעגלה",
+  "deactivationDoneTitle": "הכול מוכן!",
+  "deactivationDoneBody": "הפריטים שלך נוטרלו. אפשר לקחת אותם ולצאת.",
+  "deactivationDoneAction": "סיום",
+  "deactivationPartialTitle": "{count, plural, =1{פריט אחד לא נוטרל} other{{count} פריטים לא נוטרלו}}",
+  "@deactivationPartialTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "deactivationPartialBody": "אנא ודאו שהפריטים הבאים נמצאים בסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו אותם לאיש צוות לפני היציאה.",
+  "deactivationFailedTitle": "אנא פנו לאיש צוות",
+  "deactivationFailedBody": "לא הצלחנו לנטרל את תגי האבטחה. אנא ודאו שכל הפריטים חזרו לסל ולחצו על ניסיון נוסף. אם עדיין לא הצליח, מסרו את הפריטים לאיש צוות להשלמת הרכישה.",
+  "deactivationRetry": "ניסיון נוסף",
+  "deactivationContinueAnyway": "המשך",
   "thankYouTitle": "תודה רבה!",
   "thankYouBody": "נשמח לראותכם שוב בקרוב.",
   "thankYouAutoClose": "{seconds, plural, =0{סוגר…} =1{נסגר בעוד שנייה…} two{נסגר בעוד {seconds} שניות…} other{נסגר בעוד {seconds} שניות…}}",

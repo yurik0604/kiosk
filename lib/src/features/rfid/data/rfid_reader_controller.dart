@@ -7,6 +7,7 @@ import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
+import '../domain/tag_write_result.dart';
 import 'rfid_reader.dart';
 import 'rfid_reader_registry.dart';
 
@@ -172,6 +173,25 @@ class RfidReaderController extends Notifier<RfidReaderState> {
   }
 
   Future<void> stopInventory() => _reader?.stopInventory() ?? Future.value();
+
+  /// Deactivate paid tags by writing [hexWord] into EPC word [wordPointer] of
+  /// every EPC in [epcs] (the post-payment "mark sold" pass).
+  ///
+  /// The native driver pauses inventory for the write and resumes it after.
+  /// Returns one [TagWriteResult] per EPC. Throws [StateError] if no reader is
+  /// connected and [UnimplementedError] if the reader can't write; callers
+  /// should treat both as "deactivation unavailable" and surface it to staff.
+  Future<List<TagWriteResult>> writeEpcs(
+    List<String> epcs, {
+    required String hexWord,
+    int wordPointer = 2,
+  }) async {
+    final reader = _reader;
+    if (reader == null) {
+      throw StateError('No reader connected — cannot deactivate tags');
+    }
+    return reader.writeEpcWord(epcs, hexWord: hexWord, wordPointer: wordPointer);
+  }
 
   void _handleEvent(ReaderEvent event) {
     switch (event) {

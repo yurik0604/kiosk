@@ -39,6 +39,25 @@ interface VendorDriver {
     /** Halt inventory but keep the transport open. */
     fun stopInventory()
 
+    /**
+     * Deactivate tags by writing one 16-bit word into each EPC's memory bank
+     * (the post-payment "mark sold" op).
+     *
+     * For every EPC in [epcs] the driver runs a targeted `C1G2Write` OpSpec that
+     * overwrites word [wordPointer] with [hexWord] (4 hex chars). Inventory is
+     * paused for the duration and resumed afterward. The op is long-running, so
+     * the result is delivered via [onDone] (invoked once, off the caller thread)
+     * rather than returned. Default: not supported.
+     */
+    fun writeEpc(
+        epcs: List<String>,
+        hexWord: String,
+        wordPointer: Int,
+        onDone: (List<TagWriteResult>) -> Unit,
+    ) {
+        throw UnsupportedOperationException("$vendorId does not support tag writes")
+    }
+
     /** Final teardown; instance is unusable after this returns. */
     fun dispose()
 

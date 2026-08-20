@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
+import com.example.kiosk.kiosk.rfid.TagWriteResult
 import com.example.kiosk.kiosk.rfid.VendorDriver
 
 /**
@@ -78,6 +79,16 @@ class SensormaticIdx4000Driver(
     override fun stopInventory() {
         binder?.stopInventory()
             ?: throw IllegalStateException("Reader not connected")
+    }
+
+    override fun writeEpc(
+        epcs: List<String>,
+        hexWord: String,
+        wordPointer: Int,
+        onDone: (List<TagWriteResult>) -> Unit,
+    ) {
+        val b = binder ?: throw IllegalStateException("Reader not connected")
+        b.writeEpc(epcs, hexWord, wordPointer, onDone)
     }
 
     override fun dispose() {

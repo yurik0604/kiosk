@@ -1,5 +1,6 @@
 import 'antenna_settings.dart';
 import 'cart_activation.dart';
+import 'deactivation_config.dart';
 import 'epc_filter.dart';
 import 'reader_vendor.dart';
 import 'singulation_settings.dart';
@@ -14,6 +15,7 @@ class ReaderConfig {
     this.cartActivation = CartActivation.disabled,
     this.epcFilter,
     this.singulation = SingulationSettings.cartDefault,
+    this.deactivation = DeactivationConfig.disabled,
   });
 
   /// Which driver/plugin handles this reader.
@@ -50,6 +52,10 @@ class ReaderConfig {
   /// tag; honored only by readers that accept the LLRP singulation control.
   final SingulationSettings singulation;
 
+  /// Post-payment tag-deactivation settings. Carried in the connect payload so
+  /// the native driver knows how to deactivate paid tags. Disabled by default.
+  final DeactivationConfig deactivation;
+
   /// Enabled antenna port numbers, ascending. Empty when [antennas] is empty
   /// (⇒ reader uses all antennas).
   List<int> get enabledAntennas =>
@@ -65,6 +71,7 @@ class ReaderConfig {
     CartActivation? cartActivation,
     EpcFilter? epcFilter,
     SingulationSettings? singulation,
+    DeactivationConfig? deactivation,
   }) {
     return ReaderConfig(
       vendor: vendor ?? this.vendor,
@@ -75,6 +82,7 @@ class ReaderConfig {
       cartActivation: cartActivation ?? this.cartActivation,
       epcFilter: epcFilter ?? this.epcFilter,
       singulation: singulation ?? this.singulation,
+      deactivation: deactivation ?? this.deactivation,
     );
   }
 
@@ -94,5 +102,6 @@ class ReaderConfig {
         'preventDuplicates': preventDuplicates,
         'epcFilter': epcFilter?.toChannelMap(),
         'singulation': singulation.toChannelMap(),
+        'deactivation': deactivation.toChannelMap(),
       };
 }

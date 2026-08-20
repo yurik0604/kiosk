@@ -438,6 +438,78 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentRetry => 'حاول مجدداً';
 
   @override
+  String get deactivationRunningTitle => 'جارٍ إلغاء تفعيل مشترياتك';
+
+  @override
+  String get deactivationRunningBody =>
+      'نقوم بإلغاء تفعيل بطاقات الأمان. لن يستغرق الأمر سوى لحظة — يرجى انتظار التأكيد قبل أخذ منتجاتك.';
+
+  @override
+  String get deactivationDoNotRemove => 'لا تأخذ المنتجات بعد';
+
+  @override
+  String get cartLeaveTitle => 'جاهز للدفع؟';
+
+  @override
+  String get cartLeaveBody =>
+      'يرجى إبقاء جميع منتجاتك على الطاولة. لا تأخذها حتى يتم إخبارك بالانتهاء — بعد الدفع وإلغاء تفعيل البطاقات.';
+
+  @override
+  String cartLeaveItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count منتجات للدفع',
+      one: 'منتج واحد للدفع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cartLeaveConfirm => 'فهمت — المتابعة إلى الدفع';
+
+  @override
+  String get cartLeaveCancel => 'العودة إلى السلة';
+
+  @override
+  String get deactivationDoneTitle => 'تم كل شيء!';
+
+  @override
+  String get deactivationDoneBody =>
+      'تم إلغاء تفعيل منتجاتك. يمكنك الآن أخذها والمغادرة.';
+
+  @override
+  String get deactivationDoneAction => 'تم';
+
+  @override
+  String deactivationPartialTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لم يتم إلغاء تفعيل $count منتجات',
+      one: 'لم يتم إلغاء تفعيل منتج واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deactivationPartialBody =>
+      'يرجى التأكد من إعادة المنتجات التالية إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّمها لأحد الموظفين قبل المغادرة.';
+
+  @override
+  String get deactivationFailedTitle => 'يرجى مراجعة أحد الموظفين';
+
+  @override
+  String get deactivationFailedBody =>
+      'تعذّر علينا إلغاء تفعيل بطاقات الأمان. يرجى التأكد من إعادة جميع منتجاتك إلى السلة ثم الضغط على حاول مجدداً. وإذا استمرت المشكلة، سلّم منتجاتك لأحد الموظفين لإتمام عملية الشراء.';
+
+  @override
+  String get deactivationRetry => 'حاول مجدداً';
+
+  @override
+  String get deactivationContinueAnyway => 'متابعة';
+
+  @override
   String get thankYouTitle => 'شكراً لك!';
 
   @override

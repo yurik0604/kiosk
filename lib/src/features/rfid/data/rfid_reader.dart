@@ -2,6 +2,7 @@ import '../domain/cart_activation.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
+import '../domain/tag_write_result.dart';
 
 /// Vendor-agnostic RFID reader interface.
 ///
@@ -38,6 +39,22 @@ abstract class RfidReader {
 
   /// Stop the inventory ROSpec / SDK read loop. Stays connected.
   Future<void> stopInventory();
+
+  /// Write one 16-bit word into the EPC memory bank of each tag in [epcs],
+  /// deactivating them (the post-payment "mark sold" op).
+  ///
+  /// For each EPC the reader runs a targeted `C1G2Write` OpSpec that overwrites
+  /// word [wordPointer] (default 2 — the SGTIN header) with [hexWord] (4 hex
+  /// chars, e.g. `"1111"`). Returns one [TagWriteResult] per input EPC, in the
+  /// same order. Inventory is paused for the duration and resumed afterward.
+  ///
+  /// Only meaningful on readers that support LLRP AccessSpec writes; others
+  /// throw [UnimplementedError].
+  Future<List<TagWriteResult>> writeEpcWord(
+    List<String> epcs, {
+    required String hexWord,
+    int wordPointer = 2,
+  });
 
   /// Release all resources. After [dispose] the instance is unusable.
   Future<void> dispose();

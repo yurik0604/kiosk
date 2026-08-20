@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../data/rfid_reader_controller.dart';
 import '../domain/antenna_settings.dart';
 import '../domain/cart_activation.dart';
+import '../domain/deactivation_config.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -88,6 +89,12 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
   bool _rereadOnCycle = true;
   int _session = SingulationSettings.defaultSession;
   SingulationTarget _target = SingulationTarget.dual;
+
+  // --- post-payment tag deactivation ---
+  DeactivationMethod _deactivationMethod = DeactivationMethod.none;
+  late final TextEditingController _maskWordCtrl;
+  late final TextEditingController _maskWordPointerCtrl;
+
   bool _saving = false;
 
   /// Debug capture of raw reads from the reader's tag events. Newest first,
@@ -126,6 +133,12 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     _rereadOnCycle = activation.rereadOnCycle;
     _readMsCtrl = TextEditingController(text: '${activation.readMs}');
     _idleMsCtrl = TextEditingController(text: '${activation.idleMs}');
+
+    final deactivation = current?.deactivation ?? DeactivationConfig.disabled;
+    _deactivationMethod = deactivation.method;
+    _maskWordCtrl = TextEditingController(text: deactivation.maskWord);
+    _maskWordPointerCtrl =
+        TextEditingController(text: '${deactivation.wordPointer}');
   }
 
   @override
@@ -138,6 +151,8 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     }
     _readMsCtrl.dispose();
     _idleMsCtrl.dispose();
+    _maskWordCtrl.dispose();
+    _maskWordPointerCtrl.dispose();
     super.dispose();
   }
 
@@ -181,6 +196,11 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
       singulation: SingulationSettings(
         session: _session,
         target: _target,
+      ),
+      deactivation: DeactivationConfig(
+        method: _deactivationMethod,
+        maskWord: _maskWordCtrl.text.trim(),
+        wordPointer: int.tryParse(_maskWordPointerCtrl.text.trim()) ?? 2,
       ),
     );
     try {
@@ -487,6 +507,110 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: KioskTokens.spaceL),
+                          _SectionLabel(label: 'Tag Deactivation'),
+                          const SizedBox(height: KioskTokens.spaceXS),
+                          Text(
+                            'On a successful payment, deactivate the paid tags so '
+                            'they no longer alarm at the exit. The shopper is held '
+                            'until every tag is done. "Mask EPC" overwrites one EPC '
+                            'word with a fixed marker (e.g. 0x3036 → 0x1111).',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                          const SizedBox(height: KioskTokens.spaceS),
+                          DropdownButtonFormField<DeactivationMethod>(
+                            initialValue: _deactivationMethod,
+                            decoration: const InputDecoration(
+                              labelText: 'Method',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: DeactivationMethod.none,
+                                child: Text('Off — do not deactivate'),
+                              ),
+                              DropdownMenuItem(
+                                value: DeactivationMethod.maskEpc,
+                                child: Text('Mask EPC (write a word)'),
+                              ),
+                              DropdownMenuItem(
+                                value: DeactivationMethod.easBit,
+                                child: Text('EAS bit (coming soon)'),
+                              ),
+                              DropdownMenuItem(
+                                value: DeactivationMethod.kill,
+                                child: Text('Kill tag (coming soon)'),
+                              ),
+                            ],
+                            onChanged: (v) => setState(
+                              () => _deactivationMethod =
+                                  v ?? DeactivationMethod.none,
+                            ),
+                          ),
+                          if (_deactivationMethod ==
+                              DeactivationMethod.maskEpc) ...[
+                            const SizedBox(height: KioskTokens.spaceS),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: TextFormField(
+                                    controller: _maskWordCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Mask word (hex)',
+                                      hintText: '1111',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    textCapitalization:
+                                        TextCapitalization.characters,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.allow(
+                                        RegExp('[0-9a-fA-F]'),
+                                      ),
+                                      LengthLimitingTextInputFormatter(4),
+                                    ],
+                                    validator: (v) {
+                                      final t = (v ?? '').trim();
+                                      if (!RegExp(r'^[0-9a-fA-F]{4}$')
+                                          .hasMatch(t)) {
+                                        return '4 hex digits';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: KioskTokens.spaceM),
+                                Expanded(
+                                  flex: 1,
+                                  child: TextFormField(
+                                    controller: _maskWordPointerCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Word #',
+                                      helperText: '2 = header',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    validator: (v) {
+                                      final n = int.tryParse((v ?? '').trim());
+                                      if (n == null || n < 2 || n > 7) {
+                                        return '2–7';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: KioskTokens.spaceL),
                           Row(
                             children: [

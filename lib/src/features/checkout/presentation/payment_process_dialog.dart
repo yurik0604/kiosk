@@ -17,10 +17,12 @@ import '../../printer/domain/receipt_document.dart';
 import '../../session/data/session_controller.dart';
 import '../../transaction/data/checkout_transaction_controller.dart';
 import '../../transaction/domain/transaction_enums.dart';
+import '../data/deactivation_controller.dart';
 import '../data/payment_process_controller.dart';
 import '../data/receipt_delivery_service.dart';
 import '../domain/payment_method.dart';
 import '../domain/payment_transaction.dart';
+import 'tag_deactivation_stage.dart';
 
 /// Shared height for the post-payment success and receipt-choice stages so the
 /// modal doesn't visually jump between them. Sized to fit the taller
@@ -71,6 +73,12 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
   /// Whether the terminal result has already been recorded for this attempt, so
   /// a rebuild that re-observes `approved` doesn't record it twice.
   bool _approvedRecorded = false;
+
+  /// True once the sale is done and we've handed off to the tag-deactivation
+  /// step. While set, the dialog renders the deactivation stage (not the payment
+  /// stages) and the modal stays open so the shopper keeps the items in place
+  /// until every paid tag is deactivated.
+  bool _deactivating = false;
 
   @override
   void initState() {
@@ -127,11 +135,27 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             .read(checkoutTransactionControllerProvider)
             .markFailed(next.message ?? next.status.name);
       }
-      // Once the receipt has been delivered, the flow is done — close the dialog.
+      // Once the receipt has been delivered, the sale is done. Before closing,
+      // run the post-payment tag-deactivation step (if this kiosk deactivates
+      // tags) so the shopper keeps the items in place until every paid tag is
+      // marked sold. The dialog only closes after that step is acknowledged.
       if (prev?.status != PaymentTransactionStatus.completed &&
           next.status == PaymentTransactionStatus.completed) {
         HapticFeedback.mediumImpact();
-        if (mounted) Navigator.of(context).pop(true);
+        _onSaleCompleted();
+      }
+    });
+
+    // When deactivation finishes cleanly, skip the "all set" screen entirely:
+    // close the modal and let the normal post-sale flow continue. Partial/failed
+    // states still render (they need staff attention), only `done` auto-closes.
+    ref.listen<DeactivationState>(deactivationControllerProvider,
+        (prev, next) {
+      if (_deactivating &&
+          prev?.phase != DeactivationPhase.done &&
+          next.phase == DeactivationPhase.done) {
+        HapticFeedback.mediumImpact();
+        _closeDialog();
       }
     });
 
@@ -163,7 +187,12 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
                 ],
               );
             },
-            child: _buildStage(context, txn, l10n, fmt),
+            child: _deactivating
+                ? TagDeactivationStage(
+                    key: const ValueKey('deactivation'),
+                    onDone: _closeDialog,
+                  )
+                : _buildStage(context, txn, l10n, fmt),
           ),
         ),
       ),
@@ -236,6 +265,26 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       case PaymentTransactionStatus.completed:
         return const SizedBox.shrink(key: ValueKey('completed'));
     }
+  }
+
+  /// Called when the sale reaches `completed` (receipt delivered). If this kiosk
+  /// deactivates tags and the basket has tag-backed lines, hand off to the
+  /// deactivation stage and START the pass; the dialog stays open until the
+  /// shopper acknowledges. Otherwise close immediately as before.
+  void _onSaleCompleted() {
+    final deactivation = ref.read(deactivationControllerProvider.notifier);
+    if (deactivation.isApplicable) {
+      setState(() => _deactivating = true);
+      // Fire-and-forget: the stage watches the controller for progress.
+      deactivation.run();
+    } else {
+      _closeDialog();
+    }
+  }
+
+  /// Close the payment modal, signalling success to the caller.
+  void _closeDialog() {
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   /// Tail of the post-payment handler chain: resolves the delivery target

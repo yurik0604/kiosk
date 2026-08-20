@@ -426,6 +426,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentRetry => 'Try again';
 
   @override
+  String get deactivationRunningTitle => 'Deactivating your items';
+
+  @override
+  String get deactivationRunningBody =>
+      'We\'re deactivating the security tags. This only takes a moment — please wait for the confirmation before taking your items.';
+
+  @override
+  String get deactivationDoNotRemove => 'Do not take out the items yet';
+
+  @override
+  String get cartLeaveTitle => 'Ready to pay?';
+
+  @override
+  String get cartLeaveBody =>
+      'Please keep all your items on the counter. Do not remove them until you are told it\'s done — after payment and tag deactivation.';
+
+  @override
+  String cartLeaveItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items to pay for',
+      one: '1 item to pay for',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cartLeaveConfirm => 'I understand — continue to payment';
+
+  @override
+  String get cartLeaveCancel => 'Back to cart';
+
+  @override
+  String get deactivationDoneTitle => 'All set!';
+
+  @override
+  String get deactivationDoneBody =>
+      'Your items are deactivated. You can now take them and leave.';
+
+  @override
+  String get deactivationDoneAction => 'Done';
+
+  @override
+  String deactivationPartialTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items not deactivated',
+      one: '1 item not deactivated',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deactivationPartialBody =>
+      'Please make sure these items are placed back in the basket, then press Try again. If it still doesn\'t work, hand them to a staff member before leaving.';
+
+  @override
+  String get deactivationFailedTitle => 'Please see a staff member';
+
+  @override
+  String get deactivationFailedBody =>
+      'We couldn\'t deactivate the security tags. Please make sure all your items are placed back in the basket, then press Try again. If it still doesn\'t work, hand your items to a staff member to complete your purchase.';
+
+  @override
+  String get deactivationRetry => 'Try again';
+
+  @override
+  String get deactivationContinueAnyway => 'Continue';
+
+  @override
   String get thankYouTitle => 'Thank you!';
 
   @override

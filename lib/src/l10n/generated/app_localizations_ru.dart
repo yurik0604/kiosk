@@ -434,6 +434,78 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentRetry => 'Повторить';
 
   @override
+  String get deactivationRunningTitle => 'Деактивация ваших товаров';
+
+  @override
+  String get deactivationRunningBody =>
+      'Мы деактивируем защитные метки. Это займёт всего мгновение — пожалуйста, дождитесь подтверждения, прежде чем забирать товары.';
+
+  @override
+  String get deactivationDoNotRemove => 'Пока не забирайте товары';
+
+  @override
+  String get cartLeaveTitle => 'Готовы к оплате?';
+
+  @override
+  String get cartLeaveBody =>
+      'Пожалуйста, оставьте все товары на стойке. Не забирайте их, пока вам не сообщат — после оплаты и деактивации меток.';
+
+  @override
+  String cartLeaveItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count товаров к оплате',
+      one: '1 товар к оплате',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cartLeaveConfirm => 'Понятно — перейти к оплате';
+
+  @override
+  String get cartLeaveCancel => 'Назад в корзину';
+
+  @override
+  String get deactivationDoneTitle => 'Готово!';
+
+  @override
+  String get deactivationDoneBody =>
+      'Ваши товары деактивированы. Теперь вы можете забрать их и выйти.';
+
+  @override
+  String get deactivationDoneAction => 'Готово';
+
+  @override
+  String deactivationPartialTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не деактивировано товаров: $count',
+      one: '1 товар не деактивирован',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deactivationPartialBody =>
+      'Пожалуйста, убедитесь, что эти товары находятся в корзине, и нажмите «Повторить». Если снова не получится, передайте их сотруднику перед выходом.';
+
+  @override
+  String get deactivationFailedTitle => 'Обратитесь к сотруднику';
+
+  @override
+  String get deactivationFailedBody =>
+      'Не удалось деактивировать защитные метки. Пожалуйста, убедитесь, что все ваши товары снова в корзине, и нажмите «Повторить». Если снова не получится, передайте товары сотруднику для завершения покупки.';
+
+  @override
+  String get deactivationRetry => 'Повторить';
+
+  @override
+  String get deactivationContinueAnyway => 'Продолжить';
+
+  @override
   String get thankYouTitle => 'Спасибо!';
 
   @override

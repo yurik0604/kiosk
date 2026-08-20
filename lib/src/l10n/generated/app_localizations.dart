@@ -810,6 +810,108 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get paymentRetry;
 
+  /// No description provided for @deactivationRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivating your items'**
+  String get deactivationRunningTitle;
+
+  /// No description provided for @deactivationRunningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'re deactivating the security tags. This only takes a moment — please wait for the confirmation before taking your items.'**
+  String get deactivationRunningBody;
+
+  /// No description provided for @deactivationDoNotRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not take out the items yet'**
+  String get deactivationDoNotRemove;
+
+  /// No description provided for @cartLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to pay?'**
+  String get cartLeaveTitle;
+
+  /// No description provided for @cartLeaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Please keep all your items on the counter. Do not remove them until you are told it\'s done — after payment and tag deactivation.'**
+  String get cartLeaveBody;
+
+  /// No description provided for @cartLeaveItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item to pay for} other{{count} items to pay for}}'**
+  String cartLeaveItemsCount(int count);
+
+  /// No description provided for @cartLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand — continue to payment'**
+  String get cartLeaveConfirm;
+
+  /// No description provided for @cartLeaveCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to cart'**
+  String get cartLeaveCancel;
+
+  /// No description provided for @deactivationDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All set!'**
+  String get deactivationDoneTitle;
+
+  /// No description provided for @deactivationDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your items are deactivated. You can now take them and leave.'**
+  String get deactivationDoneBody;
+
+  /// No description provided for @deactivationDoneAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get deactivationDoneAction;
+
+  /// No description provided for @deactivationPartialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item not deactivated} other{{count} items not deactivated}}'**
+  String deactivationPartialTitle(int count);
+
+  /// No description provided for @deactivationPartialBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Please make sure these items are placed back in the basket, then press Try again. If it still doesn\'t work, hand them to a staff member before leaving.'**
+  String get deactivationPartialBody;
+
+  /// No description provided for @deactivationFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Please see a staff member'**
+  String get deactivationFailedTitle;
+
+  /// No description provided for @deactivationFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t deactivate the security tags. Please make sure all your items are placed back in the basket, then press Try again. If it still doesn\'t work, hand your items to a staff member to complete your purchase.'**
+  String get deactivationFailedBody;
+
+  /// No description provided for @deactivationRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deactivationRetry;
+
+  /// No description provided for @deactivationContinueAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get deactivationContinueAnyway;
+
   /// No description provided for @thankYouTitle.
   ///
   /// In en, this message translates to:

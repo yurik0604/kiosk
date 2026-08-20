@@ -13,11 +13,14 @@ import '../../l10n/generated/app_localizations.dart';
 import '../catalog/domain/catalog_item_display.dart';
 import '../session/data/session_controller.dart';
 import '../session/domain/cart_item.dart';
+import 'data/deactivation_controller.dart';
 import 'data/payment_controller.dart';
 import 'data/payment_process_controller.dart';
 import 'domain/payment_method.dart';
 import 'domain/payment_transaction.dart';
+import 'presentation/keep_items_dialog.dart';
 import 'presentation/payment_process_dialog.dart';
+import 'presentation/thank_you_dialog.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -33,6 +36,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Guard against re-entrant timeouts firing while the warning is already
   /// on screen.
   bool _warningOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Remind the shopper — once, as the payment screen opens — to keep the
+    // items in place until told to (tags are deactivated only after payment).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showKeepItemsDialog(context);
+    });
+  }
 
   Future<void> _onIdleTimeout() async {
     if (_warningOpen) return;
@@ -709,11 +722,33 @@ Future<void> runPaymentFlow({
 }) async {
   if (total <= 0.005) return;
   HapticFeedback.mediumImpact();
+  // Capture notifiers + navigation handles BEFORE the await. The `context` we
+  // were handed comes from the payment-tile widget, which is rebuilt/deactivated
+  // during the sale — so it is NOT safe to use after the dialog closes. The
+  // GoRouter and the root NavigatorState, by contrast, are tied to the app
+  // shell and survive, so use them for the post-sale thank-you + home nav.
   final paymentProcess = ref.read(paymentProcessControllerProvider.notifier);
-  await showPaymentProcessDialog(
+  final deactivation = ref.read(deactivationControllerProvider.notifier);
+  final session = ref.read(sessionControllerProvider.notifier);
+  final router = GoRouter.of(context);
+  final rootNavigator = Navigator.of(context, rootNavigator: true);
+  final success = await showPaymentProcessDialog(
     context: context,
     amount: total,
     method: method,
   );
   paymentProcess.reset();
+  // Clear the tag-deactivation state so the next sale starts fresh.
+  deactivation.reset();
+
+  // On a successful sale (payment done + tags deactivated), thank the shopper
+  // and return to home for the next customer. The thank-you dialog auto-closes.
+  if (!success) return;
+  final navContext = rootNavigator.context;
+  if (!navContext.mounted) return;
+  await showThankYouDialog(context: navContext);
+  session.reset();
+  // The router is app-shell-scoped (not a widget BuildContext), so it's safe to
+  // use across the await above; navigate home for the next customer.
+  router.go(AppRoutes.home);
 }
