@@ -654,6 +654,64 @@ class AppLocalizationsRu extends AppLocalizations {
   String get menuTransactions => 'Транзакции';
 
   @override
+  String get menuDeviceInfo => 'Об устройстве';
+
+  @override
+  String get deviceInfoDevice => 'Устройство';
+
+  @override
+  String get deviceInfoAndroid => 'Android';
+
+  @override
+  String deviceInfoAndroidVersion(String release, String sdk) {
+    return '$release (API $sdk)';
+  }
+
+  @override
+  String get deviceInfoScreen => 'Экран';
+
+  @override
+  String get deviceInfoAnimations => 'Анимации';
+
+  @override
+  String get deviceInfoAnimationsOn => 'Включены';
+
+  @override
+  String get deviceInfoAnimationsOff => 'Выключены (системная настройка)';
+
+  @override
+  String get deviceInfoClose => 'Закрыть';
+
+  @override
+  String get graphics => 'Графика';
+
+  @override
+  String get graphicsGpu => 'GPU';
+
+  @override
+  String get graphicsRenderingEngine => 'Графический движок';
+
+  @override
+  String graphicsEngineAutomatic(String engine) {
+    return '$engine · автоматически';
+  }
+
+  @override
+  String graphicsSupported(String version) {
+    return 'Поддерживается · $version';
+  }
+
+  @override
+  String get graphicsNotSupported => 'Не поддерживается';
+
+  @override
+  String get graphicsUnknown => 'Неизвестно';
+
+  @override
+  String get graphicsVulkanRejected =>
+      'Устройство поддерживает Vulkan, но Flutter не принял драйвер Vulkan этого GPU и автоматически выбрал OpenGL ES.';
+
+  @override
   String get preferencesTitle => 'Настройки';
 
   @override
@@ -725,6 +783,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get catalogHoursFromSync => 'С последней синхронизации';
 
   @override
+  String get catalogItemsLabel => 'Товаров в каталоге';
+
+  @override
   String get catalogValidity => 'Срок действия';
 
   @override
@@ -785,6 +846,59 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get catalogNotAvailable => 'Для этой группы нет каталога';
+
+  @override
+  String get catalogItemDescription => 'Описание';
+
+  @override
+  String get catalogItemIdentifiers => 'Идентификаторы';
+
+  @override
+  String get catalogItemAttributes => 'Характеристики';
+
+  @override
+  String get catalogItemBarcode => 'Штрихкод';
+
+  @override
+  String catalogItemExtraBarcode(int index) {
+    return 'Штрихкод $index';
+  }
+
+  @override
+  String get catalogItemModel => 'Модель';
+
+  @override
+  String get catalogItemModelName => 'Название модели';
+
+  @override
+  String get catalogItemCatalogId => 'ID каталога';
+
+  @override
+  String get catalogItemLastUpdated => 'Обновлено';
+
+  @override
+  String get catalogItemClose => 'Закрыть';
+
+  @override
+  String get catalogAttrBrand => 'Бренд';
+
+  @override
+  String get catalogAttrCategory => 'Категория';
+
+  @override
+  String get catalogAttrSubCategory => 'Подкатегория';
+
+  @override
+  String get catalogAttrGender => 'Пол';
+
+  @override
+  String get catalogAttrSize => 'Размер';
+
+  @override
+  String get catalogAttrColor => 'Цвет';
+
+  @override
+  String get catalogAttrSeason => 'Сезон';
 
   @override
   String get memberLookupTitle => 'Вы участник клуба?';

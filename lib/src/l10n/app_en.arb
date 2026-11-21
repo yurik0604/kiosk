@@ -262,6 +262,42 @@
   "printerStatusAttention": "Printer needs attention",
   "menuPreferences": "Preferences",
   "menuTransactions": "Transactions",
+  "menuDeviceInfo": "Device info",
+  "deviceInfoDevice": "Device",
+  "deviceInfoAndroid": "Android",
+  "deviceInfoAndroidVersion": "{release} (API {sdk})",
+  "@deviceInfoAndroidVersion": {
+    "description": "Android version row: version name and API level.",
+    "placeholders": {
+      "release": {"type": "String"},
+      "sdk": {"type": "String"}
+    }
+  },
+  "deviceInfoScreen": "Screen",
+  "deviceInfoAnimations": "Animations",
+  "deviceInfoAnimationsOn": "On",
+  "deviceInfoAnimationsOff": "Off (system setting)",
+  "deviceInfoClose": "Close",
+  "graphics": "Graphics",
+  "graphicsGpu": "GPU",
+  "graphicsRenderingEngine": "Rendering engine",
+  "graphicsEngineAutomatic": "{engine} · automatic",
+  "@graphicsEngineAutomatic": {
+    "description": "The rendering engine Flutter selected automatically, e.g. 'OpenGL ES · automatic'.",
+    "placeholders": {
+      "engine": {"type": "String"}
+    }
+  },
+  "graphicsSupported": "Supported · {version}",
+  "@graphicsSupported": {
+    "description": "A rendering engine the device supports, with its version.",
+    "placeholders": {
+      "version": {"type": "String"}
+    }
+  },
+  "graphicsNotSupported": "Not supported",
+  "graphicsUnknown": "Unknown",
+  "graphicsVulkanRejected": "This device supports Vulkan, but Flutter didn't accept this GPU's Vulkan driver and selected OpenGL ES automatically.",
   "preferencesTitle": "Preferences",
   "preferencesLanguageSection": "Language",
   "preferencesDefaultLanguage": "Default language",
@@ -285,6 +321,7 @@
   "catalogLastSync": "Last Sync",
   "catalogServerUpdated": "Server Updated",
   "catalogHoursFromSync": "Since Last Sync",
+  "catalogItemsLabel": "Catalog Items",
   "catalogValidity": "Validity",
   "catalogValidityNeverExpires": "Never expires",
   "catalogValidityDays": "{days, plural, =1{1 day} other{{days} days}}",
@@ -308,6 +345,29 @@
   "catalogRetrySync": "Retry Sync",
   "catalogCheckForUpdates": "Check for updates",
   "catalogNotAvailable": "No catalog available for this group",
+  "catalogItemDescription": "Description",
+  "catalogItemIdentifiers": "Identifiers",
+  "catalogItemAttributes": "Attributes",
+  "catalogItemBarcode": "Barcode",
+  "catalogItemExtraBarcode": "Barcode {index}",
+  "@catalogItemExtraBarcode": {
+    "description": "Label of an additional barcode row in the catalog item details (2, 3, 4…).",
+    "placeholders": {
+      "index": {"type": "int"}
+    }
+  },
+  "catalogItemModel": "Model",
+  "catalogItemModelName": "Model name",
+  "catalogItemCatalogId": "Catalog ID",
+  "catalogItemLastUpdated": "Last updated",
+  "catalogItemClose": "Close",
+  "catalogAttrBrand": "Brand",
+  "catalogAttrCategory": "Category",
+  "catalogAttrSubCategory": "Subcategory",
+  "catalogAttrGender": "Gender",
+  "catalogAttrSize": "Size",
+  "catalogAttrColor": "Color",
+  "catalogAttrSeason": "Season",
   "memberLookupTitle": "Are you a club member?",
   "memberLookupSubtitle": "Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.",
   "memberInputPlaceholder": "Phone or member ID",

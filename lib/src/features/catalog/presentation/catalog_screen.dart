@@ -15,6 +15,7 @@ import '../data/catalog_pagination_controller.dart';
 import '../data/catalog_sync_controller.dart';
 import '../domain/catalog_item.dart';
 import '../domain/catalog_state.dart';
+import 'catalog_item_details_sheet.dart';
 import 'catalog_sync_modal.dart';
 
 /// Browse screen for the synced catalog. Mirrors the app's catalog list:
@@ -232,9 +233,7 @@ class _Header extends ConsumerWidget {
                       }
                     },
                   ),
-                  const SizedBox(width: KioskTokens.spaceXS),
-                  Icon(Icons.category_rounded, size: 56, color: scheme.primary),
-                  const SizedBox(width: KioskTokens.spaceM),
+                  const SizedBox(width: KioskTokens.spaceS),
                   Flexible(
                     child: Text(
                       l10n.catalogTitle,
@@ -576,10 +575,13 @@ class _Body extends StatelessWidget {
             return ProductCard(
               key: ValueKey('catalog-${item.id}'),
               // Display-only wrapper so the cart-oriented card can render a
-              // catalog row. No cart actions (browse mode) — tapping just
-              // dismisses the search keyboard.
+              // catalog row. No cart actions (browse mode) — tapping closes
+              // the search keyboard and opens the item's full catalog data.
               item: CartItem(lineId: 'catalog-${item.id}', item: item),
-              onTap: onDismissKeyboard,
+              onTap: () {
+                onDismissKeyboard();
+                showCatalogItemDetails(context: context, item: item);
+              },
             );
           },
         ),

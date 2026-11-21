@@ -181,20 +181,24 @@ class _ProductBody extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Row 1 — model name (falls back to 'model'), above the product name.
-        Text(
-          (product.modelName.isNotEmpty ? product.modelName : 'model')
-              .toUpperCase(),
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: scheme.secondary,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2.2,
+        // Row 1 — the model (style) code, above the product name. Shown exactly
+        // as stored (no case change) and always left-to-right, since it's a
+        // code; omitted when the item has none.
+        if (product.model.isNotEmpty) ...[
+          Text(
+            product.model,
+            textDirection: TextDirection.ltr,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: scheme.secondary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 2.2,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(height: 6),
+          const SizedBox(height: 6),
+        ],
         // Row 2 — product name spanning the full width on a single line,
         // cut with an ellipsis when too long.
         Text(
@@ -431,12 +435,10 @@ class _ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Stack(
       fit: StackFit.expand,
       children: [
-        ColoredBox(color: scheme.primaryContainer),
+        ColoredBox(color: KioskTokens.imagePlaceholder),
         if (imageUrl.isNotEmpty)
           Image.network(
             imageUrl,
@@ -449,7 +451,7 @@ class _ProductImage extends StatelessWidget {
                   height: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: scheme.onPrimaryContainer.withValues(alpha: 0.4),
+                    color: KioskTokens.imagePlaceholderIcon.withValues(alpha: 0.4),
                   ),
                 ),
               );
@@ -458,7 +460,7 @@ class _ProductImage extends StatelessWidget {
               child: Icon(
                 productFallbackIcon(category, subCategory),
                 size: 48,
-                color: scheme.onPrimaryContainer,
+                color: KioskTokens.imagePlaceholderIcon,
               ),
             ),
           )
@@ -467,7 +469,7 @@ class _ProductImage extends StatelessWidget {
             child: Icon(
               productFallbackIcon(category, subCategory),
               size: 48,
-              color: scheme.onPrimaryContainer,
+              color: KioskTokens.imagePlaceholderIcon,
             ),
           ),
       ],

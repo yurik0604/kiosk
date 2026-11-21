@@ -14,6 +14,7 @@ import 'src/core/network/connectivity_controller.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
+import 'src/features/device_info/data/device_info_service.dart';
 import 'src/features/erp/data/erp_providers.dart';
 import 'src/l10n/generated/app_localizations.dart';
 
@@ -25,12 +26,8 @@ Future<void> main() async {
     'Boot: ENV=${AppConfig.env} BASE_URL=${AppConfig.baseUrl}',
   );
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
-  await SystemChrome.setEnabledSystemUIMode(
-    SystemUiMode.immersiveSticky,
-  );
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   WakelockPlus.enable();
 
   final objectBox = await ObjectBox.create();
@@ -44,20 +41,21 @@ Future<void> main() async {
   // reader auto-connect at boot anymore.
 
   // Fire-and-forget: start watching OS network status for the indicator.
-  unawaited(
-    container.read(connectivityControllerProvider.notifier).start(),
-  );
+  unawaited(container.read(connectivityControllerProvider.notifier).start());
 
   // Background drain of the ERP outbox (paid sales not yet in the ERP). A
   // no-op until a kiosk with an `erp_config` is loaded.
   container.read(erpSyncWorkerProvider).start();
 
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const KioskApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const KioskApp()),
   );
+
+  // Log the device, its GPU and the rendering engine Flutter selected. Read
+  // after the first frame: by then the engine has picked (and logged) it.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(container.read(deviceInfoProvider.future));
+  });
 }
 
 class KioskApp extends ConsumerWidget {
@@ -77,6 +75,17 @@ class KioskApp extends ConsumerWidget {
       supportedLocales: supportedAppLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: router,
+      // Titles are sized for a full-size kiosk display; scale them to the
+      // actual screen (MediaQuery only exists below MaterialApp, hence here).
+      builder: (context, child) {
+        final titleScale = AppTheme.titleScaleFor(MediaQuery.sizeOf(context));
+        final content = child ?? const SizedBox.shrink();
+        if (titleScale == 1.0) return content;
+        return Theme(
+          data: AppTheme.light(locale: locale, titleScale: titleScale),
+          child: content,
+        );
+      },
     );
   }
 }

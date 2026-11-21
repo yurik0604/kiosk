@@ -14,6 +14,8 @@ import '../../l10n/generated/app_localizations.dart';
 import '../auth/data/auth_controller.dart';
 import '../catalog/data/catalog_sync_controller.dart';
 import '../catalog/domain/catalog_state.dart';
+import '../device_info/data/device_info_service.dart';
+import '../device_info/presentation/device_info_sheet.dart';
 import '../member/presentation/member_lookup_dialog.dart';
 import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
@@ -25,8 +27,7 @@ Future<void> _startSession(BuildContext context, WidgetRef ref) async {
   // Gate the session on a ready reader: if it isn't connected (offline,
   // errored, disconnected, or still connecting) the kiosk can't scan, so tell
   // the shopper it's out of service and don't enter a dead session.
-  final readerReady =
-      ref.read(rfidReaderControllerProvider).status.isConnected;
+  final readerReady = ref.read(rfidReaderControllerProvider).status.isConnected;
   if (!readerReady) {
     await showOutOfServiceDialog(context);
     return;
@@ -65,9 +66,7 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: KioskTokens.spaceS,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceS),
               child: Text(
                 l10n.menuTitle,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -122,6 +121,30 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
             ),
             const SizedBox(height: KioskTokens.spaceXS),
             ListTile(
+              leading: Icon(
+                Icons.developer_board_rounded,
+                color: scheme.primary,
+              ),
+              title: Text(l10n.menuDeviceInfo),
+              // The engine Flutter selected, at a glance.
+              subtitle: Consumer(
+                builder: (context, ref, _) {
+                  final engine = ref
+                      .watch(deviceInfoProvider)
+                      .value
+                      ?.selectedEngine;
+                  return engine == null
+                      ? const SizedBox.shrink()
+                      : Text(l10n.graphicsEngineAutomatic(engine.displayName));
+                },
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              ),
+              onTap: () => Navigator.of(context).pop(_MenuAction.deviceInfo),
+            ),
+            const SizedBox(height: KioskTokens.spaceXS),
+            ListTile(
               leading: Icon(Icons.logout_rounded, color: scheme.error),
               title: Text(l10n.logout),
               shape: RoundedRectangleBorder(
@@ -147,6 +170,8 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
       context.push(AppRoutes.preferences);
     case _MenuAction.transactions:
       context.push(AppRoutes.transactions);
+    case _MenuAction.deviceInfo:
+      await showDeviceInfoSheet(context);
     case _MenuAction.logout:
       final confirmed = await showLogoutConfirmDialog(context);
       if (!confirmed || !context.mounted) return;
@@ -160,6 +185,7 @@ enum _MenuAction {
   printerSettings,
   preferences,
   transactions,
+  deviceInfo,
   logout,
 }
 
@@ -179,9 +205,7 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(KioskTokens.spaceL),
             child: Column(
               children: [
-                _TopBar(
-                  onOpenMenu: () => _openKioskMenu(context, ref),
-                ),
+                _TopBar(onOpenMenu: () => _openKioskMenu(context, ref)),
                 const SizedBox(height: KioskTokens.spaceL),
                 const Expanded(flex: 2, child: _Hero()),
                 const SizedBox(height: KioskTokens.spaceL),
@@ -254,19 +278,19 @@ class _TopBar extends ConsumerWidget {
                 l10n.appName.toUpperCase(),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontSize: 26,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.headlineMedium?.copyWith(fontSize: 26),
               ),
               Text(
                 l10n.topBarSubtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: scheme.secondary,
-                      fontSize: 11,
-                      letterSpacing: 2,
-                    ),
+                  color: scheme.secondary,
+                  fontSize: 11,
+                  letterSpacing: 2,
+                ),
               ),
             ],
           ),
@@ -327,10 +351,7 @@ class _TopBar extends ConsumerWidget {
               child: IconButton(
                 onPressed: onOpenMenu,
                 iconSize: _menuIconSize,
-                icon: Icon(
-                  Icons.menu_rounded,
-                  color: scheme.onSurfaceVariant,
-                ),
+                icon: Icon(Icons.menu_rounded, color: scheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -507,16 +528,17 @@ class _Hero extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius:
-                            BorderRadius.circular(KioskTokens.radiusSmall),
+                        borderRadius: BorderRadius.circular(
+                          KioskTokens.radiusSmall,
+                        ),
                       ),
                       child: Text(
                         l10n.heroEyebrow,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: Colors.white,
-                              fontSize: 13,
-                              letterSpacing: 2,
-                            ),
+                          color: Colors.white,
+                          fontSize: 13,
+                          letterSpacing: 2,
+                        ),
                       ),
                     ),
                     Flexible(
@@ -530,9 +552,7 @@ class _Hero extends StatelessWidget {
                               alignment: AlignmentDirectional.centerStart,
                               child: Text(
                                 l10n.heroTitle,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .displayLarge
+                                style: Theme.of(context).textTheme.displayLarge
                                     ?.copyWith(
                                       color: Colors.white,
                                       fontSize: titleSize,
@@ -545,9 +565,7 @@ class _Hero extends StatelessWidget {
                           const SizedBox(height: KioskTokens.spaceS),
                           Text(
                             l10n.heroSubtitle,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
+                            style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
                                   color: Colors.white.withValues(alpha: 0.9),
                                   fontWeight: FontWeight.w400,
@@ -634,10 +652,10 @@ class _StartSessionButtonState extends State<_StartSessionButton>
               widget.label.toUpperCase(),
               maxLines: 1,
               style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onPrimary,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                  ),
+                color: Theme.of(context).colorScheme.onPrimary,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.5,
+              ),
             ),
           ),
         ),
@@ -802,11 +820,10 @@ class _LangChip extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color:
-                          selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
+                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ),

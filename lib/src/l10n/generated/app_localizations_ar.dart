@@ -660,6 +660,64 @@ class AppLocalizationsAr extends AppLocalizations {
   String get menuTransactions => 'المعاملات';
 
   @override
+  String get menuDeviceInfo => 'معلومات الجهاز';
+
+  @override
+  String get deviceInfoDevice => 'الجهاز';
+
+  @override
+  String get deviceInfoAndroid => 'Android';
+
+  @override
+  String deviceInfoAndroidVersion(String release, String sdk) {
+    return '$release (API $sdk)';
+  }
+
+  @override
+  String get deviceInfoScreen => 'الشاشة';
+
+  @override
+  String get deviceInfoAnimations => 'الحركات';
+
+  @override
+  String get deviceInfoAnimationsOn => 'مفعّلة';
+
+  @override
+  String get deviceInfoAnimationsOff => 'متوقفة (إعداد النظام)';
+
+  @override
+  String get deviceInfoClose => 'إغلاق';
+
+  @override
+  String get graphics => 'الرسومات';
+
+  @override
+  String get graphicsGpu => 'وحدة معالجة الرسومات';
+
+  @override
+  String get graphicsRenderingEngine => 'محرك العرض';
+
+  @override
+  String graphicsEngineAutomatic(String engine) {
+    return '$engine · تلقائي';
+  }
+
+  @override
+  String graphicsSupported(String version) {
+    return 'مدعوم · $version';
+  }
+
+  @override
+  String get graphicsNotSupported => 'غير مدعوم';
+
+  @override
+  String get graphicsUnknown => 'غير معروف';
+
+  @override
+  String get graphicsVulkanRejected =>
+      'يدعم هذا الجهاز Vulkan، لكن Flutter لم يقبل برنامج تشغيل Vulkan لوحدة معالجة الرسومات هذه واختار OpenGL ES تلقائيًا.';
+
+  @override
   String get preferencesTitle => 'التفضيلات';
 
   @override
@@ -731,6 +789,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get catalogHoursFromSync => 'منذ آخر مزامنة';
 
   @override
+  String get catalogItemsLabel => 'عناصر الكتالوج';
+
+  @override
   String get catalogValidity => 'الصلاحية';
 
   @override
@@ -791,6 +852,59 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get catalogNotAvailable => 'لا يوجد كتالوج متاح لهذه المجموعة';
+
+  @override
+  String get catalogItemDescription => 'الوصف';
+
+  @override
+  String get catalogItemIdentifiers => 'المعرّفات';
+
+  @override
+  String get catalogItemAttributes => 'الخصائص';
+
+  @override
+  String get catalogItemBarcode => 'الباركود';
+
+  @override
+  String catalogItemExtraBarcode(int index) {
+    return 'الباركود $index';
+  }
+
+  @override
+  String get catalogItemModel => 'الموديل';
+
+  @override
+  String get catalogItemModelName => 'اسم الموديل';
+
+  @override
+  String get catalogItemCatalogId => 'معرّف الكتالوج';
+
+  @override
+  String get catalogItemLastUpdated => 'آخر تحديث';
+
+  @override
+  String get catalogItemClose => 'إغلاق';
+
+  @override
+  String get catalogAttrBrand => 'العلامة التجارية';
+
+  @override
+  String get catalogAttrCategory => 'الفئة';
+
+  @override
+  String get catalogAttrSubCategory => 'الفئة الفرعية';
+
+  @override
+  String get catalogAttrGender => 'الجنس';
+
+  @override
+  String get catalogAttrSize => 'المقاس';
+
+  @override
+  String get catalogAttrColor => 'اللون';
+
+  @override
+  String get catalogAttrSeason => 'الموسم';
 
   @override
   String get memberLookupTitle => 'هل أنت عضو في النادي؟';

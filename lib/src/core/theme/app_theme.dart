@@ -12,12 +12,31 @@ class AppTheme {
     'ar': 1.35,
   };
 
-  static ThemeData light({Locale? locale}) =>
-      _build(Brightness.light, locale: locale);
-  static ThemeData dark({Locale? locale}) =>
-      _build(Brightness.dark, locale: locale);
+  /// Shortest screen side (logical px) at which titles reach their full size.
+  /// Every smaller screen scales titles down in proportion to it.
+  static const double _designShortestSide = 1280;
 
-  static ThemeData _build(Brightness brightness, {Locale? locale}) {
+  /// Floor for [titleScaleFor], so titles stay readable from a step back even
+  /// on the smallest supported screen.
+  static const double _minTitleScale = 0.55;
+
+  static ThemeData light({Locale? locale, double titleScale = 1.0}) =>
+      _build(Brightness.light, locale: locale, titleScale: titleScale);
+  static ThemeData dark({Locale? locale, double titleScale = 1.0}) =>
+      _build(Brightness.dark, locale: locale, titleScale: titleScale);
+
+  /// How much to shrink the display/headline (title) sizes for a screen of
+  /// [size]: 1.0 on a full-size kiosk, down to [_minTitleScale] on a compact
+  /// one (e.g. an 800×1280 10" tablet = 0.625). Body and label text keep their
+  /// size — they are already sized for reading at arm's length.
+  static double titleScaleFor(Size size) =>
+      (size.shortestSide / _designShortestSide).clamp(_minTitleScale, 1.0);
+
+  static ThemeData _build(
+    Brightness brightness, {
+    Locale? locale,
+    double titleScale = 1.0,
+  }) {
     final scheme = ColorScheme.fromSeed(
       seedColor: _seed,
       brightness: brightness,
@@ -32,31 +51,33 @@ class AppTheme {
     );
 
     final scale = _languageFontScale[locale?.languageCode] ?? 1.0;
+    // Titles also follow the screen size; everything else follows the language.
+    final titleSize = scale * titleScale;
 
     final textTheme = GoogleFonts.rubikTextTheme(base.textTheme).copyWith(
       displayLarge: GoogleFonts.rubik(
-        fontSize: 64 * scale,
+        fontSize: 64 * titleSize,
         fontWeight: FontWeight.w700,
         letterSpacing: -1.4,
         color: scheme.onSurface,
         height: 1.05,
       ),
       displayMedium: GoogleFonts.rubik(
-        fontSize: 48 * scale,
+        fontSize: 48 * titleSize,
         fontWeight: FontWeight.w700,
         letterSpacing: -1.0,
         color: scheme.onSurface,
         height: 1.05,
       ),
       headlineLarge: GoogleFonts.rubik(
-        fontSize: 36 * scale,
+        fontSize: 36 * titleSize,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.6,
         color: scheme.onSurface,
         height: 1.1,
       ),
       headlineMedium: GoogleFonts.rubik(
-        fontSize: 28 * scale,
+        fontSize: 28 * titleSize,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.3,
         color: scheme.onSurface,
@@ -164,6 +185,15 @@ class KioskTokens {
   static const Duration motionFast = Duration(milliseconds: 180);
   static const Duration motionMedium = Duration(milliseconds: 360);
   static const Duration motionSlow = Duration(milliseconds: 600);
+
+  /// Neutral grey behind an item photo: shows while it loads, around a photo
+  /// that doesn't fill its box, and behind the fallback icon when there is
+  /// none. Deliberately untinted — the theme's containers carry the seed's
+  /// blue, which clashes with product photos.
+  static const Color imagePlaceholder = Color(0xFFEEEEEE);
+
+  /// The fallback icon and loading spinner on [imagePlaceholder].
+  static const Color imagePlaceholderIcon = Color(0xFF9E9E9E);
 
   /// Semantic "healthy/connected" green for status indicators (internet,
   /// reader). The theme's `tertiary` is a warm beige, which does not read as a

@@ -642,6 +642,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuTransactions => 'Transactions';
 
   @override
+  String get menuDeviceInfo => 'Device info';
+
+  @override
+  String get deviceInfoDevice => 'Device';
+
+  @override
+  String get deviceInfoAndroid => 'Android';
+
+  @override
+  String deviceInfoAndroidVersion(String release, String sdk) {
+    return '$release (API $sdk)';
+  }
+
+  @override
+  String get deviceInfoScreen => 'Screen';
+
+  @override
+  String get deviceInfoAnimations => 'Animations';
+
+  @override
+  String get deviceInfoAnimationsOn => 'On';
+
+  @override
+  String get deviceInfoAnimationsOff => 'Off (system setting)';
+
+  @override
+  String get deviceInfoClose => 'Close';
+
+  @override
+  String get graphics => 'Graphics';
+
+  @override
+  String get graphicsGpu => 'GPU';
+
+  @override
+  String get graphicsRenderingEngine => 'Rendering engine';
+
+  @override
+  String graphicsEngineAutomatic(String engine) {
+    return '$engine · automatic';
+  }
+
+  @override
+  String graphicsSupported(String version) {
+    return 'Supported · $version';
+  }
+
+  @override
+  String get graphicsNotSupported => 'Not supported';
+
+  @override
+  String get graphicsUnknown => 'Unknown';
+
+  @override
+  String get graphicsVulkanRejected =>
+      'This device supports Vulkan, but Flutter didn\'t accept this GPU\'s Vulkan driver and selected OpenGL ES automatically.';
+
+  @override
   String get preferencesTitle => 'Preferences';
 
   @override
@@ -713,6 +771,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogHoursFromSync => 'Since Last Sync';
 
   @override
+  String get catalogItemsLabel => 'Catalog Items';
+
+  @override
   String get catalogValidity => 'Validity';
 
   @override
@@ -773,6 +834,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogNotAvailable => 'No catalog available for this group';
+
+  @override
+  String get catalogItemDescription => 'Description';
+
+  @override
+  String get catalogItemIdentifiers => 'Identifiers';
+
+  @override
+  String get catalogItemAttributes => 'Attributes';
+
+  @override
+  String get catalogItemBarcode => 'Barcode';
+
+  @override
+  String catalogItemExtraBarcode(int index) {
+    return 'Barcode $index';
+  }
+
+  @override
+  String get catalogItemModel => 'Model';
+
+  @override
+  String get catalogItemModelName => 'Model name';
+
+  @override
+  String get catalogItemCatalogId => 'Catalog ID';
+
+  @override
+  String get catalogItemLastUpdated => 'Last updated';
+
+  @override
+  String get catalogItemClose => 'Close';
+
+  @override
+  String get catalogAttrBrand => 'Brand';
+
+  @override
+  String get catalogAttrCategory => 'Category';
+
+  @override
+  String get catalogAttrSubCategory => 'Subcategory';
+
+  @override
+  String get catalogAttrGender => 'Gender';
+
+  @override
+  String get catalogAttrSize => 'Size';
+
+  @override
+  String get catalogAttrColor => 'Color';
+
+  @override
+  String get catalogAttrSeason => 'Season';
 
   @override
   String get memberLookupTitle => 'Are you a club member?';

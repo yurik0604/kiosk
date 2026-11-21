@@ -1152,6 +1152,108 @@ abstract class AppLocalizations {
   /// **'Transactions'**
   String get menuTransactions;
 
+  /// No description provided for @menuDeviceInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Device info'**
+  String get menuDeviceInfo;
+
+  /// No description provided for @deviceInfoDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get deviceInfoDevice;
+
+  /// No description provided for @deviceInfoAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android'**
+  String get deviceInfoAndroid;
+
+  /// Android version row: version name and API level.
+  ///
+  /// In en, this message translates to:
+  /// **'{release} (API {sdk})'**
+  String deviceInfoAndroidVersion(String release, String sdk);
+
+  /// No description provided for @deviceInfoScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen'**
+  String get deviceInfoScreen;
+
+  /// No description provided for @deviceInfoAnimations.
+  ///
+  /// In en, this message translates to:
+  /// **'Animations'**
+  String get deviceInfoAnimations;
+
+  /// No description provided for @deviceInfoAnimationsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get deviceInfoAnimationsOn;
+
+  /// No description provided for @deviceInfoAnimationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off (system setting)'**
+  String get deviceInfoAnimationsOff;
+
+  /// No description provided for @deviceInfoClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get deviceInfoClose;
+
+  /// No description provided for @graphics.
+  ///
+  /// In en, this message translates to:
+  /// **'Graphics'**
+  String get graphics;
+
+  /// No description provided for @graphicsGpu.
+  ///
+  /// In en, this message translates to:
+  /// **'GPU'**
+  String get graphicsGpu;
+
+  /// No description provided for @graphicsRenderingEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Rendering engine'**
+  String get graphicsRenderingEngine;
+
+  /// The rendering engine Flutter selected automatically, e.g. 'OpenGL ES · automatic'.
+  ///
+  /// In en, this message translates to:
+  /// **'{engine} · automatic'**
+  String graphicsEngineAutomatic(String engine);
+
+  /// A rendering engine the device supports, with its version.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported · {version}'**
+  String graphicsSupported(String version);
+
+  /// No description provided for @graphicsNotSupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Not supported'**
+  String get graphicsNotSupported;
+
+  /// No description provided for @graphicsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get graphicsUnknown;
+
+  /// No description provided for @graphicsVulkanRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'This device supports Vulkan, but Flutter didn\'t accept this GPU\'s Vulkan driver and selected OpenGL ES automatically.'**
+  String get graphicsVulkanRejected;
+
   /// No description provided for @preferencesTitle.
   ///
   /// In en, this message translates to:
@@ -1290,6 +1392,12 @@ abstract class AppLocalizations {
   /// **'Since Last Sync'**
   String get catalogHoursFromSync;
 
+  /// No description provided for @catalogItemsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog Items'**
+  String get catalogItemsLabel;
+
   /// No description provided for @catalogValidity.
   ///
   /// In en, this message translates to:
@@ -1397,6 +1505,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No catalog available for this group'**
   String get catalogNotAvailable;
+
+  /// No description provided for @catalogItemDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get catalogItemDescription;
+
+  /// No description provided for @catalogItemIdentifiers.
+  ///
+  /// In en, this message translates to:
+  /// **'Identifiers'**
+  String get catalogItemIdentifiers;
+
+  /// No description provided for @catalogItemAttributes.
+  ///
+  /// In en, this message translates to:
+  /// **'Attributes'**
+  String get catalogItemAttributes;
+
+  /// No description provided for @catalogItemBarcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode'**
+  String get catalogItemBarcode;
+
+  /// Label of an additional barcode row in the catalog item details (2, 3, 4…).
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode {index}'**
+  String catalogItemExtraBarcode(int index);
+
+  /// No description provided for @catalogItemModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get catalogItemModel;
+
+  /// No description provided for @catalogItemModelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Model name'**
+  String get catalogItemModelName;
+
+  /// No description provided for @catalogItemCatalogId.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog ID'**
+  String get catalogItemCatalogId;
+
+  /// No description provided for @catalogItemLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated'**
+  String get catalogItemLastUpdated;
+
+  /// No description provided for @catalogItemClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get catalogItemClose;
+
+  /// No description provided for @catalogAttrBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand'**
+  String get catalogAttrBrand;
+
+  /// No description provided for @catalogAttrCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get catalogAttrCategory;
+
+  /// No description provided for @catalogAttrSubCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Subcategory'**
+  String get catalogAttrSubCategory;
+
+  /// No description provided for @catalogAttrGender.
+  ///
+  /// In en, this message translates to:
+  /// **'Gender'**
+  String get catalogAttrGender;
+
+  /// No description provided for @catalogAttrSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get catalogAttrSize;
+
+  /// No description provided for @catalogAttrColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get catalogAttrColor;
+
+  /// No description provided for @catalogAttrSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'Season'**
+  String get catalogAttrSeason;
 
   /// No description provided for @memberLookupTitle.
   ///

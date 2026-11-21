@@ -641,6 +641,64 @@ class AppLocalizationsHe extends AppLocalizations {
   String get menuTransactions => 'עסקאות';
 
   @override
+  String get menuDeviceInfo => 'מידע על המכשיר';
+
+  @override
+  String get deviceInfoDevice => 'מכשיר';
+
+  @override
+  String get deviceInfoAndroid => 'Android';
+
+  @override
+  String deviceInfoAndroidVersion(String release, String sdk) {
+    return '$release (API $sdk)';
+  }
+
+  @override
+  String get deviceInfoScreen => 'מסך';
+
+  @override
+  String get deviceInfoAnimations => 'אנימציות';
+
+  @override
+  String get deviceInfoAnimationsOn => 'פעילות';
+
+  @override
+  String get deviceInfoAnimationsOff => 'כבויות (הגדרת מערכת)';
+
+  @override
+  String get deviceInfoClose => 'סגירה';
+
+  @override
+  String get graphics => 'גרפיקה';
+
+  @override
+  String get graphicsGpu => 'מעבד גרפי';
+
+  @override
+  String get graphicsRenderingEngine => 'מנוע רינדור';
+
+  @override
+  String graphicsEngineAutomatic(String engine) {
+    return '$engine · אוטומטי';
+  }
+
+  @override
+  String graphicsSupported(String version) {
+    return 'נתמך · $version';
+  }
+
+  @override
+  String get graphicsNotSupported => 'לא נתמך';
+
+  @override
+  String get graphicsUnknown => 'לא ידוע';
+
+  @override
+  String get graphicsVulkanRejected =>
+      'המכשיר תומך ב-Vulkan, אך Flutter לא קיבל את מנהל ההתקן של Vulkan עבור מעבד גרפי זה ובחר אוטומטית ב-OpenGL ES.';
+
+  @override
   String get preferencesTitle => 'העדפות';
 
   @override
@@ -712,6 +770,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get catalogHoursFromSync => 'מאז הסנכרון האחרון';
 
   @override
+  String get catalogItemsLabel => 'פריטים בקטלוג';
+
+  @override
   String get catalogValidity => 'תוקף';
 
   @override
@@ -772,6 +833,59 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get catalogNotAvailable => 'אין קטלוג זמין לקבוצה זו';
+
+  @override
+  String get catalogItemDescription => 'תיאור';
+
+  @override
+  String get catalogItemIdentifiers => 'מזהים';
+
+  @override
+  String get catalogItemAttributes => 'מאפיינים';
+
+  @override
+  String get catalogItemBarcode => 'ברקוד';
+
+  @override
+  String catalogItemExtraBarcode(int index) {
+    return 'ברקוד $index';
+  }
+
+  @override
+  String get catalogItemModel => 'דגם';
+
+  @override
+  String get catalogItemModelName => 'שם דגם';
+
+  @override
+  String get catalogItemCatalogId => 'מזהה קטלוג';
+
+  @override
+  String get catalogItemLastUpdated => 'עודכן לאחרונה';
+
+  @override
+  String get catalogItemClose => 'סגירה';
+
+  @override
+  String get catalogAttrBrand => 'מותג';
+
+  @override
+  String get catalogAttrCategory => 'קטגוריה';
+
+  @override
+  String get catalogAttrSubCategory => 'תת-קטגוריה';
+
+  @override
+  String get catalogAttrGender => 'מגדר';
+
+  @override
+  String get catalogAttrSize => 'מידה';
+
+  @override
+  String get catalogAttrColor => 'צבע';
+
+  @override
+  String get catalogAttrSeason => 'עונה';
 
   @override
   String get memberLookupTitle => 'האם אתם חברי מועדון?';

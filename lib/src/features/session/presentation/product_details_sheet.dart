@@ -133,17 +133,16 @@ class _HeroImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     if (imageUrl.isEmpty) {
       return AspectRatio(
         aspectRatio: 4 / 5,
         child: ColoredBox(
-          color: scheme.primaryContainer,
+          color: KioskTokens.imagePlaceholder,
           child: Center(
             child: Icon(
               productFallbackIcon(category, subCategory),
               size: 96,
-              color: scheme.onPrimaryContainer,
+              color: KioskTokens.imagePlaceholderIcon,
             ),
           ),
         ),
@@ -158,11 +157,11 @@ class _HeroImage extends StatelessWidget {
         return AspectRatio(
           aspectRatio: 4 / 5,
           child: ColoredBox(
-            color: scheme.primaryContainer,
+            color: KioskTokens.imagePlaceholder,
             child: Center(
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: scheme.onPrimaryContainer.withValues(alpha: 0.4),
+                color: KioskTokens.imagePlaceholderIcon.withValues(alpha: 0.4),
               ),
             ),
           ),
@@ -171,12 +170,12 @@ class _HeroImage extends StatelessWidget {
       errorBuilder: (_, _, _) => AspectRatio(
         aspectRatio: 4 / 5,
         child: ColoredBox(
-          color: scheme.primaryContainer,
+          color: KioskTokens.imagePlaceholder,
           child: Center(
             child: Icon(
               productFallbackIcon(category, subCategory),
               size: 96,
-              color: scheme.onPrimaryContainer,
+              color: KioskTokens.imagePlaceholderIcon,
             ),
           ),
         ),
