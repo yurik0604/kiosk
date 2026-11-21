@@ -712,9 +712,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get catalogHoursFromSync => 'מאז הסנכרון האחרון';
 
   @override
-  String get catalogItemsLabel => 'פריטים בקטלוג';
-
-  @override
   String get catalogValidity => 'תוקף';
 
   @override
@@ -965,4 +962,20 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get bagLargeDescription => 'שקית מרווחת עם ידיות מחוזקות.';
+
+  @override
+  String get paymentRegisteringSaleTitle => 'התשלום אושר';
+
+  @override
+  String get paymentRegisteringSaleBody => 'מפיקים את החשבונית שלך — רק רגע…';
+
+  @override
+  String get erpPreflightTitle => 'נקרא לאיש צוות';
+
+  @override
+  String get erpPreflightBody =>
+      'לא ניתן עדיין לשלם על הפריטים האלה בעמדה זו. לא חויבת — נא לפנות לאיש צוות לעזרה.';
+
+  @override
+  String get erpPreflightDismiss => 'הבנתי';
 }

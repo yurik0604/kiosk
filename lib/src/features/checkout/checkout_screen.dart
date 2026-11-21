@@ -10,7 +10,10 @@ import '../../core/widgets/cancel_session_dialog.dart';
 import '../../core/widgets/idle_timeout_detector.dart';
 import '../../core/widgets/idle_warning_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../core/logging/app_logger.dart';
 import '../catalog/domain/catalog_item_display.dart';
+import '../erp/data/erp_catalog_source.dart';
+import '../erp/data/erp_providers.dart';
 import '../session/data/session_controller.dart';
 import '../session/domain/cart_item.dart';
 import 'data/deactivation_controller.dart';
@@ -18,6 +21,7 @@ import 'data/payment_controller.dart';
 import 'data/payment_process_controller.dart';
 import 'domain/payment_method.dart';
 import 'domain/payment_transaction.dart';
+import 'presentation/erp_preflight_dialog.dart';
 import 'presentation/keep_items_dialog.dart';
 import 'presentation/payment_process_dialog.dart';
 import 'presentation/thank_you_dialog.dart';
@@ -70,6 +74,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final paymentStatus = ref.watch(
       paymentProcessControllerProvider.select((s) => s.status),
     );
+    // Only offer tenders the store's ERP can record (OTECH: card only), so a
+    // shopper can't pay with something that would be rejected after charging.
+    final erp = ref.watch(erpConnectorProvider);
+    final methods = PaymentMethod.values
+        .where((m) => erp.supportsTender(m.txnMethod))
+        .toList(growable: false);
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final fmt = NumberFormat.simpleCurrency(
@@ -143,9 +153,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             crossAxisSpacing: KioskTokens.spaceM,
                             childAspectRatio: 1.05,
                           ),
-                      itemCount: PaymentMethod.values.length,
+                      itemCount: methods.length,
                       itemBuilder: (_, index) {
-                        final method = PaymentMethod.values[index];
+                        final method = methods[index];
                         return _PaymentMethodTile(
                           method: method,
                           amount: payment.amountFor(method),
@@ -205,11 +215,7 @@ class _Header extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.shopping_bag_rounded,
-                color: scheme.primary,
-                size: 28,
-              ),
+              Icon(Icons.shopping_bag_rounded, color: scheme.primary, size: 28),
               const SizedBox(width: KioskTokens.spaceS),
               Text(
                 l10n.itemsCount(itemCount),
@@ -489,10 +495,7 @@ class _Thumb extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        color: fallback,
-      ),
+      decoration: BoxDecoration(borderRadius: radius, color: fallback),
       clipBehavior: Clip.antiAlias,
       child: hasImage
           ? Image.network(
@@ -729,6 +732,27 @@ Future<void> runPaymentFlow({
   required double total,
 }) async {
   if (total <= 0.005) return;
+
+  // ERP pre-flight, BEFORE the card is charged: every line must map to ERP
+  // item / color / size codes from the local catalog, or the paid sale could
+  // be rejected by the ERP. On failure, stop and send the shopper to staff.
+  final erp = ref.read(erpConnectorProvider);
+  if (erp.isEnabled) {
+    final issues = erp.preflight(
+      ref
+          .read(sessionControllerProvider)
+          .items
+          .map((c) => c.item.toErpSource()),
+    );
+    if (issues.isNotEmpty) {
+      AppLogger.instance.w(
+        'ERP pre-flight blocked payment: ${issues.join('; ')}',
+      );
+      await showErpPreflightDialog(context, issues: issues);
+      return;
+    }
+  }
+
   HapticFeedback.mediumImpact();
   // Capture notifiers + navigation handles BEFORE the await. The `context` we
   // were handed comes from the payment-tile widget, which is rebuilt/deactivated

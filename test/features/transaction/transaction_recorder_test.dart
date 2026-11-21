@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiosk/src/features/catalog/data/catalog_repository.dart';
+import 'package:kiosk/src/features/erp/domain/erp_failure.dart';
+import 'package:kiosk/src/features/erp/domain/erp_sync_status.dart';
 import 'package:kiosk/src/features/transaction/data/receipt_number_service.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_recorder.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_repository.dart';
@@ -103,7 +105,7 @@ void main() {
   });
 
   test('full lifecycle: begin -> approved -> finalize completes + enqueues '
-      'one outbox row per destination', () {
+      'the BE outbox row (no ERP row without an ERP)', () {
     final uuid = beginTxn(phone: '0543383969');
 
     recorder.markApproved(
@@ -140,8 +142,11 @@ void main() {
     expect(rec.receiptDelivery, TxnReceiptDelivery.print);
     expect(rec.exchangeSlipPrinted, isTrue);
     expect(rec.sessionDurationMs, greaterThan(0));
-    // One outbox row per SyncDestination (BE + ERP).
-    expect(repo.pendingOutboxCount(), SyncDestination.values.length);
+    // Only the BE row: this kiosk has no ERP, so nothing would drain an ERP row.
+    expect(repo.pendingOutboxCount(), 1);
+    expect(repo.outboxFor(uuid, SyncDestination.beServer), isNotNull);
+    expect(repo.outboxFor(uuid, SyncDestination.erp), isNull);
+    expect(rec.erpStatus, ErpSyncStatus.notRequired);
     // Balance reconciled: no discrepancy recorded.
     expect(rec.statusReason, isNull);
   });
@@ -289,6 +294,7 @@ void main() {
         uuid: uuid,
         now: t0,
         payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
+        erpPayload: (_) => {'sale': true},
       );
       recorder.finalize(
         uuid: uuid,
@@ -296,7 +302,7 @@ void main() {
         receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
       );
 
-      // One sale → one row PER destination in the raw count …
+      // One sale on an ERP kiosk → one row PER destination in the raw count …
       expect(repo.pendingOutboxCount(), SyncDestination.values.length);
       // … but the badge counts the single distinct transaction.
       expect(repo.pendingTransactionCount(), 1);
@@ -309,6 +315,7 @@ void main() {
           uuid: uuid,
           now: t0,
           payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
+          erpPayload: (_) => {'sale': true},
         );
         recorder.finalize(
           uuid: uuid,
@@ -342,6 +349,105 @@ void main() {
       expect(day1, 'kiosk5-20260802-000001');
       expect(day2, 'kiosk5-20260803-000001');
       expect(other, 'kiosk9-20260802-000001');
+    });
+  });
+
+  group('ERP outbox', () {
+    String beginErpTxn() => recorder.begin(
+          context: TxnContextSnapshot(
+            kioskId: 3,
+            kioskSlug: 'kiosk5',
+            currencyCode: 'ILS',
+            erpReferencePrefix: 'K05',
+          ),
+          lines: twoLines(),
+          totals: const TxnTotalsSnapshot(subtotal: 100, grandTotal: 100),
+          sessionStartedAt: t0,
+          now: t0,
+        );
+
+    test('begin issues a compact ERP reference from the receipt counter', () {
+      final first = repo.findByUuid(beginErpTxn())!;
+      final second = repo.findByUuid(beginErpTxn())!;
+      expect(first.erpReference, 'K05260802000001');
+      expect(second.erpReference, 'K05260802000002');
+      expect(first.erpReference!.length, lessThanOrEqualTo(15));
+      // No prefix → no ERP reference.
+      expect(repo.findByUuid(beginTxn())!.erpReference, isNull);
+    });
+
+    test('markApproved enqueues the ERP row atomically with the approval, '
+        'built from the persisted record', () {
+      final uuid = beginErpTxn();
+      recorder.markApproved(
+        uuid: uuid,
+        now: t0,
+        payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
+        erpPayload: (r) => {
+          'ref': r.erpReference,
+          'lines': r.items.length,
+          'tendered': r.amountTendered,
+        },
+      );
+
+      final rec = repo.findByUuid(uuid)!;
+      expect(rec.status, TxnStatus.approved);
+      expect(rec.erpStatus, ErpSyncStatus.pending);
+      final row = repo.outboxFor(uuid, SyncDestination.erp)!;
+      expect(row.status, OutboxStatus.pending);
+      expect(jsonDecode(row.payloadJson), {
+        'ref': 'K05260802000001',
+        'lines': 2,
+        'tendered': 100,
+      });
+      // finalize adds only the BE row — the ERP row isn't duplicated.
+      recorder.finalize(
+        uuid: uuid,
+        now: t0,
+        receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
+      );
+      expect(repo.pendingOutboxCount(), 2);
+    });
+
+    test('an unbuildable ERP payload still records the paid sale, parked as '
+        'failed for staff', () {
+      final uuid = beginErpTxn();
+      recorder.markApproved(
+        uuid: uuid,
+        now: t0,
+        payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
+        erpPayload: (_) => throw const ErpException(
+            ErpFailureKind.data, 'item not mappable'),
+      );
+
+      final rec = repo.findByUuid(uuid)!;
+      expect(rec.status, TxnStatus.approved, reason: 'the payment stands');
+      expect(rec.erpStatus, ErpSyncStatus.failed);
+      expect(rec.erpLastError, 'item not mappable');
+      final row = repo.outboxFor(uuid, SyncDestination.erp)!;
+      expect(row.status, OutboxStatus.failed);
+      expect(row.lastError, 'item not mappable');
+    });
+
+    test('finalize records the SMS phone entered at the delivery step', () {
+      final uuid = beginErpTxn();
+      recorder.markApproved(
+        uuid: uuid,
+        now: t0,
+        payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
+      );
+      recorder.finalize(
+        uuid: uuid,
+        now: t0,
+        receipt: const TxnReceiptSnapshot(
+          delivery: TxnReceiptDelivery.sms,
+          smsPhone: '0521234567',
+        ),
+      );
+      final rec = repo.findByUuid(uuid)!;
+      expect(rec.shopperPhone, '0521234567');
+      expect(rec.phoneCaptureSource, PhoneCaptureSource.enteredForReceipt);
+      expect(rec.piiConsent, isTrue);
     });
   });
 }

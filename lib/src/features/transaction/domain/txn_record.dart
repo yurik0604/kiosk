@@ -1,5 +1,6 @@
 import 'package:objectbox/objectbox.dart';
 
+import '../../erp/domain/erp_sync_status.dart';
 import 'transaction_enums.dart';
 import 'txn_line_item.dart';
 import 'txn_payment.dart';
@@ -123,6 +124,32 @@ class TxnRecord {
   int schemaVersion;
   String? appVersion;
 
+  // --- ERP ------------------------------------------------------------------
+  //
+  // The ERP document number itself is stored in [invoiceNumber].
+
+  /// Compact sale reference sent to the ERP (OTECH `doc_asm`, ≤ 15 chars):
+  /// `<kiosk prefix><yyMMdd><seq>`. The ERP's idempotency key — a retried post
+  /// can never create a second invoice. Null when the kiosk has no ERP.
+  @Index()
+  String? erpReference;
+
+  /// Backing int for [erpStatus].
+  int erpStatusIndex;
+
+  /// Last ERP error (for the admin viewer); cleared once posted.
+  String? erpLastError;
+
+  @Property(type: PropertyType.date)
+  DateTime? erpPostedAt;
+
+  /// When the ERP's invoice SMS was sent to [shopperPhone]; null = not sent.
+  @Property(type: PropertyType.date)
+  DateTime? erpInvoiceSmsSentAt;
+
+  /// Failed attempts at sending the ERP invoice SMS (bounded retry).
+  int erpInvoiceSmsAttempts;
+
   // --- Relations ------------------------------------------------------------
   //
   // Backed by the child's `record` ToOne (@Backlink), so the parent→children
@@ -177,6 +204,12 @@ class TxnRecord {
     this.exchangeSlipPrinted = false,
     this.schemaVersion = 1,
     this.appVersion,
+    this.erpReference,
+    this.erpStatusIndex = 0,
+    this.erpLastError,
+    this.erpPostedAt,
+    this.erpInvoiceSmsSentAt,
+    this.erpInvoiceSmsAttempts = 0,
   });
 
   // --- Typed enum accessors -------------------------------------------------
@@ -195,6 +228,10 @@ class TxnRecord {
   TxnReceiptDelivery get receiptDelivery =>
       TxnReceiptDelivery.fromIndex(receiptDeliveryIndex);
   set receiptDelivery(TxnReceiptDelivery v) => receiptDeliveryIndex = v.index;
+
+  @Transient()
+  ErpSyncStatus get erpStatus => ErpSyncStatus.fromIndex(erpStatusIndex);
+  set erpStatus(ErpSyncStatus v) => erpStatusIndex = v.index;
 
   /// The sum the tenders must reconcile against (POS balance-equation target).
   @Transient()

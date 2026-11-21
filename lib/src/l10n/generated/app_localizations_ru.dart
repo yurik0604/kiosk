@@ -725,9 +725,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get catalogHoursFromSync => 'С последней синхронизации';
 
   @override
-  String get catalogItemsLabel => 'Товаров в каталоге';
-
-  @override
   String get catalogValidity => 'Срок действия';
 
   @override
@@ -982,4 +979,20 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bagLargeDescription => 'Просторный пакет с усиленными ручками.';
+
+  @override
+  String get paymentRegisteringSaleTitle => 'Оплата подтверждена';
+
+  @override
+  String get paymentRegisteringSaleBody => 'Оформляем ваш счёт — одну минуту…';
+
+  @override
+  String get erpPreflightTitle => 'Позовём сотрудника';
+
+  @override
+  String get erpPreflightBody =>
+      'Эти товары пока нельзя оплатить в этом киоске. Деньги не списаны — пожалуйста, обратитесь к сотруднику.';
+
+  @override
+  String get erpPreflightDismiss => 'Понятно';
 }

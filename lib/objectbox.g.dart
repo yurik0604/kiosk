@@ -368,7 +368,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(6, 7339345569225647074),
     name: 'TxnRecord',
-    lastPropertyId: const obx_int.IdUid(40, 7286341565884835799),
+    lastPropertyId: const obx_int.IdUid(46, 3357806119085161579),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -614,6 +614,43 @@ final _entities = <obx_int.ModelEntity>[
         type: 9,
         flags: 0,
       ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(41, 2115149250132341702),
+        name: 'erpReference',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(18, 4949174214724678890),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(42, 8477516834771035755),
+        name: 'erpStatusIndex',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(43, 4064917952332106920),
+        name: 'erpLastError',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(44, 1444980409786371610),
+        name: 'erpPostedAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(45, 2676060884915163481),
+        name: 'erpInvoiceSmsSentAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(46, 3357806119085161579),
+        name: 'erpInvoiceSmsAttempts',
+        type: 6,
+        flags: 0,
+      ),
     ],
     relations: <obx_int.ModelRelation>[],
     backlinks: <obx_int.ModelBacklink>[
@@ -699,7 +736,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
   final model = obx_int.ModelInfo(
     entities: _entities,
     lastEntityId: const obx_int.IdUid(7, 7456454055335025603),
-    lastIndexId: const obx_int.IdUid(17, 4289847420817052461),
+    lastIndexId: const obx_int.IdUid(18, 4949174214724678890),
     lastRelationId: const obx_int.IdUid(2, 7963742787819337457),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [4540404020969726288],
@@ -1220,7 +1257,13 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final appVersionOffset = object.appVersion == null
             ? null
             : fbb.writeString(object.appVersion!);
-        fbb.startTable(41);
+        final erpReferenceOffset = object.erpReference == null
+            ? null
+            : fbb.writeString(object.erpReference!);
+        final erpLastErrorOffset = object.erpLastError == null
+            ? null
+            : fbb.writeString(object.erpLastError!);
+        fbb.startTable(47);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, uuidOffset);
         fbb.addOffset(2, receiptNumberOffset);
@@ -1261,6 +1304,12 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addBool(37, object.exchangeSlipPrinted);
         fbb.addInt64(38, object.schemaVersion);
         fbb.addOffset(39, appVersionOffset);
+        fbb.addOffset(40, erpReferenceOffset);
+        fbb.addInt64(41, object.erpStatusIndex);
+        fbb.addOffset(42, erpLastErrorOffset);
+        fbb.addInt64(43, object.erpPostedAt?.millisecondsSinceEpoch);
+        fbb.addInt64(44, object.erpInvoiceSmsSentAt?.millisecondsSinceEpoch);
+        fbb.addInt64(45, object.erpInvoiceSmsAttempts);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -1282,6 +1331,13 @@ obx_int.ModelDefinition getObjectBoxModel() {
           rootOffset,
           36,
         );
+        final erpPostedAtValue = const fb.Int64Reader().vTableGetNullable(
+          buffer,
+          rootOffset,
+          90,
+        );
+        final erpInvoiceSmsSentAtValue = const fb.Int64Reader()
+            .vTableGetNullable(buffer, rootOffset, 92);
         final idParam = const fb.Int64Reader().vTableGet(
           buffer,
           rootOffset,
@@ -1455,6 +1511,30 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final appVersionParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGetNullable(buffer, rootOffset, 82);
+        final erpReferenceParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 84);
+        final erpStatusIndexParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          86,
+          0,
+        );
+        final erpLastErrorParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 88);
+        final erpPostedAtParam = erpPostedAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(erpPostedAtValue);
+        final erpInvoiceSmsSentAtParam = erpInvoiceSmsSentAtValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(erpInvoiceSmsSentAtValue);
+        final erpInvoiceSmsAttemptsParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          94,
+          0,
+        );
         final object = TxnRecord(
           id: idParam,
           uuid: uuidParam,
@@ -1496,6 +1576,12 @@ obx_int.ModelDefinition getObjectBoxModel() {
           exchangeSlipPrinted: exchangeSlipPrintedParam,
           schemaVersion: schemaVersionParam,
           appVersion: appVersionParam,
+          erpReference: erpReferenceParam,
+          erpStatusIndex: erpStatusIndexParam,
+          erpLastError: erpLastErrorParam,
+          erpPostedAt: erpPostedAtParam,
+          erpInvoiceSmsSentAt: erpInvoiceSmsSentAtParam,
+          erpInvoiceSmsAttempts: erpInvoiceSmsAttemptsParam,
         );
         obx_int.InternalToManyAccess.setRelInfo<TxnRecord>(
           object.items,
@@ -2019,6 +2105,36 @@ class TxnRecord_ {
   /// See [TxnRecord.appVersion].
   static final appVersion = obx.QueryStringProperty<TxnRecord>(
     _entities[4].properties[39],
+  );
+
+  /// See [TxnRecord.erpReference].
+  static final erpReference = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[40],
+  );
+
+  /// See [TxnRecord.erpStatusIndex].
+  static final erpStatusIndex = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[41],
+  );
+
+  /// See [TxnRecord.erpLastError].
+  static final erpLastError = obx.QueryStringProperty<TxnRecord>(
+    _entities[4].properties[42],
+  );
+
+  /// See [TxnRecord.erpPostedAt].
+  static final erpPostedAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[43],
+  );
+
+  /// See [TxnRecord.erpInvoiceSmsSentAt].
+  static final erpInvoiceSmsSentAt = obx.QueryDateProperty<TxnRecord>(
+    _entities[4].properties[44],
+  );
+
+  /// See [TxnRecord.erpInvoiceSmsAttempts].
+  static final erpInvoiceSmsAttempts = obx.QueryIntegerProperty<TxnRecord>(
+    _entities[4].properties[45],
   );
 
   /// see [TxnRecord.items]

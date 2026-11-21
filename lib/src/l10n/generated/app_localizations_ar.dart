@@ -731,9 +731,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get catalogHoursFromSync => 'منذ آخر مزامنة';
 
   @override
-  String get catalogItemsLabel => 'عناصر الكتالوج';
-
-  @override
   String get catalogValidity => 'الصلاحية';
 
   @override
@@ -984,4 +981,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bagLargeDescription => 'كيس واسع مع مقابض مقوّاة.';
+
+  @override
+  String get paymentRegisteringSaleTitle => 'تمت الموافقة على الدفع';
+
+  @override
+  String get paymentRegisteringSaleBody => 'نُصدر فاتورتك — لحظة من فضلك…';
+
+  @override
+  String get erpPreflightTitle => 'لنستدعِ أحد الموظفين';
+
+  @override
+  String get erpPreflightBody =>
+      'لا يمكن دفع ثمن هذه المنتجات في هذا الكشك بعد. لم يتم خصم أي مبلغ — يرجى طلب المساعدة من أحد الموظفين.';
+
+  @override
+  String get erpPreflightDismiss => 'حسنًا';
 }

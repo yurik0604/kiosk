@@ -280,7 +280,6 @@
   "catalogLastSync": "סנכרון אחרון",
   "catalogServerUpdated": "עודכן בשרת",
   "catalogHoursFromSync": "מאז הסנכרון האחרון",
-  "catalogItemsLabel": "פריטים בקטלוג",
   "catalogValidity": "תוקף",
   "catalogValidityNeverExpires": "ללא תפוגה",
   "catalogValidityDays": "{days, plural, =1{יום אחד} other{{days} ימים}}",
@@ -406,5 +405,10 @@
   "bagSmallName": "שקית קניות קטנה",
   "bagSmallDescription": "שקית קומפקטית — מושלמת לפריט או שניים.",
   "bagLargeName": "שקית קניות גדולה",
-  "bagLargeDescription": "שקית מרווחת עם ידיות מחוזקות."
+  "bagLargeDescription": "שקית מרווחת עם ידיות מחוזקות.",
+  "paymentRegisteringSaleTitle": "התשלום אושר",
+  "paymentRegisteringSaleBody": "מפיקים את החשבונית שלך — רק רגע…",
+  "erpPreflightTitle": "נקרא לאיש צוות",
+  "erpPreflightBody": "לא ניתן עדיין לשלם על הפריטים האלה בעמדה זו. לא חויבת — נא לפנות לאיש צוות לעזרה.",
+  "erpPreflightDismiss": "הבנתי"
 }

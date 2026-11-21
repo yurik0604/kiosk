@@ -1290,12 +1290,6 @@ abstract class AppLocalizations {
   /// **'Since Last Sync'**
   String get catalogHoursFromSync;
 
-  /// No description provided for @catalogItemsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Catalog Items'**
-  String get catalogItemsLabel;
-
   /// No description provided for @catalogValidity.
   ///
   /// In en, this message translates to:
@@ -1721,6 +1715,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Roomy reusable bag with reinforced handles.'**
   String get bagLargeDescription;
+
+  /// No description provided for @paymentRegisteringSaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment approved'**
+  String get paymentRegisteringSaleTitle;
+
+  /// No description provided for @paymentRegisteringSaleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Issuing your invoice — just a moment…'**
+  String get paymentRegisteringSaleBody;
+
+  /// No description provided for @erpPreflightTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s get a staff member'**
+  String get erpPreflightTitle;
+
+  /// No description provided for @erpPreflightBody.
+  ///
+  /// In en, this message translates to:
+  /// **'These items can\'t be checked out at this kiosk yet. You haven\'t been charged — please ask a staff member for help.'**
+  String get erpPreflightBody;
+
+  /// No description provided for @erpPreflightDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get erpPreflightDismiss;
 }
 
 class _AppLocalizationsDelegate

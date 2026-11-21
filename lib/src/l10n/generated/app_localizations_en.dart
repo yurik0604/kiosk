@@ -713,9 +713,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogHoursFromSync => 'Since Last Sync';
 
   @override
-  String get catalogItemsLabel => 'Catalog Items';
-
-  @override
   String get catalogValidity => 'Validity';
 
   @override
@@ -971,4 +968,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bagLargeDescription =>
       'Roomy reusable bag with reinforced handles.';
+
+  @override
+  String get paymentRegisteringSaleTitle => 'Payment approved';
+
+  @override
+  String get paymentRegisteringSaleBody =>
+      'Issuing your invoice — just a moment…';
+
+  @override
+  String get erpPreflightTitle => 'Let\'s get a staff member';
+
+  @override
+  String get erpPreflightBody =>
+      'These items can\'t be checked out at this kiosk yet. You haven\'t been charged — please ask a staff member for help.';
+
+  @override
+  String get erpPreflightDismiss => 'Got it';
 }

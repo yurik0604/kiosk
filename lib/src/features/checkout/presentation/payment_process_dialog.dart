@@ -105,8 +105,10 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       name: 'ILS',
     );
 
-    ref.listen<PaymentTransaction>(paymentProcessControllerProvider,
-        (prev, next) {
+    ref.listen<PaymentTransaction>(paymentProcessControllerProvider, (
+      prev,
+      next,
+    ) {
       if (prev?.status != PaymentTransactionStatus.approved &&
           next.status == PaymentTransactionStatus.approved) {
         HapticFeedback.mediumImpact();
@@ -115,15 +117,26 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         // terminal SDK is integrated, pass its full response map here instead.
         if (!_approvedRecorded) {
           _approvedRecorded = true;
-          ref.read(checkoutTransactionControllerProvider).markApproved(
+          final checkoutTxn = ref.read(checkoutTransactionControllerProvider);
+          checkoutTxn.markApproved(
             method: widget.method,
             amount: next.amount,
-            terminalResponse: {
-              'simulated': true,
-              'transaction_id': next.transactionId,
-              'status': next.status.name,
-            },
+            terminalResponse:
+                next.terminalResponse ??
+                {
+                  'transaction_id': next.transactionId,
+                  'status': next.status.name,
+                },
           );
+          // Kiosks with an ERP record the sale there before the receipt step
+          // (the outbox row was enqueued atomically with the approval above).
+          // Deferred a microtask: this listener runs while the payment
+          // provider is notifying, and registerSale updates that same state.
+          final uuid = checkoutTxn.activeUuid;
+          final payment = ref.read(paymentProcessControllerProvider.notifier);
+          if (uuid != null) {
+            Future.microtask(() => payment.registerSale(uuid));
+          }
         }
       }
       // A declined / errored attempt is still recorded (for audit) then the
@@ -149,8 +162,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     // When deactivation finishes cleanly, skip the "all set" screen entirely:
     // close the modal and let the normal post-sale flow continue. Partial/failed
     // states still render (they need staff attention), only `done` auto-closes.
-    ref.listen<DeactivationState>(deactivationControllerProvider,
-        (prev, next) {
+    ref.listen<DeactivationState>(deactivationControllerProvider, (prev, next) {
       if (_deactivating &&
           prev?.phase != DeactivationPhase.done &&
           next.phase == DeactivationPhase.done) {
@@ -181,10 +193,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             layoutBuilder: (currentChild, previousChildren) {
               return Stack(
                 alignment: Alignment.center,
-                children: [
-                  ...previousChildren,
-                  ?currentChild,
-                ],
+                children: [...previousChildren, ?currentChild],
               );
             },
             child: _deactivating
@@ -215,6 +224,13 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           fmt: fmt,
           l10n: l10n,
           processing: txn.status == PaymentTransactionStatus.processing,
+        );
+      case PaymentTransactionStatus.registeringSale:
+        return _DeliveryStage(
+          key: const ValueKey('registering-sale'),
+          title: l10n.paymentRegisteringSaleTitle,
+          body: l10n.paymentRegisteringSaleBody,
+          kind: _DeliveryKind.register,
         );
       case PaymentTransactionStatus.approved:
       case PaymentTransactionStatus.choosingReceipt:
@@ -253,6 +269,11 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           message: txn.message,
           onRetry: () {
             ref.read(paymentProcessControllerProvider.notifier).reset();
+            // The failed attempt was recorded and its handle released, so a
+            // retry is a new attempt: write-ahead a fresh pending record, or a
+            // successful retry would never be recorded (nor posted to the ERP).
+            _approvedRecorded = false;
+            ref.read(checkoutTransactionControllerProvider).begin();
             ref
                 .read(paymentProcessControllerProvider.notifier)
                 .chargeCard(widget.amount);
@@ -331,6 +352,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           ? _buildReceipt(txn, isExchangeSlip: true)
           : null,
       phone: delivery == ReceiptDelivery.sms ? phone : null,
+      txnUuid: ref.read(checkoutTransactionControllerProvider).activeUuid,
     );
 
     await ref
@@ -339,11 +361,14 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
 
     // Delivery finished — finalize the transaction: mark completed and enqueue
     // the sync outbox rows atomically with the persisted sale.
-    ref.read(checkoutTransactionControllerProvider).finalize(
+    ref
+        .read(checkoutTransactionControllerProvider)
+        .finalize(
           delivery: delivery == ReceiptDelivery.sms
               ? TxnReceiptDelivery.sms
               : TxnReceiptDelivery.print,
           exchangeSlipPrinted: includeExchangeSlip,
+          smsPhone: delivery == ReceiptDelivery.sms ? phone : null,
         );
   }
 
@@ -362,26 +387,29 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     // Receipt header: the group name is the title, the location label its
     // subtitle. (Not a printer-config field — it's store data.) Falls back to
     // the kiosk's own name if the group has no name.
-    final storeName =
-        group?.name.isNotEmpty == true ? group!.name : (kiosk?.name ?? '');
+    final storeName = group?.name.isNotEmpty == true
+        ? group!.name
+        : (kiosk?.name ?? '');
     final storeLocation = kiosk?.location?.label ?? '';
 
-    final lines = session.items.map((cartItem) {
-      final item = cartItem.item;
-      final variantParts = <String>[
-        if (item.size.isNotEmpty) item.size,
-        if (item.color.isNotEmpty) item.color,
-      ];
-      return ReceiptLine(
-        name: item.name,
-        variant: variantParts.join(' · '),
-        barcode: item.barcode,
-        // Print the list (pre-discount) price so the lines sum to the printed
-        // subtotal; the member discount is shown as its own line and the final
-        // total reflects it.
-        price: cartItem.lineTotal,
-      );
-    }).toList(growable: false);
+    final lines = session.items
+        .map((cartItem) {
+          final item = cartItem.item;
+          final variantParts = <String>[
+            if (item.size.isNotEmpty) item.size,
+            if (item.color.isNotEmpty) item.color,
+          ];
+          return ReceiptLine(
+            name: item.name,
+            variant: variantParts.join(' · '),
+            barcode: item.barcode,
+            // Print the list (pre-discount) price so the lines sum to the printed
+            // subtotal; the member discount is shown as its own line and the final
+            // total reflects it.
+            price: cartItem.lineTotal,
+          );
+        })
+        .toList(growable: false);
 
     return ReceiptDocument(
       storeName: storeName,
@@ -392,6 +420,10 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       total: txn.amount,
       currency: currency,
       transactionId: txn.transactionId,
+      invoiceNumber: txn.invoiceNumber,
+      receiptNumber: ref
+          .read(checkoutTransactionControllerProvider)
+          .activeReceiptNumber,
       timestamp: DateTime.now(),
       isExchangeSlip: isExchangeSlip,
     );
@@ -498,103 +530,103 @@ class _TerminalStageState extends State<_TerminalStage>
     return SizedBox(
       height: 540,
       child: Column(
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Flexible (up to 260) so the icon yields height when the text/amount
-        // block is tall — e.g. at larger locale font scales — instead of the
-        // fixed-height stage overflowing at the bottom.
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 260),
-            child: _AnimatedTerminalIcon(
-              pulse: _pulse,
-              tap: _tap,
-              processing: widget.processing,
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // Flexible (up to 260) so the icon yields height when the text/amount
+          // block is tall — e.g. at larger locale font scales — instead of the
+          // fixed-height stage overflowing at the bottom.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: _AnimatedTerminalIcon(
+                pulse: _pulse,
+                tap: _tap,
+                processing: widget.processing,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: KioskTokens.spaceXL),
-        Text(
-          widget.processing
-              ? l10n.paymentTerminalProcessing
-              : l10n.paymentTerminalTitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: scheme.onSurface,
+          const SizedBox(height: KioskTokens.spaceXL),
+          Text(
+            widget.processing
+                ? l10n.paymentTerminalProcessing
+                : l10n.paymentTerminalTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+            ),
           ),
-        ),
-        const SizedBox(height: KioskTokens.spaceS),
-        Text(
-          widget.processing
-              ? l10n.paymentTerminalProcessingBody
-              : l10n.paymentTerminalBody,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-        ),
-        const SizedBox(height: KioskTokens.spaceL),
-        if (widget.processing) ...[
-          _DashedProgress(
-            progress: _progress,
-            color: scheme.primary,
-            active: true,
+          const SizedBox(height: KioskTokens.spaceS),
+          Text(
+            widget.processing
+                ? l10n.paymentTerminalProcessingBody
+                : l10n.paymentTerminalBody,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: KioskTokens.spaceL),
-        ],
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(
-            KioskTokens.spaceL,
-            KioskTokens.spaceM,
-            KioskTokens.spaceL,
-            KioskTokens.spaceM,
-          ),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                scheme.primary.withValues(alpha: 0.10),
-                scheme.primary.withValues(alpha: 0.04),
+          if (widget.processing) ...[
+            _DashedProgress(
+              progress: _progress,
+              color: scheme.primary,
+              active: true,
+            ),
+            const SizedBox(height: KioskTokens.spaceL),
+          ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(
+              KioskTokens.spaceL,
+              KioskTokens.spaceM,
+              KioskTokens.spaceL,
+              KioskTokens.spaceM,
+            ),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  scheme.primary.withValues(alpha: 0.10),
+                  scheme.primary.withValues(alpha: 0.04),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.18),
+                width: 1.5,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  l10n.paymentTerminalAmount.toUpperCase(),
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 1.4,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.fmt.format(widget.amount),
+                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.6,
+                    height: 1.0,
+                  ),
+                ),
               ],
             ),
-            borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-            border: Border.all(
-              color: scheme.primary.withValues(alpha: 0.18),
-              width: 1.5,
-            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                l10n.paymentTerminalAmount.toUpperCase(),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.fmt.format(widget.amount),
-                style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.6,
-                      height: 1.0,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
+        ],
+      ),
     );
   }
 }
@@ -795,10 +827,7 @@ class _TerminalDevice extends StatelessWidget {
           top: Radius.circular(14),
           bottom: Radius.circular(6),
         ),
-        border: Border.all(
-          color: scheme.outlineVariant,
-          width: 1.5,
-        ),
+        border: Border.all(color: scheme.outlineVariant, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.10),
@@ -932,8 +961,7 @@ class _NfcArcPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_NfcArcPainter oldDelegate) =>
-      oldDelegate.color != color;
+  bool shouldRepaint(_NfcArcPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _SuccessStage extends StatefulWidget {
@@ -952,7 +980,7 @@ class _SuccessStage extends StatefulWidget {
   /// Called when the shopper picks a delivery, with whether to include an
   /// exchange slip. This is the merged success + receipt-choice action.
   final void Function(bool includeExchangeSlip, ReceiptDelivery delivery)
-      onConfirm;
+  onConfirm;
 
   @override
   State<_SuccessStage> createState() => _SuccessStageState();
@@ -988,147 +1016,147 @@ class _SuccessStageState extends State<_SuccessStage>
     return SizedBox(
       height: _resultStageHeight,
       child: Column(
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        const SizedBox(height: KioskTokens.spaceS),
-        SizedBox(
-          height: 150,
-          child: AnimatedBuilder(
-            animation: _entry,
-            builder: (context, _) {
-              final ring = Curves.easeOutCubic.transform(
-                (_entry.value * 1.4).clamp(0.0, 1.0),
-              );
-              final check = Curves.easeOutCubic.transform(
-                ((_entry.value - 0.35) / 0.65).clamp(0.0, 1.0),
-              );
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  Transform.scale(
-                    scale: 0.8 + 0.2 * ring,
-                    child: Container(
-                      width: 160,
-                      height: 160,
-                      decoration: BoxDecoration(
-                        color: _success.withValues(alpha: 0.18),
-                        shape: BoxShape.circle,
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          const SizedBox(height: KioskTokens.spaceS),
+          SizedBox(
+            height: 150,
+            child: AnimatedBuilder(
+              animation: _entry,
+              builder: (context, _) {
+                final ring = Curves.easeOutCubic.transform(
+                  (_entry.value * 1.4).clamp(0.0, 1.0),
+                );
+                final check = Curves.easeOutCubic.transform(
+                  ((_entry.value - 0.35) / 0.65).clamp(0.0, 1.0),
+                );
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Transform.scale(
+                      scale: 0.8 + 0.2 * ring,
+                      child: Container(
+                        width: 160,
+                        height: 160,
+                        decoration: BoxDecoration(
+                          color: _success.withValues(alpha: 0.18),
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ),
-                  Transform.scale(
-                    scale: ring,
-                    child: Container(
-                      width: 132,
-                      height: 132,
-                      decoration: BoxDecoration(
+                    Transform.scale(
+                      scale: ring,
+                      child: Container(
+                        width: 132,
+                        height: 132,
+                        decoration: BoxDecoration(
+                          color: _success,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: _success.withValues(alpha: 0.45),
+                              blurRadius: 32,
+                              spreadRadius: 4,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    CustomPaint(
+                      size: const Size(80, 80),
+                      painter: _CheckmarkPainter(
+                        progress: check,
+                        color: _onSuccess,
+                      ),
+                    ),
+                    // sparkles
+                    for (var i = 0; i < 8; i++)
+                      _Sparkle(
+                        angle: (i / 8) * 2 * math.pi,
+                        progress: ring,
                         color: _success,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: _success.withValues(alpha: 0.45),
-                            blurRadius: 32,
-                            spreadRadius: 4,
-                          ),
-                        ],
                       ),
-                    ),
-                  ),
-                  CustomPaint(
-                    size: const Size(80, 80),
-                    painter: _CheckmarkPainter(
-                      progress: check,
-                      color: _onSuccess,
-                    ),
-                  ),
-                  // sparkles
-                  for (var i = 0; i < 8; i++)
-                    _Sparkle(
-                      angle: (i / 8) * 2 * math.pi,
-                      progress: ring,
-                      color: _success,
-                    ),
-                ],
-              );
-            },
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-        const SizedBox(height: KioskTokens.spaceM),
-        Text(
-          l10n.paymentSuccessTitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: _success,
-                fontWeight: FontWeight.w700,
-              ),
-        ),
-        const SizedBox(height: KioskTokens.spaceS),
-        Text(
-          widget.fmt.format(widget.amount),
-          style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-              ),
-        ),
-        const SizedBox(height: KioskTokens.spaceM),
-        // Framing text: confirm approval and prompt for a receipt choice.
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceS),
-          child: Text(
-            l10n.paymentSuccessReceiptPrompt,
+          const SizedBox(height: KioskTokens.spaceM),
+          Text(
+            l10n.paymentSuccessTitle,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
-                ),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: _success,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        // Receipt options, merged in from the former "Your receipt" step.
-        const Spacer(),
-        Text(
-          l10n.receiptSectionTitle,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: scheme.onSurface,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-              ),
-        ),
-        const SizedBox(height: KioskTokens.spaceM),
-        _ExchangeSlipCheckbox(
-          label: l10n.exchangeSlipYes,
-          value: _includeExchangeSlip,
-          onChanged: (v) => setState(() => _includeExchangeSlip = v),
-        ),
-        const SizedBox(height: KioskTokens.spaceM),
-        Row(
-          children: [
-            Expanded(
-              child: _DeliveryButton(
-                icon: Icons.print_rounded,
-                label: l10n.receiptDeliveryPrint,
-                onTap: () => widget.onConfirm(
-                  _includeExchangeSlip,
-                  ReceiptDelivery.print,
-                ),
+          const SizedBox(height: KioskTokens.spaceS),
+          Text(
+            widget.fmt.format(widget.amount),
+            style: Theme.of(context).textTheme.displayMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: KioskTokens.spaceM),
+          // Framing text: confirm approval and prompt for a receipt choice.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceS),
+            child: Text(
+              l10n.paymentSuccessReceiptPrompt,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
               ),
             ),
-            const SizedBox(width: KioskTokens.spaceS),
-            Expanded(
-              child: _DeliveryButton(
-                icon: Icons.sms_rounded,
-                label: l10n.receiptDeliverySms,
-                onTap: () => widget.onConfirm(
-                  _includeExchangeSlip,
-                  ReceiptDelivery.sms,
+          ),
+          // Receipt options, merged in from the former "Your receipt" step.
+          const Spacer(),
+          Text(
+            l10n.receiptSectionTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: scheme.onSurface,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: KioskTokens.spaceM),
+          _ExchangeSlipCheckbox(
+            label: l10n.exchangeSlipYes,
+            value: _includeExchangeSlip,
+            onChanged: (v) => setState(() => _includeExchangeSlip = v),
+          ),
+          const SizedBox(height: KioskTokens.spaceM),
+          Row(
+            children: [
+              Expanded(
+                child: _DeliveryButton(
+                  icon: Icons.print_rounded,
+                  label: l10n.receiptDeliveryPrint,
+                  onTap: () => widget.onConfirm(
+                    _includeExchangeSlip,
+                    ReceiptDelivery.print,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ],
-    ),
+              const SizedBox(width: KioskTokens.spaceS),
+              Expanded(
+                child: _DeliveryButton(
+                  icon: Icons.sms_rounded,
+                  label: l10n.receiptDeliverySms,
+                  onTap: () => widget.onConfirm(
+                    _includeExchangeSlip,
+                    ReceiptDelivery.sms,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1157,10 +1185,7 @@ class _Sparkle extends StatelessWidget {
         child: Container(
           width: 6,
           height: 6,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
       ),
     );
@@ -1235,9 +1260,7 @@ class _ExchangeSlipCheckbox extends StatelessWidget {
           // Tapping anywhere on the row toggles the checkbox.
           onTap: () => onChanged(!value),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KioskTokens.spaceL,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
             child: Row(
               children: [
                 SizedBox(
@@ -1302,11 +1325,11 @@ class _DeliveryButton extends StatelessWidget {
           maxLines: 1,
           softWrap: false,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
         ),
       ),
       style: FilledButton.styleFrom(foregroundColor: Colors.white),
@@ -1314,7 +1337,7 @@ class _DeliveryButton extends StatelessWidget {
   }
 }
 
-enum _DeliveryKind { print, sms }
+enum _DeliveryKind { print, sms, register }
 
 /// In-flight delivery animation: a printer emitting a receipt (print) or an
 /// envelope flying to a phone (SMS). Pure animation — it auto-completes when the
@@ -1369,9 +1392,17 @@ class _DeliveryStageState extends State<_DeliveryStage>
               animation: _loop,
               builder: (context, _) {
                 final t = Curves.easeInOut.transform(_loop.value);
-                return widget.kind == _DeliveryKind.print
-                    ? _PrinterAnimation(t: t, scheme: scheme)
-                    : _SmsAnimation(t: t, scheme: scheme);
+                return switch (widget.kind) {
+                  _DeliveryKind.print => _PrinterAnimation(
+                    t: t,
+                    scheme: scheme,
+                  ),
+                  _DeliveryKind.sms => _SmsAnimation(t: t, scheme: scheme),
+                  _DeliveryKind.register => _RegisterSaleAnimation(
+                    t: t,
+                    scheme: scheme,
+                  ),
+                };
               },
             ),
           ),
@@ -1385,17 +1416,44 @@ class _DeliveryStageState extends State<_DeliveryStage>
           Text(
             widget.body,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: KioskTokens.spaceL),
-          _DashedProgress(
-            progress: _loop,
-            color: scheme.primary,
-            active: true,
-          ),
+          _DashedProgress(progress: _loop, color: scheme.primary, active: true),
         ],
+      ),
+    );
+  }
+}
+
+/// A gently pulsing invoice document — the sale being recorded in the ERP.
+class _RegisterSaleAnimation extends StatelessWidget {
+  const _RegisterSaleAnimation({required this.t, required this.scheme});
+
+  final double t;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    final pulse = 0.92 + 0.08 * math.sin(t * math.pi);
+    return Center(
+      child: Transform.scale(
+        scale: pulse,
+        child: Container(
+          width: 150,
+          height: 150,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.receipt_long_rounded,
+            size: 80,
+            color: scheme.onPrimaryContainer,
+          ),
+        ),
       ),
     );
   }
@@ -1560,28 +1618,24 @@ class _ErrorStage extends StatelessWidget {
             color: scheme.errorContainer,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            Icons.close_rounded,
-            size: 72,
-            color: scheme.error,
-          ),
+          child: Icon(Icons.close_rounded, size: 72, color: scheme.error),
         ),
         const SizedBox(height: KioskTokens.spaceL),
         Text(
           l10n.paymentDeclinedTitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: scheme.error,
-                fontWeight: FontWeight.w700,
-              ),
+            color: scheme.error,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: KioskTokens.spaceS),
         Text(
           message ?? l10n.paymentDeclinedBody,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: KioskTokens.spaceL),
         Row(

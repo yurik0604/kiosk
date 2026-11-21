@@ -1,3 +1,4 @@
+import '../../erp/domain/erp_config.dart';
 import 'kiosk_group_ref.dart';
 import 'kiosk_location.dart';
 import 'kiosk_preferences.dart';
@@ -45,6 +46,7 @@ class Kiosk {
     required this.rfidConfig,
     this.printerConfig = const KioskPrinterConfig(),
     this.preferences = const KioskPreferences(),
+    this.erpConfig = const ErpConfig(),
     this.createdAt,
   });
 
@@ -85,6 +87,10 @@ class Kiosk {
   /// Defaults to app defaults when the backend omits the blob.
   final KioskPreferences preferences;
 
+  /// Customer-ERP integration (`erp_config`), e.g. OTECH. Defaults to no ERP,
+  /// in which case sales stay local + BE only.
+  final ErpConfig erpConfig;
+
   /// Server-side creation timestamp (read-only).
   final DateTime? createdAt;
 
@@ -117,6 +123,9 @@ class Kiosk {
       preferences: KioskPreferences.fromJson(
         json['preferences'] as Map<String, dynamic>? ?? const {},
       ),
+      erpConfig: ErpConfig.fromJson(
+        json['erp_config'] as Map<String, dynamic>? ?? const {},
+      ),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
   }
@@ -134,6 +143,7 @@ class Kiosk {
       'rfid_config': rfidConfig.toJson(),
       'printer_config': printerConfig.toJson(),
       'preferences': preferences.toJson(),
+      'erp_config': erpConfig.toJson(),
       'created_at': createdAt?.toIso8601String(),
     };
   }
@@ -150,6 +160,7 @@ class Kiosk {
     KioskRfidConfig? rfidConfig,
     KioskPrinterConfig? printerConfig,
     KioskPreferences? preferences,
+    ErpConfig? erpConfig,
     DateTime? createdAt,
   }) {
     return Kiosk(
@@ -164,12 +175,14 @@ class Kiosk {
       rfidConfig: rfidConfig ?? this.rfidConfig,
       printerConfig: printerConfig ?? this.printerConfig,
       preferences: preferences ?? this.preferences,
+      erpConfig: erpConfig ?? this.erpConfig,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 
   @override
-  String toString() => 'Kiosk{id: $id, name: $name, slug: $slug, '
+  String toString() =>
+      'Kiosk{id: $id, name: $name, slug: $slug, '
       'group: ${group?.id}, location: ${location?.id}}';
 
   @override
@@ -186,21 +199,23 @@ class Kiosk {
         other.rfidConfig == rfidConfig &&
         other.printerConfig == printerConfig &&
         other.preferences == preferences &&
+        other.erpConfig == erpConfig &&
         other.createdAt == createdAt;
   }
 
   @override
   int get hashCode => Object.hash(
-        id,
-        name,
-        slug,
-        description,
-        location,
-        group,
-        accessCode,
-        rfidConfig,
-        printerConfig,
-        preferences,
-        createdAt,
-      );
+    id,
+    name,
+    slug,
+    description,
+    location,
+    group,
+    accessCode,
+    rfidConfig,
+    printerConfig,
+    preferences,
+    erpConfig,
+    createdAt,
+  );
 }

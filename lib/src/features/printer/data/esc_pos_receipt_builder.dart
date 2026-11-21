@@ -50,32 +50,58 @@ class EscPosReceiptBuilder {
 
     // ---- Header ---------------------------------------------------------
     if (doc.storeName.isNotEmpty) {
-      bytes.addAll(g.text(
-        _safe(doc.storeName),
-        styles: const PosStyles(
-          align: PosAlign.center,
-          bold: true,
-          height: PosTextSize.size2,
-          width: PosTextSize.size2,
+      bytes.addAll(
+        g.text(
+          _safe(doc.storeName),
+          styles: const PosStyles(
+            align: PosAlign.center,
+            bold: true,
+            height: PosTextSize.size2,
+            width: PosTextSize.size2,
+          ),
         ),
-      ));
+      );
     }
     if (doc.storeLocation.isNotEmpty) {
-      bytes.addAll(g.text(
-        _safe(doc.storeLocation),
-        styles: const PosStyles(align: PosAlign.center),
-      ));
+      bytes.addAll(
+        g.text(
+          _safe(doc.storeLocation),
+          styles: const PosStyles(align: PosAlign.center),
+        ),
+      );
     }
 
     if (doc.isExchangeSlip) {
-      bytes.addAll(g.text(
-        'EXCHANGE SLIP',
-        styles: const PosStyles(align: PosAlign.center, bold: true),
-      ));
+      bytes.addAll(
+        g.text(
+          'EXCHANGE SLIP',
+          styles: const PosStyles(align: PosAlign.center, bold: true),
+        ),
+      );
     }
 
     final dateStr = DateFormat('yyyy-MM-dd  HH:mm').format(doc.timestamp);
-    bytes.addAll(g.text(dateStr, styles: const PosStyles(align: PosAlign.center)));
+    bytes.addAll(
+      g.text(dateStr, styles: const PosStyles(align: PosAlign.center)),
+    );
+    final invoice = doc.invoiceNumber;
+    if (invoice != null && invoice.isNotEmpty && !doc.isExchangeSlip) {
+      bytes.addAll(
+        g.text(
+          'Invoice/Receipt: ${_safe(invoice)}',
+          styles: const PosStyles(align: PosAlign.center, bold: true),
+        ),
+      );
+    }
+    final receiptNo = doc.receiptNumber;
+    if (receiptNo != null && receiptNo.isNotEmpty) {
+      bytes.addAll(
+        g.text(
+          'Receipt no: ${_safe(receiptNo)}',
+          styles: const PosStyles(align: PosAlign.center),
+        ),
+      );
+    }
     bytes.addAll(g.hr());
 
     // ---- Line items -----------------------------------------------------
@@ -83,7 +109,8 @@ class EscPosReceiptBuilder {
       if (doc.isExchangeSlip) {
         // Price-less gift receipt: name, then the barcode + variant sub-line.
         bytes.addAll(
-            g.text(_safe(line.name), styles: const PosStyles(bold: true)));
+          g.text(_safe(line.name), styles: const PosStyles(bold: true)),
+        );
         final sub = _barcodeVariantLine(line);
         if (sub.isNotEmpty) {
           bytes.addAll(g.text(sub));
@@ -94,29 +121,30 @@ class EscPosReceiptBuilder {
         // the previous line's variant switches the printer to the smaller
         // Font B, and the generator only emits a font command when a style's
         // `fontType` is non-null — a null here would leave the row in Font B.
-        bytes.addAll(g.row([
-          PosColumn(
-            text: _safe(line.name),
-            width: 9,
-            styles: const PosStyles(fontType: PosFontType.fontA),
-          ),
-          PosColumn(
-            text: _safe(doc.formatAmount(line.price)),
-            width: 3,
-            styles: const PosStyles(
-              align: PosAlign.right,
-              fontType: PosFontType.fontA,
+        bytes.addAll(
+          g.row([
+            PosColumn(
+              text: _safe(line.name),
+              width: 9,
+              styles: const PosStyles(fontType: PosFontType.fontA),
             ),
-          ),
-        ]));
+            PosColumn(
+              text: _safe(doc.formatAmount(line.price)),
+              width: 3,
+              styles: const PosStyles(
+                align: PosAlign.right,
+                fontType: PosFontType.fontA,
+              ),
+            ),
+          ]),
+        );
         // Directly under the name: barcode digits, then the size/color, on the
         // same sub-line in the small font.
         final sub = _barcodeVariantLine(line);
         if (sub.isNotEmpty) {
-          bytes.addAll(g.text(
-            sub,
-            styles: const PosStyles(fontType: PosFontType.fontB),
-          ));
+          bytes.addAll(
+            g.text(sub, styles: const PosStyles(fontType: PosFontType.fontB)),
+          );
         }
       }
     }
@@ -125,44 +153,50 @@ class EscPosReceiptBuilder {
     if (!doc.isExchangeSlip) {
       bytes.addAll(g.hr());
       if (doc.hasMemberDiscount) {
-        bytes.addAll(_amountRow(
-          g,
-          'Subtotal',
-          _safe(doc.formatAmount(doc.subtotal)),
-        ));
-        bytes.addAll(_amountRow(
-          g,
-          'Member discount',
-          // Negated so the amount prints as a deduction, e.g. -₪24.89.
-          _safe(doc.formatAmount(-doc.memberDiscount)),
-        ));
+        bytes.addAll(
+          _amountRow(g, 'Subtotal', _safe(doc.formatAmount(doc.subtotal))),
+        );
+        bytes.addAll(
+          _amountRow(
+            g,
+            'Member discount',
+            // Negated so the amount prints as a deduction, e.g. -₪24.89.
+            _safe(doc.formatAmount(-doc.memberDiscount)),
+          ),
+        );
       }
-      bytes.addAll(_amountRow(
-        g,
-        'TOTAL',
-        _safe(doc.formatAmount(doc.total)),
-        bold: true,
-        large: true,
-      ));
+      bytes.addAll(
+        _amountRow(
+          g,
+          'TOTAL',
+          _safe(doc.formatAmount(doc.total)),
+          bold: true,
+          large: true,
+        ),
+      );
       bytes.addAll(g.hr());
     }
 
     // ---- Footer ---------------------------------------------------------
     if (doc.transactionId != null && doc.transactionId!.isNotEmpty) {
-      bytes.addAll(g.text(
-        'Ref: ${_safe(doc.transactionId!)}',
-        styles: const PosStyles(align: PosAlign.center),
-      ));
+      bytes.addAll(
+        g.text(
+          'Ref: ${_safe(doc.transactionId!)}',
+          styles: const PosStyles(align: PosAlign.center),
+        ),
+      );
     }
-    bytes.addAll(g.text(
-      doc.isExchangeSlip ? 'Present this slip for exchanges' : 'Thank you!',
-      styles: const PosStyles(align: PosAlign.center, bold: true),
-    ));
+    bytes.addAll(
+      g.text(
+        doc.isExchangeSlip ? 'Present this slip for exchanges' : 'Thank you!',
+        styles: const PosStyles(align: PosAlign.center, bold: true),
+      ),
+    );
 
     bytes.addAll(g.feed(2));
-    bytes.addAll(g.cut(
-      mode: vendor.partialCut ? PosCutMode.partial : PosCutMode.full,
-    ));
+    bytes.addAll(
+      g.cut(mode: vendor.partialCut ? PosCutMode.partial : PosCutMode.full),
+    );
 
     return bytes;
   }

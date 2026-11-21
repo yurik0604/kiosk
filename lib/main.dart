@@ -14,6 +14,7 @@ import 'src/core/network/connectivity_controller.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
+import 'src/features/erp/data/erp_providers.dart';
 import 'src/l10n/generated/app_localizations.dart';
 
 Future<void> main() async {
@@ -46,6 +47,10 @@ Future<void> main() async {
   unawaited(
     container.read(connectivityControllerProvider.notifier).start(),
   );
+
+  // Background drain of the ERP outbox (paid sales not yet in the ERP). A
+  // no-op until a kiosk with an `erp_config` is loaded.
+  container.read(erpSyncWorkerProvider).start();
 
   runApp(
     UncontrolledProviderScope(

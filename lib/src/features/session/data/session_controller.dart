@@ -30,9 +30,12 @@ class SessionState {
   /// The catalog has no per-item sale concept, so every line is eligible.
   bool isMemberEligible(CartItem item) => memberDiscountPct > 0;
 
-  /// Per-line member savings (0 when no member is attached).
+  /// Per-line member savings (0 when no member is attached), rounded half-up to
+  /// whole minor units (agorot) so the amount charged, the cart, the receipt
+  /// and the ERP invoice all add up to exactly the same total.
   double memberSavingsFor(CartItem item) => isMemberEligible(item)
-      ? item.lineTotal * (memberDiscountPct / 100.0)
+      ? ((item.lineTotal * 100).round() * memberDiscountPct / 100).round() /
+            100.0
       : 0.0;
 
   /// Per-line price after the member discount.
@@ -74,12 +77,11 @@ class SessionState {
     List<CartItem>? items,
     double? memberDiscountPct,
     DateTime? startedAt,
-  }) =>
-      SessionState(
-        items: items ?? this.items,
-        memberDiscountPct: memberDiscountPct ?? this.memberDiscountPct,
-        startedAt: startedAt ?? this.startedAt,
-      );
+  }) => SessionState(
+    items: items ?? this.items,
+    memberDiscountPct: memberDiscountPct ?? this.memberDiscountPct,
+    startedAt: startedAt ?? this.startedAt,
+  );
 }
 
 class SessionController extends Notifier<SessionState> {
@@ -109,7 +111,8 @@ class SessionController extends Notifier<SessionState> {
         ref.read(currentShopperProvider.notifier).setMember(member);
       }
     });
-    final initialPct = ref.read(memberControllerProvider).member?.discountPct ?? 0;
+    final initialPct =
+        ref.read(memberControllerProvider).member?.discountPct ?? 0;
     return SessionState(memberDiscountPct: initialPct);
   }
 
@@ -118,7 +121,10 @@ class SessionController extends Notifier<SessionState> {
     final lineId =
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$_seq';
     state = state.copyWith(
-      items: [...state.items, CartItem(lineId: lineId, item: item)],
+      items: [
+        ...state.items,
+        CartItem(lineId: lineId, item: item),
+      ],
       startedAt: state.startedAt ?? DateTime.now(),
     );
   }
@@ -137,7 +143,10 @@ class SessionController extends Notifier<SessionState> {
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$_seq';
     _epcToLineId[epc] = lineId;
     state = state.copyWith(
-      items: [...state.items, CartItem(lineId: lineId, item: item, epc: epc)],
+      items: [
+        ...state.items,
+        CartItem(lineId: lineId, item: item, epc: epc),
+      ],
       startedAt: state.startedAt ?? DateTime.now(),
     );
   }

@@ -305,7 +305,7 @@
     },
     {
       "id": "6:7339345569225647074",
-      "lastPropertyId": "40:7286341565884835799",
+      "lastPropertyId": "46:3357806119085161579",
       "name": "TxnRecord",
       "properties": [
         {
@@ -514,6 +514,38 @@
           "id": "40:7286341565884835799",
           "name": "appVersion",
           "type": 9
+        },
+        {
+          "id": "41:2115149250132341702",
+          "name": "erpReference",
+          "indexId": "18:4949174214724678890",
+          "type": 9,
+          "flags": 2048
+        },
+        {
+          "id": "42:8477516834771035755",
+          "name": "erpStatusIndex",
+          "type": 6
+        },
+        {
+          "id": "43:4064917952332106920",
+          "name": "erpLastError",
+          "type": 9
+        },
+        {
+          "id": "44:1444980409786371610",
+          "name": "erpPostedAt",
+          "type": 10
+        },
+        {
+          "id": "45:2676060884915163481",
+          "name": "erpInvoiceSmsSentAt",
+          "type": 10
+        },
+        {
+          "id": "46:3357806119085161579",
+          "name": "erpInvoiceSmsAttempts",
+          "type": 6
         }
       ],
       "relations": []
@@ -546,7 +578,7 @@
     }
   ],
   "lastEntityId": "7:7456454055335025603",
-  "lastIndexId": "17:4289847420817052461",
+  "lastIndexId": "18:4949174214724678890",
   "lastRelationId": "2:7963742787819337457",
   "lastSequenceId": "0:0",
   "modelVersion": 5,

@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../../core/format/currency.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../erp/data/erp_providers.dart';
+import '../../erp/domain/erp_sync_status.dart';
 import '../data/transaction_repository.dart';
 import '../domain/txn_line_item.dart';
 import '../domain/txn_payment.dart';
@@ -66,6 +68,9 @@ class TransactionDetailScreen extends ConsumerWidget {
                       _row('UUID', record.uuid),
                     ],
                   ),
+                  if (record.erpReference != null ||
+                      record.erpStatus != ErpSyncStatus.notRequired)
+                    _ErpSection(uuid: record.uuid, dateFmt: dateFmt),
                   _Section(
                     title: 'Timing',
                     rows: [
@@ -238,6 +243,93 @@ class _RowData {
   const _RowData(this.label, this.value);
   final String label;
   final String value;
+}
+
+/// ERP posting state for one sale, with a staff "retry now" for sales that
+/// are queued or were rejected. Re-reads the record after a retry.
+class _ErpSection extends ConsumerStatefulWidget {
+  const _ErpSection({required this.uuid, required this.dateFmt});
+
+  final String uuid;
+  final DateFormat dateFmt;
+
+  @override
+  ConsumerState<_ErpSection> createState() => _ErpSectionState();
+}
+
+class _ErpSectionState extends ConsumerState<_ErpSection> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    setState(() => _busy = true);
+    final sync = ref.read(erpSyncServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    if (!sync.requeue(widget.uuid)) {
+      final record = ref
+          .read(transactionRepositoryProvider)
+          .findByUuid(widget.uuid);
+      message = record?.erpLastError ?? 'Nothing to retry.';
+    } else {
+      final outcome = await sync.syncTransaction(widget.uuid);
+      message = outcome.isPosted
+          ? 'Posted to ERP as document ${outcome.documentNumber}.'
+          : 'ERP post failed: ${outcome.error?.message ?? outcome.skipped}';
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final record = ref
+        .read(transactionRepositoryProvider)
+        .findByUuid(widget.uuid);
+    if (record == null) return const SizedBox.shrink();
+    final status = record.erpStatus;
+    final canRetry =
+        record.approvedAt != null &&
+        (status == ErpSyncStatus.pending || status == ErpSyncStatus.failed) &&
+        ref.watch(erpConnectorProvider).isEnabled;
+
+    String fmt(DateTime? d) => d == null ? '—' : widget.dateFmt.format(d);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(
+          title: 'ERP',
+          rows: [
+            _RowData('Status', status.name),
+            if (record.erpReference != null)
+              _RowData('Reference', record.erpReference!),
+            if (status == ErpSyncStatus.posted && record.invoiceNumber != null)
+              _RowData('Document #', record.invoiceNumber!),
+            _RowData('Posted', fmt(record.erpPostedAt)),
+            if (record.erpLastError != null)
+              _RowData('Last error', record.erpLastError!),
+            if (record.erpInvoiceSmsSentAt != null)
+              _RowData('Invoice SMS', fmt(record.erpInvoiceSmsSentAt)),
+          ],
+        ),
+        if (canRetry)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _retry,
+              icon: _busy
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync_rounded),
+              label: const Text('Retry ERP post now'),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _Section extends StatelessWidget {

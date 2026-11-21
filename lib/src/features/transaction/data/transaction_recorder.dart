@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
 import '../../../../objectbox.g.dart';
+import '../../erp/domain/erp_failure.dart';
+import '../../erp/domain/erp_sync_status.dart';
 import '../domain/transaction_enums.dart';
 import '../domain/txn_line_item.dart';
 import '../domain/txn_outbox.dart';
@@ -55,9 +57,9 @@ class TransactionRecorder {
     required TransactionRepository repository,
     required ReceiptNumberService receiptNumbers,
     UuidGenerator? uuidGenerator,
-  })  : _repo = repository,
-        _receiptNumbers = receiptNumbers,
-        _uuid = uuidGenerator ?? UuidGenerator();
+  }) : _repo = repository,
+       _receiptNumbers = receiptNumbers,
+       _uuid = uuidGenerator ?? UuidGenerator();
 
   final TransactionRepository _repo;
   final ReceiptNumberService _receiptNumbers;
@@ -76,12 +78,23 @@ class TransactionRecorder {
     required DateTime now,
   }) {
     final uuid = _uuid.v4();
-    final receiptNumber =
-        _receiptNumbers.next(kioskSlug: context.kioskSlug, now: now);
+    final reserved = _receiptNumbers.reserve(
+      kioskSlug: context.kioskSlug,
+      now: now,
+    );
+    final receiptNumber = reserved.number;
+    final erpPrefix = context.erpReferencePrefix;
 
     final record = TxnRecord(
       uuid: uuid,
       receiptNumber: receiptNumber,
+      erpReference: erpPrefix == null
+          ? null
+          : ReceiptNumberService.erpReference(
+              prefix: erpPrefix,
+              now: now,
+              seq: reserved.seq,
+            ),
       invoiceNumber: null,
       kioskId: context.kioskId,
       kioskSlug: context.kioskSlug,
@@ -118,17 +131,28 @@ class TransactionRecorder {
     record.items.addAll(lines.map(_lineFromSnapshot));
 
     _repo.put(record);
-    _log.i('Txn $uuid ($receiptNumber): begin — pending, '
-        '${lines.length} lines, total ${totals.grandTotal}');
+    _log.i(
+      'Txn $uuid ($receiptNumber): begin — pending, '
+      '${lines.length} lines, total ${totals.grandTotal}',
+    );
     return uuid;
   }
 
   /// Attaches the terminal result(s) and advances to `approved`. No-op with a
   /// warning if the record can't be found or isn't `pending`.
+  ///
+  /// When [erpPayload] is given (the kiosk posts to an ERP), the ERP outbox row
+  /// is enqueued IN THE SAME write transaction: the money has been taken, so
+  /// the intent to record the sale in the ERP must be durable from this exact
+  /// moment — a crash before receipt delivery can't lose it. The payload is
+  /// built from the persisted record and snapshotted into the row. If it can't
+  /// be built (e.g. an item the ERP can't map), the row is still written, as
+  /// `failed`, so the paid sale surfaces for staff instead of vanishing.
   void markApproved({
     required String uuid,
     required List<TxnPaymentSnapshot> payments,
     required DateTime now,
+    Map<String, dynamic> Function(TxnRecord record)? erpPayload,
   }) {
     final record = _repo.findByUuid(uuid);
     if (record == null) {
@@ -148,8 +172,44 @@ class TransactionRecorder {
     record.approvedAt = now;
     record.updatedAt = now;
 
-    _repo.put(record);
-    _log.i('Txn $uuid: approved — tendered ${record.amountTendered}');
+    if (erpPayload == null) {
+      _repo.put(record);
+      _log.i('Txn $uuid: approved — tendered ${record.amountTendered}');
+      return;
+    }
+
+    _repo.box.store.runInTransaction(TxMode.write, () {
+      record.erpStatus = ErpSyncStatus.pending;
+      _repo.put(record);
+
+      var payloadJson = '{}';
+      var rowStatus = OutboxStatus.pending;
+      String? error;
+      try {
+        payloadJson = jsonEncode(erpPayload(record));
+      } catch (e) {
+        error = e is ErpException ? e.message : e.toString();
+        rowStatus = OutboxStatus.failed;
+        record.erpStatus = ErpSyncStatus.failed;
+        record.erpLastError = error;
+        _repo.put(record);
+      }
+      _repo.putOutbox(
+        TxnOutbox(
+          txnUuid: record.uuid,
+          destinationIndex: SyncDestination.erp.index,
+          statusIndex: rowStatus.index,
+          payloadJson: payloadJson,
+          lastError: error,
+          createdAt: now,
+        ),
+      );
+    });
+    _log.i(
+      'Txn $uuid: approved — tendered ${record.amountTendered}; '
+      'ERP ${record.erpStatus.name}'
+      '${record.erpLastError == null ? '' : ' (${record.erpLastError})'}',
+    );
   }
 
   /// Finalizes: validates the balance equation, marks `completed`, and enqueues
@@ -171,33 +231,48 @@ class TransactionRecorder {
     if (receipt.invoiceNumber != null) {
       record.invoiceNumber = receipt.invoiceNumber;
     }
+    final smsPhone = receipt.smsPhone?.trim();
+    if (receipt.delivery == TxnReceiptDelivery.sms &&
+        smsPhone != null &&
+        smsPhone.isNotEmpty &&
+        smsPhone != record.shopperPhone) {
+      // Entered (or changed) at the delivery step — this is the number the
+      // receipt went to, and the one a deferred ERP invoice SMS must use.
+      record.shopperPhone = smsPhone;
+      record.phoneCaptureSource = PhoneCaptureSource.enteredForReceipt;
+      record.piiConsent = true;
+    }
     record.status = TxnStatus.completed;
     record.completedAt = now;
     record.sessionEndedAt = now;
-    record.sessionDurationMs =
-        now.difference(record.sessionStartedAt).inMilliseconds;
+    record.sessionDurationMs = now
+        .difference(record.sessionStartedAt)
+        .inMilliseconds;
     record.updatedAt = now;
 
     _validateBalance(record);
 
-    // Atomic: persist the completed record AND its outbox rows together, so the
-    // sync intent is never lost relative to the sale.
+    // Atomic: persist the completed record AND its BE outbox row together, so
+    // the sync intent is never lost relative to the sale. (The ERP row, when
+    // the kiosk has an ERP, was already enqueued at approval — see
+    // [markApproved].)
     _repo.box.store.runInTransaction(TxMode.write, () {
       _repo.put(record);
-      final payload = jsonEncode(buildSyncPayload(record));
-      for (final destination in SyncDestination.values) {
-        _repo.putOutbox(TxnOutbox(
+      _repo.putOutbox(
+        TxnOutbox(
           txnUuid: record.uuid,
-          destinationIndex: destination.index,
+          destinationIndex: SyncDestination.beServer.index,
           statusIndex: OutboxStatus.pending.index,
-          payloadJson: payload,
+          payloadJson: jsonEncode(buildSyncPayload(record)),
           createdAt: now,
-        ));
-      }
+        ),
+      );
     });
 
-    _log.i('Txn $uuid (${record.receiptNumber}): completed — outbox enqueued '
-        'for ${SyncDestination.values.length} destinations');
+    _log.i(
+      'Txn $uuid (${record.receiptNumber}): completed — BE outbox '
+      'enqueued',
+    );
     return record;
   }
 
@@ -235,7 +310,8 @@ class TransactionRecorder {
   void _validateBalance(TxnRecord record) {
     final delta = (record.amountTendered - record.grandTotal).abs();
     if (delta > _balanceEpsilon) {
-      final msg = 'balance mismatch: tendered ${record.amountTendered} != '
+      final msg =
+          'balance mismatch: tendered ${record.amountTendered} != '
           'total ${record.grandTotal} (Δ$delta)';
       _log.w('Txn ${record.uuid}: $msg');
       record.statusReason = msg;
@@ -290,32 +366,43 @@ class TransactionRecorder {
         'delivery': r.receiptDelivery.name,
         'exchange_slip_printed': r.exchangeSlipPrinted,
       },
+      'erp': {
+        'reference': r.erpReference,
+        'status': r.erpStatus.name,
+        'document_number': r.erpStatus == ErpSyncStatus.posted
+            ? r.invoiceNumber
+            : null,
+      },
       'items': r.items
-          .map((i) => {
-                'epc': i.epc,
-                'barcode': i.barcode,
-                'catalog_id': i.catalogId,
-                'name': i.productName,
-                'model': i.model,
-                'variant': i.variantLabel,
-                'quantity': i.quantity,
-                'unit_price': i.unitPrice,
-                'line_discount': i.lineDiscount,
-                'line_tax': i.lineTax,
-                'line_total': i.lineTotal,
-              })
+          .map(
+            (i) => {
+              'epc': i.epc,
+              'barcode': i.barcode,
+              'catalog_id': i.catalogId,
+              'name': i.productName,
+              'model': i.model,
+              'variant': i.variantLabel,
+              'quantity': i.quantity,
+              'unit_price': i.unitPrice,
+              'line_discount': i.lineDiscount,
+              'line_tax': i.lineTax,
+              'line_total': i.lineTotal,
+            },
+          )
           .toList(),
       'payments': r.payments
-          .map((p) => {
-                'method': p.method.name,
-                'amount': p.amount,
-                'currency': p.currencyCode,
-                'approved': p.approved,
-                'result_reason': p.resultReason,
-                'sequence': p.paymentSequence,
-                // Verbatim terminal response — safe fields only, as returned.
-                'terminal_response': _decodeJsonOrRaw(p.terminalResponseJson),
-              })
+          .map(
+            (p) => {
+              'method': p.method.name,
+              'amount': p.amount,
+              'currency': p.currencyCode,
+              'approved': p.approved,
+              'result_reason': p.resultReason,
+              'sequence': p.paymentSequence,
+              // Verbatim terminal response — safe fields only, as returned.
+              'terminal_response': _decodeJsonOrRaw(p.terminalResponseJson),
+            },
+          )
           .toList(),
     };
   }
@@ -331,19 +418,19 @@ class TransactionRecorder {
   // --- Mappers --------------------------------------------------------------
 
   TxnLineItem _lineFromSnapshot(TxnLineSnapshot s) => TxnLineItem(
-        epc: s.epc,
-        barcode: s.barcode,
-        catalogId: s.catalogId,
-        productName: s.productName,
-        model: s.model,
-        variantLabel: s.variantLabel,
-        attrsJson: s.attrsJson,
-        quantity: s.quantity,
-        unitPrice: s.unitPrice,
-        lineDiscount: s.lineDiscount,
-        lineTax: s.lineTax,
-        lineTotal: s.lineTotal,
-      );
+    epc: s.epc,
+    barcode: s.barcode,
+    catalogId: s.catalogId,
+    productName: s.productName,
+    model: s.model,
+    variantLabel: s.variantLabel,
+    attrsJson: s.attrsJson,
+    quantity: s.quantity,
+    unitPrice: s.unitPrice,
+    lineDiscount: s.lineDiscount,
+    lineTax: s.lineTax,
+    lineTotal: s.lineTotal,
+  );
 
   TxnPayment _paymentFromSnapshot(TxnPaymentSnapshot s, DateTime now) =>
       TxnPayment(

@@ -28,6 +28,7 @@ class TxnContextSnapshot {
     this.shopperPhone,
     this.piiConsent = false,
     this.phoneCaptureSource = PhoneCaptureSource.none,
+    this.erpReferencePrefix,
   });
 
   final int kioskId;
@@ -49,6 +50,11 @@ class TxnContextSnapshot {
   final String? shopperPhone;
   final bool piiConsent;
   final PhoneCaptureSource phoneCaptureSource;
+
+  /// The kiosk's ERP sale-reference prefix. Non-null only when the kiosk posts
+  /// sales to an ERP; [TransactionRecorder.begin] then issues
+  /// `TxnRecord.erpReference`.
+  final String? erpReferencePrefix;
 
   bool get isAnonymous => memberId == null;
 }
@@ -128,9 +134,15 @@ class TxnReceiptSnapshot {
     this.delivery = TxnReceiptDelivery.none,
     this.exchangeSlipPrinted = false,
     this.invoiceNumber,
+    this.smsPhone,
   });
 
   final TxnReceiptDelivery delivery;
   final bool exchangeSlipPrinted;
   final String? invoiceNumber;
+
+  /// The phone the receipt SMS went to, when [delivery] is SMS. It may have
+  /// been entered at the delivery step (after the record began), so it is
+  /// captured here too.
+  final String? smsPhone;
 }

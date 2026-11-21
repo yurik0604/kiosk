@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
 import '../domain/payment_transaction.dart';
+import '../../erp/data/erp_providers.dart';
 import 'receipt_delivery_service.dart';
 
 final Logger _log = Logger(
@@ -31,7 +32,8 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
     final controller = StreamController<PaymentTransaction>();
     _controller = controller;
 
-    final txnId = 'SIM-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+    final txnId =
+        'SIM-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
 
     void emit(PaymentTransaction txn) {
       if (!controller.isClosed) controller.add(txn);
@@ -41,33 +43,61 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
       _scheduled = Timer(delay, body);
     }
 
-    emit(PaymentTransaction(
-      status: PaymentTransactionStatus.waitingForCard,
-      transactionId: txnId,
-      amount: amount,
-    ));
-
-    schedule(const Duration(seconds: 3), () {
-      emit(PaymentTransaction(
-        status: PaymentTransactionStatus.processing,
+    emit(
+      PaymentTransaction(
+        status: PaymentTransactionStatus.waitingForCard,
         transactionId: txnId,
         amount: amount,
-      ));
+      ),
+    );
+
+    schedule(const Duration(seconds: 3), () {
+      emit(
+        PaymentTransaction(
+          status: PaymentTransactionStatus.processing,
+          transactionId: txnId,
+          amount: amount,
+        ),
+      );
 
       schedule(const Duration(seconds: 2), () {
         // Stop at "approved": the post-payment receipt chain (exchange slip →
         // print/SMS delivery) is user-driven from here, orchestrated by the
         // controller, not auto-advanced by the terminal.
-        emit(PaymentTransaction(
-          status: PaymentTransactionStatus.approved,
-          transactionId: txnId,
-          amount: amount,
-        ));
+        emit(
+          PaymentTransaction(
+            status: PaymentTransactionStatus.approved,
+            transactionId: txnId,
+            amount: amount,
+            terminalResponse: _simulatedApproval(txnId),
+          ),
+        );
         controller.close();
       });
     });
 
     return controller.stream;
+  }
+
+  /// A fake approval in the `CardApproval` canonical keys, so the ERP tender
+  /// mapping runs end-to-end in development. Clearly marked as simulated.
+  Map<String, dynamic> _simulatedApproval(String txnId) {
+    final now = DateTime.now();
+    return {
+      'simulated': true,
+      'transaction_id': txnId,
+      'approval_number': (1000000 + _random.nextInt(8999999)).toString(),
+      'voucher_number': 1 + _random.nextInt(99999),
+      'masked_pan': '458000******0000',
+      'issuer_code': '2',
+      'acquirer_code': '2',
+      'brand_name': 'VISA (SIMULATED)',
+      'credit_type': '1',
+      'installments': 1,
+      'terminal_number': 'SIM-TERMINAL',
+      'terminal_name': 'Simulated terminal',
+      'approved_at': now.toIso8601String(),
+    };
   }
 
   @override
@@ -76,10 +106,12 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
     _scheduled = null;
     final controller = _controller;
     if (controller != null && !controller.isClosed) {
-      controller.add(const PaymentTransaction(
-        status: PaymentTransactionStatus.error,
-        message: 'cancelled',
-      ));
+      controller.add(
+        const PaymentTransaction(
+          status: PaymentTransactionStatus.error,
+          message: 'cancelled',
+        ),
+      );
       await controller.close();
     }
     _controller = null;
@@ -89,11 +121,13 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
   void _maybeFail(StreamController<PaymentTransaction> c, String txnId) {
     // Hook for future random-decline simulation.
     if (_random.nextDouble() < 0) {
-      c.add(PaymentTransaction(
-        status: PaymentTransactionStatus.declined,
-        transactionId: txnId,
-        message: 'Card declined',
-      ));
+      c.add(
+        PaymentTransaction(
+          status: PaymentTransactionStatus.declined,
+          transactionId: txnId,
+          message: 'Card declined',
+        ),
+      );
       c.close();
     }
   }
@@ -123,18 +157,51 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
     await _sub?.cancel();
     final terminal = ref.read(paymentTerminalProvider);
     _log.i('Payment simulation: starting for $amount');
-    _sub = terminal.charge(amount).listen(
-      (txn) {
-        state = txn;
-        _log.d('Payment simulation: ${txn.status}');
-      },
-      onError: (Object e, StackTrace s) {
-        _log.e('Payment simulation error', error: e, stackTrace: s);
-        state = state.copyWith(
-          status: PaymentTransactionStatus.error,
-          message: e.toString(),
+    _sub = terminal
+        .charge(amount)
+        .listen(
+          (txn) {
+            state = txn;
+            _log.d('Payment simulation: ${txn.status}');
+          },
+          onError: (Object e, StackTrace s) {
+            _log.e('Payment simulation error', error: e, stackTrace: s);
+            state = state.copyWith(
+              status: PaymentTransactionStatus.error,
+              message: e.toString(),
+            );
+          },
         );
-      },
+  }
+
+  /// Records the approved sale in the ERP before the receipt step, so the
+  /// official invoice number can be printed / sent. Shows the
+  /// `registeringSale` stage while posting; whatever the outcome, the shopper
+  /// moves on to the receipt choice — they have paid. A sale the ERP couldn't
+  /// take now stays queued in the outbox and is retried in the background.
+  ///
+  /// No-op unless the payment is approved and the kiosk has an ERP.
+  Future<void> registerSale(String txnUuid) async {
+    if (!state.isApproved) return;
+    if (!ref.read(erpConnectorProvider).isEnabled) return;
+
+    state = state.copyWith(status: PaymentTransactionStatus.registeringSale);
+    final outcome = await ref
+        .read(erpSyncServiceProvider)
+        .syncTransaction(txnUuid);
+    // Cancelled / reset while awaiting.
+    if (!state.isRegisteringSale) return;
+    if (!outcome.isPosted) {
+      _log.w(
+        'ERP: sale $txnUuid not posted at checkout '
+        '(${outcome.error ?? outcome.skipped}); queued for retry',
+      );
+    }
+    state = state.copyWith(
+      status: PaymentTransactionStatus.choosingReceipt,
+      invoiceNumber: outcome.documentNumber?.isNotEmpty == true
+          ? outcome.documentNumber
+          : null,
     );
   }
 
@@ -182,5 +249,5 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
 
 final paymentProcessControllerProvider =
     NotifierProvider<PaymentProcessController, PaymentTransaction>(
-  PaymentProcessController.new,
-);
+      PaymentProcessController.new,
+    );

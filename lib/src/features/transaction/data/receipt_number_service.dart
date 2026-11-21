@@ -27,7 +27,15 @@ class ReceiptNumberService {
 
   /// Reserves and returns the next receipt number for [kioskSlug] on the day of
   /// [now]. Pass [now] explicitly so callers/tests control the date boundary.
-  String next({required String kioskSlug, required DateTime now}) {
+  String next({required String kioskSlug, required DateTime now}) =>
+      reserve(kioskSlug: kioskSlug, now: now).number;
+
+  /// Like [next], also returning the reserved per-day [seq] (used to derive the
+  /// compact ERP sale reference from the same counter).
+  ({String number, int seq}) reserve({
+    required String kioskSlug,
+    required DateTime now,
+  }) {
     final slug = kioskSlug.trim().isEmpty ? 'kiosk' : kioskSlug.trim();
     final datePart = _yyyymmdd(now);
     final scope = '$slug-$datePart';
@@ -50,7 +58,19 @@ class ReceiptNumberService {
     });
 
     final seqPart = seq.toString().padLeft(6, '0');
-    return '$slug-$datePart-$seqPart';
+    return (number: '$slug-$datePart-$seqPart', seq: seq);
+  }
+
+  /// The compact ERP sale reference for [prefix] on [now]'s day with per-day
+  /// sequence [seq]: `<prefix><yyMMdd><seq:6>` — e.g. `K05` + `260802` +
+  /// `000042` = `K05260802000042` (15 chars with a 3-char prefix).
+  static String erpReference({
+    required String prefix,
+    required DateTime now,
+    required int seq,
+  }) {
+    final yymmdd = _yyyymmdd(now).substring(2);
+    return '$prefix$yymmdd${seq.toString().padLeft(6, '0')}';
   }
 
   static String _yyyymmdd(DateTime d) {

@@ -280,7 +280,6 @@
   "catalogLastSync": "آخر مزامنة",
   "catalogServerUpdated": "تحديث الخادم",
   "catalogHoursFromSync": "منذ آخر مزامنة",
-  "catalogItemsLabel": "عناصر الكتالوج",
   "catalogValidity": "الصلاحية",
   "catalogValidityNeverExpires": "لا تنتهي",
   "catalogValidityDays": "{days, plural, =1{يوم واحد} other{{days} أيام}}",
@@ -406,5 +405,10 @@
   "bagSmallName": "كيس تسوّق صغير",
   "bagSmallDescription": "كيس مدمج — مثالي لقطعة أو قطعتين.",
   "bagLargeName": "كيس تسوّق كبير",
-  "bagLargeDescription": "كيس واسع مع مقابض مقوّاة."
+  "bagLargeDescription": "كيس واسع مع مقابض مقوّاة.",
+  "paymentRegisteringSaleTitle": "تمت الموافقة على الدفع",
+  "paymentRegisteringSaleBody": "نُصدر فاتورتك — لحظة من فضلك…",
+  "erpPreflightTitle": "لنستدعِ أحد الموظفين",
+  "erpPreflightBody": "لا يمكن دفع ثمن هذه المنتجات في هذا الكشك بعد. لم يتم خصم أي مبلغ — يرجى طلب المساعدة من أحد الموظفين.",
+  "erpPreflightDismiss": "حسنًا"
 }

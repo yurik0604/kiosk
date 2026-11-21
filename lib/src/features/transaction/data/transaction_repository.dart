@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../objectbox.g.dart';
 import '../../../core/database/object_box.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../../erp/domain/erp_sync_status.dart';
 import '../domain/txn_outbox.dart';
 import '../domain/txn_record.dart';
 import '../domain/transaction_enums.dart';
@@ -79,8 +80,7 @@ class TransactionRepository {
   /// All transactions that contain a line with the given [epc]. Resolves parent
   /// records via the line-item relation; de-duplicated and newest-first.
   List<TxnRecord> findByEpc(String epc) {
-    final lineQ =
-        _box.txnLineItems.query(TxnLineItem_.epc.equals(epc)).build();
+    final lineQ = _box.txnLineItems.query(TxnLineItem_.epc.equals(epc)).build();
     try {
       final lines = lineQ.find();
       final byId = <int, TxnRecord>{};
@@ -137,8 +137,12 @@ class TransactionRepository {
     if (byEpc && term.isNotEmpty) {
       epcRecordIds = _recordIdsForEpc(term);
       if (epcRecordIds.isEmpty) {
-        return const TxnPage(items: [], hasMore: false, nextCursor: null,
-            totalCount: 0);
+        return const TxnPage(
+          items: [],
+          hasMore: false,
+          nextCursor: null,
+          totalCount: 0,
+        );
       }
     }
 
@@ -147,10 +151,14 @@ class TransactionRepository {
       condition = TxnRecord_.id.lessThan(cursor);
     }
     if (!byEpc && term.isNotEmpty) {
-      final byReceipt =
-          TxnRecord_.receiptNumber.contains(term, caseSensitive: false);
-      final byPhone =
-          TxnRecord_.shopperPhone.contains(term, caseSensitive: false);
+      final byReceipt = TxnRecord_.receiptNumber.contains(
+        term,
+        caseSensitive: false,
+      );
+      final byPhone = TxnRecord_.shopperPhone.contains(
+        term,
+        caseSensitive: false,
+      );
       final searchCond = byReceipt | byPhone;
       condition = condition == null ? searchCond : condition & searchCond;
     }
@@ -162,8 +170,8 @@ class TransactionRepository {
     final builder = condition != null
         ? _box.txnRecords.query(condition)
         : _box.txnRecords.query();
-    final query =
-        (builder..order(TxnRecord_.id, flags: Order.descending)).build();
+    final query = (builder..order(TxnRecord_.id, flags: Order.descending))
+        .build();
     try {
       query.limit = pageSize + 1;
       var items = query.find();
@@ -174,8 +182,11 @@ class TransactionRepository {
         items: items,
         hasMore: hasMore,
         nextCursor: hasMore && items.isNotEmpty ? items.last.id : null,
-        totalCount: _totalCountFor(term: term, byEpc: byEpc,
-            epcRecordIds: epcRecordIds),
+        totalCount: _totalCountFor(
+          term: term,
+          byEpc: byEpc,
+          epcRecordIds: epcRecordIds,
+        ),
       );
     } finally {
       query.close();
@@ -191,8 +202,10 @@ class TransactionRepository {
     if (term.isEmpty) return _box.txnRecords.count();
     if (byEpc) return epcRecordIds?.length ?? 0;
     final q = _box.txnRecords
-        .query(TxnRecord_.receiptNumber.contains(term, caseSensitive: false) |
-            TxnRecord_.shopperPhone.contains(term, caseSensitive: false))
+        .query(
+          TxnRecord_.receiptNumber.contains(term, caseSensitive: false) |
+              TxnRecord_.shopperPhone.contains(term, caseSensitive: false),
+        )
         .build();
     try {
       return q.count();
@@ -234,7 +247,7 @@ class TransactionRepository {
     final condition = destination == null
         ? TxnOutbox_.statusIndex.equals(OutboxStatus.pending.index)
         : TxnOutbox_.statusIndex.equals(OutboxStatus.pending.index) &
-            TxnOutbox_.destinationIndex.equals(destination.index);
+              TxnOutbox_.destinationIndex.equals(destination.index);
     final q = _box.txnOutbox
         .query(condition)
         .order(TxnOutbox_.createdAt)
@@ -276,4 +289,67 @@ class TransactionRepository {
   }
 
   int putOutbox(TxnOutbox row) => _box.txnOutbox.put(row);
+
+  TxnOutbox? outboxById(int id) => _box.txnOutbox.get(id);
+
+  /// The outbox row syncing [txnUuid] to [destination], if any.
+  TxnOutbox? outboxFor(String txnUuid, SyncDestination destination) {
+    final q = _box.txnOutbox
+        .query(
+          TxnOutbox_.txnUuid.equals(txnUuid) &
+              TxnOutbox_.destinationIndex.equals(destination.index),
+        )
+        .build();
+    try {
+      return q.findFirst();
+    } finally {
+      q.close();
+    }
+  }
+
+  /// Pending rows for [destination] whose backoff has elapsed at [now], oldest
+  /// first — what the drain worker sends next.
+  List<TxnOutbox> dueOutbox(SyncDestination destination, DateTime now) =>
+      pendingOutbox(destination: destination)
+          .where(
+            (r) => r.nextAttemptAt == null || !r.nextAttemptAt!.isAfter(now),
+          )
+          .toList(growable: false);
+
+  /// Rows left `inflight` (the app died mid-send). Their outcome is unknown;
+  /// the drain worker re-queues them and the ERP's idempotent sale reference
+  /// makes the resend safe.
+  List<TxnOutbox> inflightOutbox() {
+    final q = _box.txnOutbox
+        .query(TxnOutbox_.statusIndex.equals(OutboxStatus.inflight.index))
+        .build();
+    try {
+      return q.find();
+    } finally {
+      q.close();
+    }
+  }
+
+  /// Completed sales posted to the ERP whose invoice SMS is still owed:
+  /// delivery was SMS, a phone is on file, not yet sent, and fewer than
+  /// [maxAttempts] failed tries.
+  List<TxnRecord> invoiceSmsOwed({required int maxAttempts}) {
+    final q = _box.txnRecords
+        .query(
+          TxnRecord_.statusIndex.equals(TxnStatus.completed.index) &
+              TxnRecord_.erpStatusIndex.equals(ErpSyncStatus.posted.index) &
+              TxnRecord_.receiptDeliveryIndex.equals(
+                TxnReceiptDelivery.sms.index,
+              ) &
+              TxnRecord_.erpInvoiceSmsSentAt.isNull() &
+              TxnRecord_.erpInvoiceSmsAttempts.lessThan(maxAttempts) &
+              TxnRecord_.shopperPhone.notNull(),
+        )
+        .build();
+    try {
+      return q.find();
+    } finally {
+      q.close();
+    }
+  }
 }

@@ -285,7 +285,6 @@
   "catalogLastSync": "Last Sync",
   "catalogServerUpdated": "Server Updated",
   "catalogHoursFromSync": "Since Last Sync",
-  "catalogItemsLabel": "Catalog Items",
   "catalogValidity": "Validity",
   "catalogValidityNeverExpires": "Never expires",
   "catalogValidityDays": "{days, plural, =1{1 day} other{{days} days}}",
@@ -411,5 +410,10 @@
   "bagSmallName": "Small Shopping Bag",
   "bagSmallDescription": "Compact reusable bag — perfect for one or two pieces.",
   "bagLargeName": "Large Shopping Bag",
-  "bagLargeDescription": "Roomy reusable bag with reinforced handles."
+  "bagLargeDescription": "Roomy reusable bag with reinforced handles.",
+  "paymentRegisteringSaleTitle": "Payment approved",
+  "paymentRegisteringSaleBody": "Issuing your invoice — just a moment…",
+  "erpPreflightTitle": "Let's get a staff member",
+  "erpPreflightBody": "These items can't be checked out at this kiosk yet. You haven't been charged — please ask a staff member for help.",
+  "erpPreflightDismiss": "Got it"
 }

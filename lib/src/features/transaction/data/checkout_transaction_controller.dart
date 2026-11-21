@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../checkout/domain/payment_method.dart';
+import '../../erp/data/erp_providers.dart';
 import '../../group/data/group_controller.dart';
 import '../../group/domain/display_currency.dart';
 import '../../kiosk/data/kiosk_controller.dart';
@@ -14,11 +15,12 @@ import '../domain/transaction_enums.dart';
 import '../domain/txn_record.dart';
 import '../domain/txn_snapshot.dart';
 import 'transaction_recorder.dart';
+import 'transaction_repository.dart';
 
 final checkoutTransactionControllerProvider =
     Provider<CheckoutTransactionController>((ref) {
-  return CheckoutTransactionController(ref);
-});
+      return CheckoutTransactionController(ref);
+    });
 
 /// Bridges the live checkout state (session, shopper, kiosk, group, auth) to the
 /// pure [TransactionRecorder]. Assembles snapshots from Riverpod providers at
@@ -38,8 +40,17 @@ class CheckoutTransactionController {
   /// The uuid of the transaction currently being recorded, if any.
   String? get activeUuid => _activeUuid;
 
-  TransactionRecorder get _recorder =>
-      _ref.read(transactionRecorderProvider);
+  /// The kiosk receipt number of the active transaction, if any.
+  String? get activeReceiptNumber {
+    final uuid = _activeUuid;
+    if (uuid == null) return null;
+    return _ref
+        .read(transactionRepositoryProvider)
+        .findByUuid(uuid)
+        ?.receiptNumber;
+  }
+
+  TransactionRecorder get _recorder => _ref.read(transactionRecorderProvider);
 
   /// Write-ahead: persist a `pending` record the moment payment starts. Safe to
   /// call once per payment attempt; returns the uuid (also stored as active).
@@ -71,6 +82,7 @@ class CheckoutTransactionController {
   }) {
     final uuid = _activeUuid;
     if (uuid == null) return;
+    final erp = _ref.read(erpConnectorProvider);
     _recorder.markApproved(
       uuid: uuid,
       now: DateTime.now(),
@@ -84,6 +96,8 @@ class CheckoutTransactionController {
           terminalResponseJson: jsonEncode(terminalResponse),
         ),
       ],
+      // Kiosks with an ERP enqueue the ERP sale atomically with the approval.
+      erpPayload: erp.isEnabled ? erp.buildSalePayload : null,
     );
   }
 
@@ -92,6 +106,7 @@ class CheckoutTransactionController {
   TxnRecord? finalize({
     required TxnReceiptDelivery delivery,
     required bool exchangeSlipPrinted,
+    String? smsPhone,
   }) {
     final uuid = _activeUuid;
     if (uuid == null) return null;
@@ -101,6 +116,7 @@ class CheckoutTransactionController {
       receipt: TxnReceiptSnapshot(
         delivery: delivery,
         exchangeSlipPrinted: exchangeSlipPrinted,
+        smsPhone: smsPhone,
       ),
     );
     _activeUuid = null;
@@ -163,32 +179,35 @@ class CheckoutTransactionController {
       // explicit prompt).
       piiConsent: phone != null,
       phoneCaptureSource: phoneSource,
+      erpReferencePrefix: _ref.read(erpConnectorProvider).referencePrefix,
     );
   }
 
   List<TxnLineSnapshot> _buildLines() {
     final session = _ref.read(sessionControllerProvider);
-    return session.items.map((cartItem) {
-      final item = cartItem.item;
-      final variantParts = <String>[
-        if (item.size.isNotEmpty) item.size,
-        if (item.color.isNotEmpty) item.color,
-      ];
-      return TxnLineSnapshot(
-        epc: cartItem.epc,
-        barcode: item.barcode,
-        catalogId: item.catalogId,
-        productName: item.name,
-        model: item.model,
-        variantLabel: variantParts.join(' · '),
-        attrsJson: item.attrsJson,
-        quantity: 1,
-        unitPrice: item.price,
-        lineDiscount: session.memberSavingsFor(cartItem),
-        lineTax: 0,
-        lineTotal: session.effectivePriceFor(cartItem),
-      );
-    }).toList(growable: false);
+    return session.items
+        .map((cartItem) {
+          final item = cartItem.item;
+          final variantParts = <String>[
+            if (item.size.isNotEmpty) item.size,
+            if (item.color.isNotEmpty) item.color,
+          ];
+          return TxnLineSnapshot(
+            epc: cartItem.epc,
+            barcode: item.barcode,
+            catalogId: item.catalogId,
+            productName: item.name,
+            model: item.model,
+            variantLabel: variantParts.join(' · '),
+            attrsJson: item.attrsJson,
+            quantity: 1,
+            unitPrice: item.price,
+            lineDiscount: session.memberSavingsFor(cartItem),
+            lineTax: 0,
+            lineTotal: session.effectivePriceFor(cartItem),
+          );
+        })
+        .toList(growable: false);
   }
 
   TxnTotalsSnapshot _buildTotals() {
@@ -206,12 +225,5 @@ class CheckoutTransactionController {
     return (group?.settings.displayCurrency ?? DisplayCurrency.ils).code;
   }
 
-  TxnPaymentMethod _mapMethod(PaymentMethod method) {
-    switch (method) {
-      case PaymentMethod.creditCard:
-        return TxnPaymentMethod.creditCard;
-      case PaymentMethod.giftCard:
-        return TxnPaymentMethod.giftCard;
-    }
-  }
+  TxnPaymentMethod _mapMethod(PaymentMethod method) => method.txnMethod;
 }
