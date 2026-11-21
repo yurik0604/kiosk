@@ -7,10 +7,12 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../kiosk/data/kiosk_controller.dart';
+import 'accent_color_picker.dart';
 
 /// Kiosk preferences screen — mirrors the reader/printer settings screens.
 ///
-/// The main preference is the UI language. The kiosk's server default
+/// The main preference is the UI language; the Appearance section sets the
+/// app's primary color (kept on this device). The kiosk's server default
 /// (`preferences.default_language`) is applied on every restart; a change made
 /// here overrides it only for the running session and resets to the server
 /// default on the next restart (same semantics as the printer screen's
@@ -85,6 +87,18 @@ class PreferencesSettingsScreen extends ConsumerWidget {
                           serverDefault: serverDefault,
                           onSelected: (locale) => _apply(context, ref, locale),
                         ),
+                        const SizedBox(height: KioskTokens.spaceXL),
+                        _SectionLabel(label: l10n.preferencesAppearanceSection),
+                        const SizedBox(height: KioskTokens.spaceS),
+                        Text(
+                          l10n.appearancePrimaryColorHelp,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color:
+                                    Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: KioskTokens.spaceM),
+                        const AccentColorPicker(),
                       ],
                     ),
                   ),

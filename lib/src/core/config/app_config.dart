@@ -49,6 +49,10 @@ class AppConfig {
   /// next boot).
   static const String kioskStorageKey = 'kiosk_kiosk_data';
 
+  /// The Appearance primary color (an `AccentColor` name), kept on this
+  /// device across restarts.
+  static const String appearanceAccentStorageKey = 'kiosk_appearance_accent';
+
   static Duration get apiTimeout => Duration(
         seconds:
             int.tryParse(dotenv.maybeGet('API_TIMEOUT_SECONDS') ?? '') ?? 15,

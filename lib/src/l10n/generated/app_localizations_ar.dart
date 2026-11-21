@@ -750,6 +750,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم تطبيق اللغة لهذه الجلسة (تُعاد عند إعادة التشغيل)';
 
   @override
+  String get preferencesAppearanceSection => 'المظهر';
+
+  @override
+  String get appearancePrimaryColorHelp =>
+      'اللون الأساسي للأزرار والأسعار والعناصر المميزة. يُطبَّق فورًا ويُحفظ على هذا الجهاز.';
+
+  @override
+  String get appearanceColorBlue => 'أزرق';
+
+  @override
+  String get appearanceColorBlack => 'أسود';
+
+  @override
   String get catalogTitle => 'الكتالوج';
 
   @override

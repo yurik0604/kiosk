@@ -744,6 +744,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Язык применён для этого сеанса (сбрасывается при перезапуске)';
 
   @override
+  String get preferencesAppearanceSection => 'Оформление';
+
+  @override
+  String get appearancePrimaryColorHelp =>
+      'Основной цвет кнопок, цен и выделений. Применяется сразу и сохраняется на этом устройстве.';
+
+  @override
+  String get appearanceColorBlue => 'Синий';
+
+  @override
+  String get appearanceColorBlack => 'Чёрный';
+
+  @override
   String get catalogTitle => 'Каталог';
 
   @override

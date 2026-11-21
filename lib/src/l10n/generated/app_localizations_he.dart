@@ -731,6 +731,19 @@ class AppLocalizationsHe extends AppLocalizations {
       'השפה הוחלה עבור מושב זה (מתאפסת בהפעלה מחדש)';
 
   @override
+  String get preferencesAppearanceSection => 'מראה';
+
+  @override
+  String get appearancePrimaryColorHelp =>
+      'הצבע הראשי של הכפתורים, המחירים וההדגשות. חל מיד ונשמר במכשיר זה.';
+
+  @override
+  String get appearanceColorBlue => 'כחול';
+
+  @override
+  String get appearanceColorBlack => 'שחור';
+
+  @override
   String get catalogTitle => 'קטלוג';
 
   @override

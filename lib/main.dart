@@ -13,6 +13,7 @@ import 'src/core/locale/locale_controller.dart';
 import 'src/core/network/connectivity_controller.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
+import 'src/core/theme/appearance_controller.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
 import 'src/features/device_info/data/device_info_service.dart';
 import 'src/features/erp/data/erp_providers.dart';
@@ -40,6 +41,10 @@ Future<void> main() async {
   // (see KioskController._initReaderFromKiosk), so there's no storage-based
   // reader auto-connect at boot anymore.
 
+  // The Appearance color, before the first frame: no blue flash on a kiosk
+  // set to black.
+  await container.read(appearanceControllerProvider.notifier).load();
+
   // Fire-and-forget: start watching OS network status for the indicator.
   unawaited(container.read(connectivityControllerProvider.notifier).start());
 
@@ -65,11 +70,12 @@ class KioskApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(localeControllerProvider);
     final router = ref.watch(appRouterProvider);
+    final accent = ref.watch(appearanceControllerProvider);
     return MaterialApp.router(
       title: 'Kiosk',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(locale: locale),
-      darkTheme: AppTheme.dark(locale: locale),
+      theme: AppTheme.light(locale: locale, accent: accent),
+      darkTheme: AppTheme.dark(locale: locale, accent: accent),
       themeMode: ThemeMode.light,
       locale: locale,
       supportedLocales: supportedAppLocales,
@@ -82,7 +88,11 @@ class KioskApp extends ConsumerWidget {
         final content = child ?? const SizedBox.shrink();
         if (titleScale == 1.0) return content;
         return Theme(
-          data: AppTheme.light(locale: locale, titleScale: titleScale),
+          data: AppTheme.light(
+            locale: locale,
+            titleScale: titleScale,
+            accent: accent,
+          ),
           child: content,
         );
       },

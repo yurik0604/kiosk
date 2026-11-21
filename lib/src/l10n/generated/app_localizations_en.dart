@@ -732,6 +732,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Language applied for this session (resets on restart)';
 
   @override
+  String get preferencesAppearanceSection => 'Appearance';
+
+  @override
+  String get appearancePrimaryColorHelp =>
+      'The primary color of buttons, prices and highlights. Applies right away and is kept on this device.';
+
+  @override
+  String get appearanceColorBlue => 'Blue';
+
+  @override
+  String get appearanceColorBlack => 'Black';
+
+  @override
   String get catalogTitle => 'Catalog';
 
   @override

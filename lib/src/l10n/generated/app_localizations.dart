@@ -1314,6 +1314,30 @@ abstract class AppLocalizations {
   /// **'Language applied for this session (resets on restart)'**
   String get preferencesApplied;
 
+  /// No description provided for @preferencesAppearanceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get preferencesAppearanceSection;
+
+  /// No description provided for @appearancePrimaryColorHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The primary color of buttons, prices and highlights. Applies right away and is kept on this device.'**
+  String get appearancePrimaryColorHelp;
+
+  /// No description provided for @appearanceColorBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get appearanceColorBlue;
+
+  /// No description provided for @appearanceColorBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get appearanceColorBlack;
+
   /// No description provided for @catalogTitle.
   ///
   /// In en, this message translates to:

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'accent_color.dart';
+
 class AppTheme {
   AppTheme._();
 
-  static const Color _seed = Color(0xFF1A1F2E);
-  static const Color _accent = Color(0xFFB8945F);
+  static const Color _gold = Color(0xFFB8945F);
 
   static const Map<String, double> _languageFontScale = {
     'he': 1.18,
@@ -20,10 +21,40 @@ class AppTheme {
   /// on the smallest supported screen.
   static const double _minTitleScale = 0.55;
 
-  static ThemeData light({Locale? locale, double titleScale = 1.0}) =>
-      _build(Brightness.light, locale: locale, titleScale: titleScale);
-  static ThemeData dark({Locale? locale, double titleScale = 1.0}) =>
-      _build(Brightness.dark, locale: locale, titleScale: titleScale);
+  static ThemeData light({
+    Locale? locale,
+    double titleScale = 1.0,
+    AccentColor accent = AccentColor.fallback,
+  }) => _build(
+    Brightness.light,
+    locale: locale,
+    titleScale: titleScale,
+    accent: accent,
+  );
+  static ThemeData dark({
+    Locale? locale,
+    double titleScale = 1.0,
+    AccentColor accent = AccentColor.fallback,
+  }) => _build(
+    Brightness.dark,
+    locale: locale,
+    titleScale: titleScale,
+    accent: accent,
+  );
+
+  /// The color scheme for [accent]: its primary drives buttons, prices and
+  /// highlights; the gold secondary and beige tertiary are the same for all.
+  static ColorScheme colorScheme(Brightness brightness, AccentColor accent) =>
+      ColorScheme.fromSeed(
+        seedColor: accent.seed,
+        dynamicSchemeVariant: accent.variant,
+        brightness: brightness,
+        secondary: _gold,
+        tertiary: const Color(0xFFC9B89E),
+        onPrimary: brightness == Brightness.light
+            ? accent.lightOnPrimary
+            : null,
+      );
 
   /// How much to shrink the display/headline (title) sizes for a screen of
   /// [size]: 1.0 on a full-size kiosk, down to [_minTitleScale] on a compact
@@ -36,13 +67,9 @@ class AppTheme {
     Brightness brightness, {
     Locale? locale,
     double titleScale = 1.0,
+    AccentColor accent = AccentColor.fallback,
   }) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _seed,
-      brightness: brightness,
-      secondary: _accent,
-      tertiary: const Color(0xFFC9B89E),
-    );
+    final scheme = colorScheme(brightness, accent);
     final base = ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
