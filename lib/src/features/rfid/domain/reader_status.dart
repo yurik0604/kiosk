@@ -37,6 +37,21 @@ extension ReaderStatusX on ReaderStatus {
 
   bool get canStop => this == ReaderStatus.reading;
 
+  /// Whether a stop must be sent to be sure the reader's RF is off when the
+  /// cart releases the reader. Deliberately broader than [canStop]: a
+  /// non-fatal error event replaces `reading` with `error` while the ROSpec
+  /// keeps running on the reader, so gating the stop on `reading` left the
+  /// antenna transmitting (solid amber RF port LED). The native stop is
+  /// idempotent, so sending it while already idle is harmless.
+  ///
+  /// Excluded: no transport ([offline], [disconnected]) and [connecting] — a
+  /// (re)connect itself hard-stops any ROSpec left on the reader.
+  bool get shouldSendStop =>
+      this == ReaderStatus.reading ||
+      this == ReaderStatus.error ||
+      this == ReaderStatus.connected ||
+      this == ReaderStatus.idle;
+
   /// Whether the reader is in a terminal non-working state that makes the kiosk
   /// unusable for self-checkout: no transport ([offline]), a failed/crashed
   /// operation ([error]), or a shut-down transport ([disconnected]).

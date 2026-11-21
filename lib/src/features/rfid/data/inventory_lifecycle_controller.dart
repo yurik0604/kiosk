@@ -106,7 +106,9 @@ class InventoryLifecycleController extends Notifier<InventoryLifecycleState> {
 
     final reader = ref.read(rfidReaderControllerProvider.notifier);
     final status = ref.read(rfidReaderControllerProvider).status;
-    if (status.canStop) {
+    // Not `canStop`: after a non-fatal error the status is `error` while the
+    // reader is still inventorying — the stop must go out anyway.
+    if (status.shouldSendStop) {
       reader.stopInventory();
     }
     // Drop any buffered reads so they don't leak into the next screen.

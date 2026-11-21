@@ -172,7 +172,18 @@ class RfidReaderController extends Notifier<RfidReaderState> {
     }
   }
 
-  Future<void> stopInventory() => _reader?.stopInventory() ?? Future.value();
+  /// Stop inventory (native side guarantees RF off). Never throws: callers
+  /// fire-and-forget this on screen exit, so a platform failure is logged
+  /// instead of surfacing as an unhandled async error.
+  Future<void> stopInventory() async {
+    final reader = _reader;
+    if (reader == null) return;
+    try {
+      await reader.stopInventory();
+    } catch (e, st) {
+      AppLogger.instance.w('RFID stopInventory failed', error: e, stackTrace: st);
+    }
+  }
 
   /// Deactivate paid tags by writing [hexWord] into EPC word [wordPointer] of
   /// every EPC in [epcs] (the post-payment "mark sold" pass).

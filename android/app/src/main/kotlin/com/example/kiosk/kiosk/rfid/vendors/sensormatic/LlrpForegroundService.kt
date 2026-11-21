@@ -16,6 +16,7 @@ import com.example.kiosk.kiosk.rfid.DutyCycle
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import com.example.kiosk.kiosk.rfid.TagWriteResult
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Holds the LLRP socket + LTK client across Activity recreation. The Service
@@ -85,13 +86,42 @@ class LlrpForegroundService : Service() {
         return START_STICKY
     }
 
+    /**
+     * The kiosk task was swiped away / cleared. Nobody is left to consume
+     * reads, and this START_STICKY service would otherwise keep the LLRP
+     * session — and possibly a running ROSpec (RF on) — alive. Shut down.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.i(TAG, "Task removed — turning RF off and stopping the service")
+        shutdownClient()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        shutdownClient()
+        executor.shutdown()
+        // Bounded wait so the RF-off/close ladder actually reaches the reader
+        // before the process can be reaped. A healthy link finishes in
+        // milliseconds; a dead one aborts on the first short shutdown timeout.
+        try {
+            if (!executor.awaitTermination(SHUTDOWN_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                Log.w(TAG, "RF-off on destroy did not finish within ${SHUTDOWN_WAIT_MS}ms")
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        super.onDestroy()
+    }
+
+    /** Abort any in-flight connect and hard-close the client (RF off). Idempotent. */
+    private fun shutdownClient() {
+        connectingClient?.cancelConnect()
+        if (executor.isShutdown) return
         executor.execute {
-            try { client?.close() } catch (_: Throwable) { /* ignore */ }
+            try { client?.close() } catch (t: Throwable) { Log.w(TAG, "close: $t") }
             client = null
         }
-        executor.shutdown()
-        super.onDestroy()
     }
 
     private fun handleConnect(config: Map<String, Any?>) {
@@ -136,6 +166,10 @@ class LlrpForegroundService : Service() {
                 updateNotification("Cancelled")
             } catch (t: Throwable) {
                 Log.e(TAG, "LLRP connect failed", t)
+                // The socket may be open (failure after TCP connect, e.g. during
+                // ROSpec setup): hard-close so no half-configured session or spec
+                // is left behind on the reader.
+                try { connectingClient?.close() } catch (_: Throwable) {}
                 connectingClient = null
                 sink?.emitError(t.message ?: t.toString(), code = "CONNECT_FAILED", fatal = true)
                 updateNotification("Connect failed")
@@ -257,6 +291,9 @@ class LlrpForegroundService : Service() {
         private const val TAG = "LlrpService"
         private const val CHANNEL_ID = "rfid_reader"
         private const val NOTIF_ID = 0xF1D
+
+        // Upper bound on how long onDestroy waits for the RF-off ladder.
+        private const val SHUTDOWN_WAIT_MS = 2_500L
 
         private fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

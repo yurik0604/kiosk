@@ -6,18 +6,23 @@ import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import com.example.kiosk.kiosk.rfid.TagWriteResult
 import org.llrp.ltk.generated.enumerations.GetReaderCapabilitiesRequestedData
 import org.llrp.ltk.generated.enumerations.KeepaliveTriggerType
+import org.llrp.ltk.generated.enumerations.ROSpecState
 import org.llrp.ltk.generated.enumerations.StatusCode
 import org.llrp.ltk.generated.messages.ADD_ACCESSSPEC
 import org.llrp.ltk.generated.messages.ADD_ACCESSSPEC_RESPONSE
 import org.llrp.ltk.generated.messages.ADD_ROSPEC
 import org.llrp.ltk.generated.messages.ADD_ROSPEC_RESPONSE
+import org.llrp.ltk.generated.messages.CLOSE_CONNECTION
 import org.llrp.ltk.generated.messages.DELETE_ACCESSSPEC
 import org.llrp.ltk.generated.messages.DELETE_ROSPEC
+import org.llrp.ltk.generated.messages.DELETE_ROSPEC_RESPONSE
 import org.llrp.ltk.generated.messages.DISABLE_ROSPEC
 import org.llrp.ltk.generated.messages.ENABLE_ACCESSSPEC
 import org.llrp.ltk.generated.messages.ENABLE_ROSPEC
 import org.llrp.ltk.generated.messages.GET_READER_CAPABILITIES
 import org.llrp.ltk.generated.messages.GET_READER_CAPABILITIES_RESPONSE
+import org.llrp.ltk.generated.messages.GET_ROSPECS
+import org.llrp.ltk.generated.messages.GET_ROSPECS_RESPONSE
 import org.llrp.ltk.generated.messages.KEEPALIVE
 import org.llrp.ltk.generated.messages.READER_EVENT_NOTIFICATION
 import org.llrp.ltk.generated.messages.RO_ACCESS_REPORT
@@ -46,6 +51,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * LLRP client for the IDX-4000 family. Pure LTK — no vendor extensions.
@@ -54,8 +60,9 @@ import java.util.concurrent.TimeUnit
  *   connect() → opens TCP, configures reader, adds the ROSpec (disabled),
  *               emits CONNECTED, then IDLE.
  *   startInventory() → enables + starts the ROSpec, emits READING.
- *   stopInventory()  → stops + disables the ROSpec, emits IDLE.
- *   close()          → deletes the ROSpec, closes the socket.
+ *   stopInventory()  → hard RF-off (STOP + DISABLE, verified via GET_ROSPECS,
+ *                      escalating to delete-all), emits IDLE when confirmed.
+ *   close()          → hard RF-off + delete all specs, CLOSE_CONNECTION, socket.
  *
  * RO_ACCESS_REPORT batches are forwarded to [sink] as tag events. Duplicate
  * suppression (if requested) is centralised in [ReaderEventSink].
@@ -195,16 +202,119 @@ class LlrpClient(
     }
 
     /**
-     * Best-effort STOP → DISABLE → DELETE to clear a spec left running by a
-     * previous session that never shut down cleanly. STOP/DISABLE target our
-     * known id; DELETE uses id 0 = "all ROSpecs" (LLRP §) so any orphan spec —
-     * even under an unexpected id — is removed. Each send is independent (a
-     * not-found spec errors harmlessly) so one failure does not abort the rest.
+     * Clear any ROSpec/AccessSpec left by a previous session that never shut
+     * down cleanly (app crash, force-stop, Wi-Fi drop). Runs the full
+     * [forceRfOff] ladder with delete-all, so any orphan spec — even under an
+     * unexpected id — is removed and cannot keep an antenna energised.
      */
     private fun clearStaleRoSpec() {
-        try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-        try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-        try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(0) }) } catch (_: Throwable) {}
+        val result = forceRfOff(deleteAll = true)
+        if (result != RfOffResult.CONFIRMED) {
+            Log.w(TAG, "connect: stale-spec cleanup not confirmed ($result)")
+        }
+    }
+
+    /** Outcome of a [forceRfOff] pass. */
+    private enum class RfOffResult {
+        /** The reader confirmed no ROSpec is left enabled (or all were deleted). */
+        CONFIRMED,
+
+        /** The reader answered, but RF-off could not be confirmed. */
+        UNCONFIRMED,
+
+        /** The link is gone (timeout / no session) — nothing could be sent. */
+        LINK_DOWN,
+    }
+
+    /**
+     * Hard RF-off: make sure NO ROSpec is left able to energise an antenna.
+     *
+     * Why STOP_ROSPEC alone is not enough: every inventory ROSpec we build uses
+     * a Periodic start trigger (continuous re-arm / native duty cycle). In the
+     * LLRP ROSpec state machine STOP_ROSPEC only moves Active → Inactive, and an
+     * Inactive spec is still ENABLED — the next periodic trigger restarts it
+     * (~350 ms later) and the RF port LED goes solid amber again. Only
+     * DISABLE_ROSPEC (→ Disabled) or DELETE_ROSPEC keeps RF off.
+     *
+     * Ladder (all sends serialized under [sendLock], so nothing interleaves):
+     *  1. invalidate the host duty loop — a tick that wakes up afterwards sees
+     *     a stale generation inside [sendLock] and never sends START;
+     *  2. STOP + DISABLE our spec (results tolerated: either may legitimately
+     *     error when the spec is already stopped/disabled);
+     *  3. verify with GET_ROSPECS that every spec on the reader is Disabled;
+     *  4. if not verified — a spec is still enabled, the reader can't answer
+     *     GET_ROSPECS, or [deleteAll] was requested — escalate to
+     *     DELETE_ROSPEC(0) + DELETE_ACCESSSPEC(0) (id 0 = all) and re-verify.
+     *
+     * Deleting is safe: [startInventory] always rebuilds the ROSpec via
+     * [ensureRoSpec]. Bypasses the [closed] check so [close] can use it.
+     */
+    private fun forceRfOff(
+        timeoutMs: Long = TRANSACT_TIMEOUT_MS.toLong(),
+        deleteAll: Boolean = false,
+    ): RfOffResult {
+        cancelDutyLoop()
+        return try {
+            synchronized(sendLock) {
+                rawTransact(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }, timeoutMs)
+                rawTransact(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }, timeoutMs)
+                if (!deleteAll && allRoSpecsDisabled(timeoutMs) == true) {
+                    return@synchronized RfOffResult.CONFIRMED
+                }
+
+                if (!deleteAll) Log.w(TAG, "RF-off not confirmed after DISABLE — deleting all specs")
+                val deleteResp = rawTransact(
+                    DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ALL_SPECS_ID) },
+                    timeoutMs,
+                ) as? DELETE_ROSPEC_RESPONSE
+                rawTransact(
+                    DELETE_ACCESSSPEC().apply { accessSpecID = UnsignedInteger(ALL_SPECS_ID) },
+                    timeoutMs,
+                )
+                val deleted =
+                    deleteResp?.getLLRPStatus()?.getStatusCode()?.toInteger() == StatusCode.M_Success
+                // Prefer the reader's own view; fall back to the DELETE status
+                // when it cannot report its ROSpecs.
+                when (allRoSpecsDisabled(timeoutMs)) {
+                    true -> RfOffResult.CONFIRMED
+                    false -> RfOffResult.UNCONFIRMED
+                    null -> if (deleted) RfOffResult.CONFIRMED else RfOffResult.UNCONFIRMED
+                }
+            }
+        } catch (e: TimeoutException) {
+            Log.w(TAG, "RF-off: reader did not answer within ${timeoutMs}ms — link down?")
+            RfOffResult.LINK_DOWN
+        } catch (t: Throwable) {
+            Log.w(TAG, "RF-off: send failed: ${t.message}")
+            RfOffResult.LINK_DOWN
+        }
+    }
+
+    /**
+     * Ask the reader for its ROSpecs (GET_ROSPECS). True when every spec is
+     * Disabled (or none exist), false when one is still enabled (Inactive or
+     * Active — an enabled periodic spec re-arms by itself), null when the
+     * reader could not answer (error status / unsupported).
+     */
+    private fun allRoSpecsDisabled(timeoutMs: Long): Boolean? {
+        val resp = rawTransact(GET_ROSPECS(), timeoutMs) as? GET_ROSPECS_RESPONSE ?: return null
+        val code = resp.getLLRPStatus()?.getStatusCode()?.toInteger()
+        if (code != StatusCode.M_Success) {
+            Log.w(TAG, "GET_ROSPECS not usable (status=$code) — cannot verify RF-off")
+            return null
+        }
+        val enabled = resp.getROSpecList().orEmpty().filter {
+            it.getCurrentState()?.toInteger() != ROSpecState.Disabled
+        }
+        if (enabled.isNotEmpty()) {
+            Log.w(
+                TAG,
+                "ROSpecs still enabled: " + enabled.joinToString {
+                    "id=${it.getROSpecID()} state=${it.getCurrentState()}"
+                },
+            )
+        }
+        return enabled.isEmpty()
     }
 
     /**
@@ -270,11 +380,27 @@ class LlrpClient(
         sink.emitStatus(ReaderEventSink.Status.READING)
     }
 
+    /**
+     * Stop inventory with a guaranteed RF-off (see [forceRfOff]). Idempotent —
+     * safe to call when already stopped. Emits IDLE only when the reader
+     * confirmed the antennas are off; otherwise surfaces a non-fatal error so
+     * the UI does not claim the reader is idle while it may still transmit.
+     */
     fun stopInventory() {
-        cancelDutyLoop()
-        try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-        try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-        sink.emitStatus(ReaderEventSink.Status.IDLE)
+        if (closed) return
+        when (val result = forceRfOff()) {
+            RfOffResult.CONFIRMED -> sink.emitStatus(ReaderEventSink.Status.IDLE)
+            RfOffResult.UNCONFIRMED -> sink.emitError(
+                "Reader did not confirm RF off — an antenna may still be transmitting.",
+                code = "RF_STOP_UNCONFIRMED",
+                fatal = false,
+            )
+            RfOffResult.LINK_DOWN -> sink.emitError(
+                "Reader did not respond to stop ($result) — check the connection.",
+                code = "RF_STOP_LINK_DOWN",
+                fatal = false,
+            )
+        }
     }
 
     private fun enableAndStart() {
@@ -306,10 +432,8 @@ class LlrpClient(
         val caps = capabilities ?: throw IllegalStateException("Not connected")
         val results = ArrayList<TagWriteResult>(epcs.size)
 
-        // Pause inventory: cancel any duty loop and stop/disable the read ROSpec.
-        cancelDutyLoop()
-        try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-        try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        // Pause inventory: cancel any duty loop and hard-stop the read ROSpec.
+        forceRfOff()
 
         // Install a plain continuous ROSpec (no EPC filter — we target per-EPC via
         // the AccessSpec) so the reader singulates the target tag and runs the op.
@@ -338,8 +462,8 @@ class LlrpClient(
         } finally {
             // Leave the reader stopped + ROSpec rebuilt to its normal (filtered)
             // inventory shape so a subsequent startInventory() behaves normally.
-            try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-            try { send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+            // The write ROSpec is periodic too, so a plain STOP would re-arm it.
+            forceRfOff()
             try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
             try { addRoSpec(caps, dutyCycle = null) } catch (_: Throwable) {}
             sink.emitStatus(ReaderEventSink.Status.IDLE)
@@ -460,7 +584,12 @@ class LlrpClient(
         // no read of the new window can slip through against the stale set.
         if (duty.rereadOnCycle) sink.resetDedup()
         try {
-            enableAndStart()
+            // Re-check the generation INSIDE sendLock: a stop that ran while
+            // this tick waited for the lock has already bumped it, and a late
+            // START here would switch RF back on right after the stop.
+            synchronized(sendLock) {
+                if (isDutyCurrent(gen)) enableAndStart()
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "duty read start failed: ${t.message}")
         }
@@ -511,16 +640,28 @@ class LlrpClient(
         }
     }
 
+    /**
+     * Hard shutdown: RF off, every spec deleted, LLRP CLOSE_CONNECTION, then
+     * the socket. Setting [closed] first rejects new public commands and kills
+     * duty ticks; the cleanup itself goes through [rawTransact] (which ignores
+     * [closed]) — previously the cleanup used [send], which threw on the
+     * just-set flag, so NO stop ever reached the reader and the antenna kept
+     * transmitting after disconnect.
+     *
+     * Uses a short per-message timeout so a dead link can't stall shutdown;
+     * the ladder aborts on the first timeout (the next [connect] cleans up via
+     * [clearStaleRoSpec]).
+     */
     fun close() {
         if (closed) return
-        cancelDutyLoop()
         closed = true
-        try {
-            send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
-            send(DISABLE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
-            send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) })
-        } catch (_: Throwable) {
-            // best-effort cleanup
+        val result = forceRfOff(SHUTDOWN_TRANSACT_TIMEOUT_MS, deleteAll = true)
+        if (result != RfOffResult.CONFIRMED) {
+            Log.w(TAG, "close: RF-off not confirmed ($result)")
+        }
+        if (result != RfOffResult.LINK_DOWN) {
+            // Graceful LLRP goodbye; the reader answers and drops the session.
+            try { rawTransact(CLOSE_CONNECTION(), SHUTDOWN_TRANSACT_TIMEOUT_MS) } catch (_: Throwable) {}
         }
         try { connector.disconnect() } catch (_: Throwable) {}
         sink.emitStatus(ReaderEventSink.Status.OFFLINE)
@@ -786,10 +927,16 @@ class LlrpClient(
 
     private fun send(msg: LLRPMessage): LLRPMessage? {
         if (closed) throw IllegalStateException("Client closed")
-        return synchronized(sendLock) {
-            connector.transact(msg, TRANSACT_TIMEOUT_MS.toLong())
-        }
+        return rawTransact(msg, TRANSACT_TIMEOUT_MS.toLong())
     }
+
+    /**
+     * Transact WITHOUT the [closed] check — only for the RF-off / shutdown path,
+     * which must still reach the reader while [close] is tearing down. Throws
+     * [TimeoutException] when the reader doesn't answer in [timeoutMs].
+     */
+    private fun rawTransact(msg: LLRPMessage, timeoutMs: Long): LLRPMessage? =
+        synchronized(sendLock) { connector.transact(msg, timeoutMs) }
 
     // --- LLRPEndpoint callbacks (LTK invokes these on its own thread) ----
 
@@ -869,6 +1016,13 @@ class LlrpClient(
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val TRANSACT_TIMEOUT_MS = 8_000
         private const val KEEPALIVE_MS = 10_000L
+
+        /** LLRP id 0 = "all ROSpecs" / "all AccessSpecs" for DELETE_*. */
+        private const val ALL_SPECS_ID = 0L
+
+        // Per-message timeout during close(): a healthy LAN reader answers in
+        // milliseconds; a dead link must not stall shutdown for 8 s per message.
+        private const val SHUTDOWN_TRANSACT_TIMEOUT_MS = 1_500L
 
         // Per-EPC window to wait for a write OpSpec result before giving up and
         // marking the tag "not found" (it must singulate within this time).
