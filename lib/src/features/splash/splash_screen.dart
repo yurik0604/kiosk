@@ -143,7 +143,7 @@ class _LogoMark extends StatelessWidget {
         ],
       ),
       child: const Icon(
-        Icons.point_of_sale_rounded,
+        KioskTokens.brandIcon,
         size: 88,
         color: Colors.white,
       ),

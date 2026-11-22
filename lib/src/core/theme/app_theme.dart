@@ -213,6 +213,9 @@ class KioskTokens {
   static const Duration motionMedium = Duration(milliseconds: 360);
   static const Duration motionSlow = Duration(milliseconds: 600);
 
+  /// The app's mark: on the splash screen and in the home screen's top bar.
+  static const IconData brandIcon = Icons.storefront_rounded;
+
   /// Neutral grey behind an item photo: shows while it loads, around a photo
   /// that doesn't fill its box, and behind the fallback icon when there is
   /// none. Deliberately untinted — the theme's containers carry the seed's

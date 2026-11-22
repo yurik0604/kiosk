@@ -263,7 +263,7 @@ class _TopBar extends ConsumerWidget {
             borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
           ),
           child: Icon(
-            Icons.point_of_sale_rounded,
+            KioskTokens.brandIcon,
             color: scheme.onPrimaryContainer,
             size: 32,
           ),
