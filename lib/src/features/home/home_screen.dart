@@ -232,12 +232,8 @@ class _TopBar extends ConsumerWidget {
 
   final VoidCallback onOpenMenu;
 
-  /// Size for the status glyphs (internet / catalog / reader / printer). Larger
-  /// than Flutter's 24px default so they read clearly from kiosk distance.
-  static const double _statusIconSize = 32;
-
-  /// The hamburger sits slightly larger than the status glyphs so it stands out
-  /// as the primary tappable control in the row.
+  /// The hamburger is the only tappable control in the row, so it keeps a
+  /// comfortable size while the staff-only status glyphs stay small.
   static const double _menuIconSize = 36;
 
   @override
@@ -300,50 +296,40 @@ class _TopBar extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Internet status: color-coded to backend reachability.
-            Tooltip(
-              message: internetStatus.isOnline ? l10n.online : l10n.offline,
-              child: Icon(
-                internetStatus.isOnline
-                    ? Icons.cloud_done_rounded
-                    : Icons.cloud_off_rounded,
-                size: _statusIconSize,
-                color: _internetColor(internetStatus, scheme),
-              ),
-            ),
-            // Catalog sync status: ALWAYS shown. Before a group/catalog is
-            // initialized there is no status yet, so it renders gray; once a
-            // group is set the color reflects the real sync state.
-            const SizedBox(width: KioskTokens.spaceM),
-            Tooltip(
-              message: _catalogTooltip(catalog, l10n),
-              child: Icon(
-                _catalogIcon(catalog),
-                size: _statusIconSize,
-                color: _catalogColor(catalog, scheme),
-              ),
-            ),
-            const SizedBox(width: KioskTokens.spaceM),
-            // Reader status: the icon is color-coded to the RFID reader state.
-            Tooltip(
-              message: readerStatus.isConnected ? l10n.online : l10n.offline,
-              child: Icon(
-                Icons.sensors_rounded,
-                size: _statusIconSize,
-                color: _statusColor(readerStatus, scheme),
-              ),
-            ),
-            const SizedBox(width: KioskTokens.spaceM),
-            // Printer status: color-coded to the receipt-printer state. Reflects
-            // both the lifecycle status and the last hardware snapshot (paper /
-            // cover / error), so a jam or empty roll shows red here too.
-            Tooltip(
-              message: _printerTooltip(printerState, l10n),
-              child: Icon(
-                Icons.print_rounded,
-                size: _statusIconSize,
-                color: _printerColor(printerState, scheme),
-              ),
+            // Staff-only health indicators (internet / catalog / reader /
+            // printer). Kept deliberately small and grouped in a quiet pill so
+            // they don't compete with customer-facing content; color carries
+            // the state and the tooltip (long-press) carries the detail.
+            _StatusCluster(
+              items: [
+                _StatusGlyph(
+                  icon: internetStatus.isOnline
+                      ? Icons.cloud_done_rounded
+                      : Icons.cloud_off_rounded,
+                  color: _internetColor(internetStatus, scheme),
+                  tooltip: internetStatus.isOnline ? l10n.online : l10n.offline,
+                ),
+                // ALWAYS shown: gray until a group/catalog is initialized.
+                _StatusGlyph(
+                  icon: _catalogIcon(catalog),
+                  color: _catalogColor(catalog, scheme),
+                  tooltip: _catalogTooltip(catalog, l10n),
+                ),
+                _StatusGlyph(
+                  icon: Icons.sensors_rounded,
+                  color: _statusColor(readerStatus, scheme),
+                  tooltip: readerStatus.isConnected
+                      ? l10n.online
+                      : l10n.offline,
+                ),
+                // Reflects lifecycle + last hardware snapshot (paper / cover /
+                // error), so a jam or empty roll shows red here too.
+                _StatusGlyph(
+                  icon: Icons.print_rounded,
+                  color: _printerColor(printerState, scheme),
+                  tooltip: _printerTooltip(printerState, l10n),
+                ),
+              ],
             ),
             const SizedBox(width: KioskTokens.spaceS),
             Tooltip(
@@ -462,6 +448,57 @@ class _TopBar extends ConsumerWidget {
     if (_catalogNeverSynced(c)) return l10n.catalogPressSyncToStart;
     if (c.needsSync) return l10n.catalogStatusUpdateAvailable;
     return l10n.catalogStatusUpToDate;
+  }
+}
+
+/// Compact, low-contrast container for the staff-only status glyphs.
+class _StatusCluster extends StatelessWidget {
+  const _StatusCluster({required this.items});
+
+  final List<_StatusGlyph> items;
+
+  static const double _gap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: _gap,
+          children: items,
+        ),
+      ),
+    );
+  }
+}
+
+/// A single small, color-coded status icon with a tooltip for staff.
+class _StatusGlyph extends StatelessWidget {
+  const _StatusGlyph({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+
+  static const double _size = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Icon(icon, size: _size, color: color),
+    );
   }
 }
 
