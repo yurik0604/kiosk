@@ -32,6 +32,8 @@
   "backToHome": "חזרה למסך הבית",
   "simulateScan": "סריקה לדוגמה",
   "total": "סה״כ",
+  "totalToPay": "סה״כ לתשלום",
+  "piecesSuffix": "יח׳",
   "subtotal": "מחיר מקורי",
   "youSaved": "חסכת {amount}",
   "@youSaved": {
@@ -113,7 +115,6 @@
   "finishDemo": "סיום (הדגמה)",
   "paymentComingSoon": "שילוב תשלומים בקרוב",
   "paymentSelectMethods": "בחרו אמצעי תשלום",
-  "paymentSplitHint": "הקישו על אמצעי תשלום כדי להזין סכום. ניתן לשלב מספר אמצעים.",
   "paymentMethodCreditCard": "כרטיס אשראי",
   "paymentMethodGiftCard": "כרטיס מתנה",
   "paymentMethodCreditCardSubtitle": "Visa, Mastercard, American Express · הצמדה או הכנסה",

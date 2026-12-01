@@ -101,6 +101,12 @@ class AppLocalizationsHe extends AppLocalizations {
   String get total => 'סה״כ';
 
   @override
+  String get totalToPay => 'סה״כ לתשלום';
+
+  @override
+  String get piecesSuffix => 'יח׳';
+
+  @override
   String get subtotal => 'מחיר מקורי';
 
   @override
@@ -261,10 +267,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get paymentSelectMethods => 'בחרו אמצעי תשלום';
-
-  @override
-  String get paymentSplitHint =>
-      'הקישו על אמצעי תשלום כדי להזין סכום. ניתן לשלב מספר אמצעים.';
 
   @override
   String get paymentMethodCreditCard => 'כרטיס אשראי';

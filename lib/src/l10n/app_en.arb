@@ -32,6 +32,8 @@
   "backToHome": "Back to home",
   "simulateScan": "Simulate Scan",
   "total": "Total",
+  "totalToPay": "Total to pay",
+  "piecesSuffix": "pcs",
   "subtotal": "Subtotal",
   "youSaved": "You saved {amount}",
   "@youSaved": {
@@ -113,7 +115,6 @@
   "finishDemo": "Finish (demo)",
   "paymentComingSoon": "Payment integration coming next",
   "paymentSelectMethods": "Select payment methods",
-  "paymentSplitHint": "Tap a method to assign an amount. You can combine several.",
   "paymentMethodCreditCard": "Credit card",
   "paymentMethodGiftCard": "Gift card",
   "paymentMethodCreditCardSubtitle": "Visa, Mastercard, American Express · Tap or insert",

@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../core/format/currency.dart';
+import '../../core/format/percent.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/cancel_session_dialog.dart';
@@ -11,7 +14,6 @@ import '../../core/widgets/idle_timeout_detector.dart';
 import '../../core/widgets/idle_warning_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../core/logging/app_logger.dart';
-import '../catalog/domain/catalog_item_display.dart';
 import '../detacher/data/detach_controller.dart';
 import '../erp/data/erp_catalog_source.dart';
 import '../erp/data/erp_providers.dart';
@@ -83,8 +85,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         .toList(growable: false);
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    final fmt = NumberFormat.simpleCurrency(
-      locale: Localizations.localeOf(context).toString(),
+    // Same symbol-first, always-LTR money format as the cart (₪1,115.00).
+    final fmt = CurrencyFormat.of(
+      Localizations.localeOf(context).toString(),
       name: 'ILS',
     );
 
@@ -121,13 +124,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Header(l10n: l10n, itemCount: session.itemCount),
+                  _Header(l10n: l10n),
                   const SizedBox(height: KioskTokens.spaceL),
                   _TotalsCard(
                     total: session.total,
+                    subtotal: session.subtotalBeforeMemberDiscount,
+                    discountPct: session.memberDiscountPct,
                     allocated: payment.allocated,
                     remaining: remaining,
                     items: session.items,
+                    itemCount: session.itemCount,
                     fmt: fmt,
                   ),
                   const SizedBox(height: KioskTokens.spaceXXL),
@@ -138,23 +144,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       color: scheme.onSurface.withValues(alpha: 0.72),
                     ),
                   ),
-                  const SizedBox(height: KioskTokens.spaceXS),
-                  Text(
-                    l10n.paymentSplitHint,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: KioskTokens.spaceM),
                   Expanded(
                     child: GridView.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: KioskTokens.spaceM,
-                            crossAxisSpacing: KioskTokens.spaceM,
-                            childAspectRatio: 1.05,
-                          ),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        // Up to three methods per row; with fewer, each
+                        // card is wider and its content grows with it.
+                        crossAxisCount: methods.length.clamp(2, 3),
+                        mainAxisSpacing: KioskTokens.spaceM,
+                        crossAxisSpacing: KioskTokens.spaceM,
+                        childAspectRatio: 1.05,
+                      ),
                       itemCount: methods.length,
                       itemBuilder: (_, index) {
                         final method = methods[index];
@@ -181,9 +181,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.l10n, required this.itemCount});
+  const _Header({required this.l10n});
   final AppLocalizations l10n;
-  final int itemCount;
 
   @override
   Widget build(BuildContext context) {
@@ -203,32 +202,6 @@ class _Header extends StatelessWidget {
             height: 1.0,
           ),
         ),
-        const Spacer(),
-        // Items-count badge, moved up from the totals card.
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: KioskTokens.spaceM,
-            vertical: KioskTokens.spaceS,
-          ),
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.shopping_bag_rounded, color: scheme.primary, size: 28),
-              const SizedBox(width: KioskTokens.spaceS),
-              Text(
-                l10n.itemsCount(itemCount),
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -237,17 +210,28 @@ class _Header extends StatelessWidget {
 class _TotalsCard extends StatelessWidget {
   const _TotalsCard({
     required this.total,
+    required this.subtotal,
+    required this.discountPct,
     required this.allocated,
     required this.remaining,
     required this.items,
+    required this.itemCount,
     required this.fmt,
   });
 
   final double total;
+
+  /// Price before the member discount; shown struck through above [total]
+  /// when a discount applies.
+  final double subtotal;
+
+  /// Member discount percentage, for the discount line's label.
+  final double discountPct;
   final double allocated;
   final double remaining;
   final List<CartItem> items;
-  final NumberFormat fmt;
+  final int itemCount;
+  final CurrencyFormat fmt;
 
   static const int _maxThumbs = 4;
 
@@ -258,6 +242,8 @@ class _TotalsCard extends StatelessWidget {
     final progress = total <= 0 ? 0.0 : (allocated / total).clamp(0.0, 1.0);
     final fullyPaid = remaining < 0.005 && total > 0;
     final hasAllocation = allocated > 0.005;
+    final hasDiscount = subtotal - total > 0.005;
+    final textTheme = Theme.of(context).textTheme;
 
     final onCard = scheme.onSurface;
     final muted = scheme.onSurfaceVariant;
@@ -285,23 +271,60 @@ class _TotalsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.total.toUpperCase(),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          // Receipt layout, border to border: with a member discount, the
+          // original price and the discount as small labelled lines; then the
+          // "Total to pay" title and the big final price on one row. Labels
+          // and title share the start border, amounts the end border. The item
+          // count lives in the cart preview below.
+          if (hasDiscount) ...[
+            _PriceLine(
+              label: l10n.subtotal,
+              amount: fmt.format(subtotal),
               color: muted,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.0,
+              strikethrough: true,
             ),
-          ),
-          const SizedBox(height: KioskTokens.spaceS),
-          Text(
-            fmt.format(total),
-            style: Theme.of(context).textTheme.displayLarge?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1.8,
-              height: 1.0,
+            const SizedBox(height: KioskTokens.spaceXS),
+            _PriceLine(
+              label: l10n.memberDiscountLineLabel(formatPercent(discountPct)),
+              amount: fmt.format(subtotal - total, signed: true),
+              color: scheme.error,
             ),
+            const SizedBox(height: KioskTokens.spaceS),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.totalToPay,
+                  style: textTheme.displayMedium?.copyWith(
+                    color: muted,
+                    fontWeight: FontWeight.w900,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: KioskTokens.spaceM),
+              // Shrinks rather than overflows for very large totals.
+              Flexible(
+                flex: 2,
+                child: Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Currency.amount(
+                      fmt.format(total),
+                      style: textTheme.displayLarge?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w800,
+                        height: 1.0,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           if (items.isNotEmpty) ...[
             const SizedBox(height: KioskTokens.spaceL),
@@ -309,6 +332,7 @@ class _TotalsCard extends StatelessWidget {
             const SizedBox(height: KioskTokens.spaceM),
             _CartPreview(
               items: items,
+              itemCount: itemCount,
               maxThumbs: _maxThumbs,
               onCard: onCard,
               muted: muted,
@@ -333,7 +357,7 @@ class _TotalsCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
+                      Currency.amount(
                         fmt.format(allocated),
                         style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(
@@ -359,7 +383,7 @@ class _TotalsCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    Currency.amount(
                       fmt.format(fullyPaid ? allocated : remaining),
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(
@@ -390,15 +414,65 @@ class _TotalsCard extends StatelessWidget {
   }
 }
 
+/// One small labelled price line on the payment card: the label at the start
+/// border (in line with the "Total to pay" title), the amount at the end
+/// border.
+class _PriceLine extends StatelessWidget {
+  const _PriceLine({
+    required this.label,
+    required this.amount,
+    required this.color,
+    this.strikethrough = false,
+  });
+
+  final String label;
+  final String amount;
+  final Color color;
+  final bool strikethrough;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    // Border to border: the label at the start border, in line with the
+    // "Total to pay" title below it; the amount at the end border.
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: textTheme.titleMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: KioskTokens.spaceM),
+        Currency.amount(
+          amount,
+          style: textTheme.titleLarge?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+            decoration: strikethrough ? TextDecoration.lineThrough : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _CartPreview extends StatelessWidget {
   const _CartPreview({
     required this.items,
+    required this.itemCount,
     required this.maxThumbs,
     required this.onCard,
     required this.muted,
   });
 
   final List<CartItem> items;
+  final int itemCount;
   final int maxThumbs;
   final Color onCard;
   final Color muted;
@@ -413,61 +487,84 @@ class _CartPreview extends StatelessWidget {
         thumbSize +
         (shown.length - 1).clamp(0, maxThumbs) * (thumbSize - overlap);
 
-    final names = items.take(3).map((i) => i.item.name).join(' · ');
-
     return Row(
       children: [
-        SizedBox(
-          width: stackWidth + (overflow > 0 ? thumbSize - overlap : 0),
-          height: thumbSize,
-          child: Stack(
-            children: [
-              for (var i = 0; i < shown.length; i++)
-                PositionedDirectional(
-                  start: i * (thumbSize - overlap),
-                  child: _Thumb(item: shown[i], size: thumbSize),
-                ),
-              if (overflow > 0)
-                PositionedDirectional(
-                  start: shown.length * (thumbSize - overlap),
-                  child: Container(
-                    width: thumbSize,
-                    height: thumbSize,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.10),
-                      border: Border.all(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHigh,
-                        width: 2,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '+$overflow',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        // The item count at the start border: the number, big, with a small
+        // "pcs" suffix on the same baseline.
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              '$itemCount',
+              maxLines: 1,
+              style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                color: onCard,
+                fontWeight: FontWeight.w800,
+                height: 1.0,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: KioskTokens.spaceXS),
+            Text(
+              AppLocalizations.of(context).piecesSuffix,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
         const SizedBox(width: KioskTokens.spaceM),
+        // The thumbnails take the remaining room, pushed to the end border.
         Expanded(
-          child: Text(
-            names,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: muted, height: 1.3),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SizedBox(
+              width: stackWidth + (overflow > 0 ? thumbSize - overlap : 0),
+              height: thumbSize,
+              child: Stack(
+                children: [
+                  for (var i = 0; i < shown.length; i++)
+                    PositionedDirectional(
+                      start: i * (thumbSize - overlap),
+                      child: _Thumb(item: shown[i], size: thumbSize),
+                    ),
+                  if (overflow > 0)
+                    PositionedDirectional(
+                      start: shown.length * (thumbSize - overlap),
+                      child: Container(
+                        width: thumbSize,
+                        height: thumbSize,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.10),
+                          border: Border.all(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHigh,
+                            width: 2,
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '+$overflow',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16,
+                              ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ],
@@ -475,6 +572,9 @@ class _CartPreview extends StatelessWidget {
   }
 }
 
+/// A cart-preview thumbnail: the product photo, or — when there is none or it
+/// fails to load — the same grey placeholder tile the cart uses, with a camera
+/// icon.
 class _Thumb extends StatelessWidget {
   const _Thumb({required this.item, required this.size});
 
@@ -483,33 +583,31 @@ class _Thumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = item.item.imgUrl.isNotEmpty;
-    Color fallback;
-    try {
-      final hex = item.item.colorHex.replaceFirst('#', '');
-      fallback = hex.length == 6
-          ? Color(int.parse('FF$hex', radix: 16))
-          : Theme.of(context).colorScheme.tertiary;
-    } catch (_) {
-      fallback = Theme.of(context).colorScheme.tertiary;
-    }
-    final radius = BorderRadius.circular(size / 4);
+    final imageUrl = item.item.imgUrl;
+    final placeholder = Center(
+      child: Icon(
+        Icons.photo_camera_rounded,
+        size: size * 0.45,
+        color: KioskTokens.imagePlaceholderIcon,
+      ),
+    );
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(borderRadius: radius, color: fallback),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size / 4),
+        color: KioskTokens.imagePlaceholder,
+      ),
       clipBehavior: Clip.antiAlias,
-      child: hasImage
-          ? Image.network(
-              item.item.imgUrl,
+      child: imageUrl.isEmpty
+          ? placeholder
+          : Image.network(
+              imageUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return const SizedBox.shrink();
-              },
-            )
-          : null,
+              errorBuilder: (_, _, _) => placeholder,
+              loadingBuilder: (context, child, progress) =>
+                  progress == null ? child : const SizedBox.shrink(),
+            ),
     );
   }
 }
@@ -526,23 +624,41 @@ class _PaymentMethodTile extends ConsumerWidget {
   final PaymentMethod method;
   final double amount;
   final double total;
-  final NumberFormat fmt;
+  final CurrencyFormat fmt;
   final AppLocalizations l10n;
 
-  /// Fixed icon-circle diameter, identical across every payment card.
-  static const double _iconSize = 112;
+  static const double _subtitleLineHeight = 1.3;
 
-  /// Height reserved for a two-line subtitle (fontSize 18 × height 1.3),
-  /// so single-line subtitles occupy the same space and cards stay aligned.
-  static const double _subtitleHeight = 48;
+  /// Content sizes as a share of the card's width, so the card's content
+  /// follows the card: bigger when two cards share a row, smaller with three,
+  /// and proportional to the screen either way. Clamped so text stays readable
+  /// on a narrow card and doesn't balloon on a wide one.
+  static double _iconSizeFor(double w) => (w * 0.30).clamp(56.0, 160.0);
+  static double _titleSizeFor(double w) => (w * 0.085).clamp(16.0, 44.0);
+  static double _subtitleSizeFor(double w) => (w * 0.048).clamp(13.0, 22.0);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _buildCard(context, ref, constraints.maxWidth),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, WidgetRef ref, double width) {
     final scheme = Theme.of(context).colorScheme;
+    final iconSize = _iconSizeFor(width);
+    final subtitleFontSize = _subtitleSizeFor(width);
+    final spacing = width * 0.04;
+    // Reserve two subtitle lines so single-line subtitles occupy the same
+    // space and titles/icons stay aligned across cards.
+    final subtitleHeight = subtitleFontSize * _subtitleLineHeight * 2 + 2;
     final isActive = amount > 0.005;
     final canStartPayment = total > 0.005;
 
-    final borderRadius = BorderRadius.circular(KioskTokens.radiusLarge);
+    final borderRadius = BorderRadius.circular(
+      math.min(KioskTokens.radiusLarge, width * 0.08),
+    );
 
     final cardColor = isActive ? scheme.primary : Colors.white;
     final iconBg = isActive
@@ -599,7 +715,7 @@ class _PaymentMethodTile extends ConsumerWidget {
                 )
               : null,
           child: Padding(
-            padding: const EdgeInsets.all(KioskTokens.spaceS),
+            padding: EdgeInsets.all(spacing),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -608,22 +724,22 @@ class _PaymentMethodTile extends ConsumerWidget {
                 // Fixed-size icon so every card's icon is identical, regardless
                 // of how many lines the subtitle wraps to.
                 SizedBox(
-                  width: _iconSize,
-                  height: _iconSize,
+                  width: iconSize,
+                  height: iconSize,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       Container(
-                        width: _iconSize,
-                        height: _iconSize,
+                        width: iconSize,
+                        height: iconSize,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: iconBg,
                         ),
                       ),
                       Container(
-                        width: _iconSize * 0.72,
-                        height: _iconSize * 0.72,
+                        width: iconSize * 0.72,
+                        height: iconSize * 0.72,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: isActive
@@ -633,13 +749,13 @@ class _PaymentMethodTile extends ConsumerWidget {
                       ),
                       Icon(
                         method.icon,
-                        size: _iconSize * 0.52,
+                        size: iconSize * 0.52,
                         color: iconColor,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: KioskTokens.spaceM),
+                SizedBox(height: spacing),
                 Text(
                   method.label(l10n),
                   maxLines: 1,
@@ -649,24 +765,24 @@ class _PaymentMethodTile extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                     color: titleColor,
                     letterSpacing: -0.4,
-                    fontSize: 34,
+                    fontSize: _titleSizeFor(width),
                   ),
                 ),
                 const SizedBox(height: 4),
-                // Reserve a fixed 2-line height so single-line subtitles occupy
-                // the same space and titles/icons stay aligned across cards.
                 SizedBox(
-                  height: _subtitleHeight,
+                  height: subtitleHeight,
                   child: Text(
                     isActive ? fmt.format(amount) : method.subtitle(l10n),
+                    // A money amount stays LTR so RTL can't move its ₪.
+                    textDirection: isActive ? TextDirection.ltr : null,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: subtitleColor,
                       fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                      fontSize: 18,
-                      height: 1.3,
+                      fontSize: subtitleFontSize,
+                      height: _subtitleLineHeight,
                     ),
                   ),
                 ),

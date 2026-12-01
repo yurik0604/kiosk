@@ -104,6 +104,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get total => 'المجموع';
 
   @override
+  String get totalToPay => 'المبلغ المستحق للدفع';
+
+  @override
+  String get piecesSuffix => 'قطع';
+
+  @override
   String get subtotal => 'السعر الأصلي';
 
   @override
@@ -272,10 +278,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paymentSelectMethods => 'اختر طرق الدفع';
-
-  @override
-  String get paymentSplitHint =>
-      'اضغط على طريقة لتحديد المبلغ. يمكنك الجمع بين عدة طرق.';
 
   @override
   String get paymentMethodCreditCard => 'بطاقة ائتمان';

@@ -32,6 +32,8 @@
   "backToHome": "На главный экран",
   "simulateScan": "Имитация сканирования",
   "total": "Итого",
+  "totalToPay": "Итого к оплате",
+  "piecesSuffix": "шт.",
   "subtotal": "Без скидки",
   "youSaved": "Вы экономите {amount}",
   "@youSaved": {
@@ -113,7 +115,6 @@
   "finishDemo": "Завершить (демо)",
   "paymentComingSoon": "Интеграция оплаты скоро",
   "paymentSelectMethods": "Выберите способы оплаты",
-  "paymentSplitHint": "Нажмите на способ, чтобы указать сумму. Можно комбинировать.",
   "paymentMethodCreditCard": "Кредитная карта",
   "paymentMethodGiftCard": "Подарочная карта",
   "paymentMethodCreditCardSubtitle": "Visa, Mastercard, American Express · бесконтактно или чип",

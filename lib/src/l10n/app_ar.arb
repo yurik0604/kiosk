@@ -32,6 +32,8 @@
   "backToHome": "العودة إلى الصفحة الرئيسية",
   "simulateScan": "محاكاة مسح",
   "total": "المجموع",
+  "totalToPay": "المبلغ المستحق للدفع",
+  "piecesSuffix": "قطع",
   "subtotal": "السعر الأصلي",
   "youSaved": "وفّرت {amount}",
   "@youSaved": {
@@ -113,7 +115,6 @@
   "finishDemo": "إنهاء (تجريبي)",
   "paymentComingSoon": "تكامل الدفع قريباً",
   "paymentSelectMethods": "اختر طرق الدفع",
-  "paymentSplitHint": "اضغط على طريقة لتحديد المبلغ. يمكنك الجمع بين عدة طرق.",
   "paymentMethodCreditCard": "بطاقة ائتمان",
   "paymentMethodGiftCard": "بطاقة هدية",
   "paymentMethodCreditCardSubtitle": "Visa, Mastercard, American Express · تقريب أو إدخال",

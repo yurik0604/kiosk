@@ -100,6 +100,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get total => 'Total';
 
   @override
+  String get totalToPay => 'Total to pay';
+
+  @override
+  String get piecesSuffix => 'pcs';
+
+  @override
   String get subtotal => 'Subtotal';
 
   @override
@@ -258,10 +264,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paymentSelectMethods => 'Select payment methods';
-
-  @override
-  String get paymentSplitHint =>
-      'Tap a method to assign an amount. You can combine several.';
 
   @override
   String get paymentMethodCreditCard => 'Credit card';

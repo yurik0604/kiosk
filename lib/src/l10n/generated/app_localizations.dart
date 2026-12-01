@@ -264,6 +264,18 @@ abstract class AppLocalizations {
   /// **'Total'**
   String get total;
 
+  /// No description provided for @totalToPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Total to pay'**
+  String get totalToPay;
+
+  /// No description provided for @piecesSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'pcs'**
+  String get piecesSuffix;
+
   /// No description provided for @subtotal.
   ///
   /// In en, this message translates to:
@@ -509,12 +521,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select payment methods'**
   String get paymentSelectMethods;
-
-  /// No description provided for @paymentSplitHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap a method to assign an amount. You can combine several.'**
-  String get paymentSplitHint;
 
   /// No description provided for @paymentMethodCreditCard.
   ///

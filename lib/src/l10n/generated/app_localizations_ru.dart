@@ -102,6 +102,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get total => 'Итого';
 
   @override
+  String get totalToPay => 'Итого к оплате';
+
+  @override
+  String get piecesSuffix => 'шт.';
+
+  @override
   String get subtotal => 'Без скидки';
 
   @override
@@ -266,10 +272,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get paymentSelectMethods => 'Выберите способы оплаты';
-
-  @override
-  String get paymentSplitHint =>
-      'Нажмите на способ, чтобы указать сумму. Можно комбинировать.';
 
   @override
   String get paymentMethodCreditCard => 'Кредитная карта';
