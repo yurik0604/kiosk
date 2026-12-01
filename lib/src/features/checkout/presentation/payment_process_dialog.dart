@@ -334,7 +334,6 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           key: const ValueKey('receipt-failed'),
           l10n: l10n,
           failed: choice.delivery,
-          message: txn.message,
           paused: _promptOpen,
           onRetry: () =>
               _startDelivery(txn, choice.includeExchangeSlip, choice.delivery),
@@ -2186,7 +2185,6 @@ class _ReceiptFailedStage extends StatefulWidget {
     super.key,
     required this.l10n,
     required this.failed,
-    required this.message,
     required this.paused,
     required this.onRetry,
     required this.onSwitch,
@@ -2199,9 +2197,6 @@ class _ReceiptFailedStage extends StatefulWidget {
 
   /// The delivery that failed.
   final ReceiptDelivery failed;
-
-  /// Why it failed (shown small, for staff).
-  final String? message;
 
   final bool paused;
   final VoidCallback onRetry;
@@ -2264,7 +2259,6 @@ class _ReceiptFailedStageState extends State<_ReceiptFailedStage> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final printFailed = widget.failed == ReceiptDelivery.print;
-    final message = widget.message;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2301,16 +2295,6 @@ class _ReceiptFailedStageState extends State<_ReceiptFailedStage> {
             color: scheme.onSurfaceVariant,
           ),
         ),
-        if (message != null && message.isNotEmpty) ...[
-          const SizedBox(height: KioskTokens.spaceXS),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-            ),
-          ),
-        ],
         const SizedBox(height: KioskTokens.spaceL),
         Row(
           children: [
