@@ -79,6 +79,9 @@ class LlrpClient(
     private val connector = LLRPConnector(this, host, port)
     @Volatile private var closed = false
 
+    /** The reader accepted the LLRP session (set right after the TCP connect). */
+    @Volatile private var sessionOpen = false
+
     /**
      * Antenna bitmask (bit 0 = antenna 1) derived from the ENABLED antennas.
      *
@@ -164,6 +167,7 @@ class LlrpClient(
     fun connect() {
         try {
             connector.connect(CONNECT_TIMEOUT_MS.toLong())
+            sessionOpen = true
         } catch (e: LLRPConnectionAttemptFailedException) {
             // A concurrent cancelConnect() disconnects the MINA session, which
             // surfaces here as a failed attempt. Treat that as a clean cancel
@@ -322,8 +326,15 @@ class LlrpClient(
      * session unblocks the connector's timeout wait immediately, so a bad host/
      * IP no longer forces the caller to sit through the full connect timeout.
      * Safe to call before, during, or after [connect].
+     *
+     * Only while still dialling: once the reader has accepted the session the
+     * setup is left to finish, and the caller's queued [close] ends it with a
+     * proper CLOSE_CONNECTION. Cutting the socket mid-setup leaves the reader
+     * holding a dead session that refuses every later connect
+     * (`A_Client_Initiated_Connection_Already_Exists`).
      */
     fun cancelConnect() {
+        if (sessionOpen) return
         closed = true
         try { connector.disconnect() } catch (_: Throwable) {}
     }

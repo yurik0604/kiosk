@@ -43,6 +43,12 @@ final rfidReaderRegistryProvider = Provider<RfidReaderRegistry>(
   (_) => const RfidReaderRegistry(),
 );
 
+/// How long a connect may stay [ReaderStatus.connecting] before a new config
+/// replaces it anyway (see `RfidReaderController._awaitConnectSettled`).
+final readerConnectSettleTimeoutProvider = Provider<Duration>(
+  (_) => const Duration(seconds: 20),
+);
+
 final rfidReaderControllerProvider =
     NotifierProvider<RfidReaderController, RfidReaderState>(
   RfidReaderController.new,
@@ -59,6 +65,9 @@ class RfidReaderController extends Notifier<RfidReaderState> {
   final StreamController<ReaderEvent> _eventBus = StreamController.broadcast();
 
   Stream<ReaderEvent> get events => _eventBus.stream;
+
+  /// Config applies run one at a time (see [_serialized]).
+  Future<void> _applyQueue = Future<void>.value();
 
   @override
   RfidReaderState build() {
@@ -80,15 +89,29 @@ class RfidReaderController extends Notifier<RfidReaderState> {
   ///
   /// No-op (skips connecting) when the server config has no host, so an
   /// unconfigured kiosk doesn't dial a blank address.
-  Future<void> initFromServer(ReaderConfig config) async {
+  ///
+  /// Boot applies the cached kiosk first and the freshly fetched one right
+  /// after; when both carry the same reader config the connection made for
+  /// the first is kept rather than torn down and redialled.
+  Future<void> initFromServer(ReaderConfig config) => _serialized(() async {
     if (config.host.isEmpty) {
-      AppLogger.instance
-          .i('RFID: server rfid_config has no host; loading without connect');
+      AppLogger.instance.i(
+        'RFID: server rfid_config has no host; loading without connect',
+      );
       await _swapReader(config);
       return;
     }
-    await applyConfig(config, connect: true);
-  }
+    final status = state.status;
+    if (_reader != null &&
+        state.config == config &&
+        (status.isConnected || status == ReaderStatus.connecting)) {
+      AppLogger.instance.i(
+        'RFID: server rfid_config unchanged; keeping the connection',
+      );
+      return;
+    }
+    await _applyConfig(config, connect: true);
+  });
 
   /// Apply [config] to the active reader for the current runtime only, then
   /// optionally connect.
@@ -97,10 +120,44 @@ class RfidReaderController extends Notifier<RfidReaderState> {
   /// in-memory state and swaps the active reader, but does NOT persist anywhere:
   /// after a restart the config is re-loaded from the server (see
   /// [initFromServer]), overriding these local changes.
-  Future<void> applyConfig(ReaderConfig config, {bool connect = true}) async {
+  Future<void> applyConfig(ReaderConfig config, {bool connect = true}) =>
+      _serialized(() => _applyConfig(config, connect: connect));
+
+  Future<void> _applyConfig(
+    ReaderConfig config, {
+    required bool connect,
+  }) async {
+    await _awaitConnectSettled();
     await _swapReader(config);
     if (connect) {
       await _connectInternal(config);
+    }
+  }
+
+  /// Run [op] after every earlier config apply has finished, so two applies
+  /// never interleave (each swaps the reader out from under the other).
+  Future<void> _serialized(Future<void> Function() op) {
+    final run = _applyQueue.then((_) => op());
+    _applyQueue = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  /// Wait (bounded by [readerConnectSettleTimeoutProvider]) until an in-flight
+  /// connect has finished — connected or failed.
+  ///
+  /// The native connect returns before the reader is set up. Tearing the
+  /// reader down mid-setup leaves it holding a dead LLRP session, and it then
+  /// refuses every new connect (`A_Client_Initiated_Connection_Already_Exists`)
+  /// until that session times out or the reader reboots.
+  Future<void> _awaitConnectSettled() async {
+    const step = Duration(milliseconds: 100);
+    final limit = ref.read(readerConnectSettleTimeoutProvider);
+    for (
+      var waited = Duration.zero;
+      state.status == ReaderStatus.connecting && waited < limit;
+      waited += step
+    ) {
+      await Future<void>.delayed(step);
     }
   }
 

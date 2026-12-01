@@ -104,4 +104,41 @@ class ReaderConfig {
         'singulation': singulation.toChannelMap(),
         'deactivation': deactivation.toChannelMap(),
       };
+
+  /// Value equality, so an unchanged config can be recognized (and an existing
+  /// connection kept) when the same settings are applied again.
+  @override
+  bool operator ==(Object other) =>
+      other is ReaderConfig &&
+      other.vendor == vendor &&
+      other.host == host &&
+      other.port == port &&
+      _antennasEqual(other.antennas, antennas) &&
+      other.preventDuplicates == preventDuplicates &&
+      other.cartActivation == cartActivation &&
+      other.epcFilter == epcFilter &&
+      other.singulation == singulation &&
+      other.deactivation == deactivation;
+
+  @override
+  int get hashCode => Object.hash(
+        vendor,
+        host,
+        port,
+        Object.hashAllUnordered(
+          antennas.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+        preventDuplicates,
+        cartActivation,
+        epcFilter,
+        singulation,
+        deactivation,
+      );
+
+  static bool _antennasEqual(
+    Map<int, AntennaSettings> a,
+    Map<int, AntennaSettings> b,
+  ) =>
+      a.length == b.length &&
+      a.entries.every((e) => b[e.key] == e.value);
 }
