@@ -403,6 +403,17 @@ class _ScanIndicator extends ConsumerStatefulWidget {
 
 class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
     with TickerProviderStateMixin {
+  /// Outer box, sized to contain the largest pulse ring.
+  static const double _boxSize = 64;
+
+  /// The solid status badge.
+  static const double _badgeSize = 40;
+  static const double _iconSize = 22;
+
+  /// How far the pulse rings / tag-read flash grow beyond the badge.
+  static const double _pulseGrowth = 20;
+  static const double _flashGrowth = 16;
+
   late final AnimationController _pulseController = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1500),
@@ -467,7 +478,7 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
           ring: const Color(0xFF2E7D32),
           bg: const Color(0xFFC8E6C9),
           fg: const Color(0xFF1B5E20),
-          icon: Icons.nfc_rounded,
+          icon: Icons.sensors_rounded,
         );
       case ReaderStatus.connected:
       case ReaderStatus.idle:
@@ -475,7 +486,7 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
           ring: scheme.primary,
           bg: scheme.primaryContainer,
           fg: scheme.onPrimaryContainer,
-          icon: Icons.nfc_rounded,
+          icon: Icons.sensors_rounded,
         );
       case ReaderStatus.connecting:
         return (
@@ -497,7 +508,7 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
           ring: scheme.outline,
           bg: scheme.surfaceContainerHigh,
           fg: scheme.onSurfaceVariant,
-          icon: Icons.nfc_rounded,
+          icon: Icons.sensors_off_rounded,
         );
     }
   }
@@ -516,8 +527,8 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
     return Tooltip(
       message: _tooltipFor(status),
       child: SizedBox(
-        width: 96,
-        height: 96,
+        width: _boxSize,
+        height: _boxSize,
         child: AnimatedBuilder(
           animation: Listenable.merge([
             _pulseController,
@@ -536,8 +547,12 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
                       0.6,
                     ),
                     child: Container(
-                      width: 56 + ((_pulseController.value + i / 3) % 1) * 32,
-                      height: 56 + ((_pulseController.value + i / 3) % 1) * 32,
+                      width:
+                          _badgeSize +
+                          ((_pulseController.value + i / 3) % 1) * _pulseGrowth,
+                      height:
+                          _badgeSize +
+                          ((_pulseController.value + i / 3) % 1) * _pulseGrowth,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(color: visuals.ring, width: 2),
@@ -546,8 +561,8 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
                   ),
               if (_flashController.value > 0)
                 Container(
-                  width: 56 + _flashController.value * 24,
-                  height: 56 + _flashController.value * 24,
+                  width: _badgeSize + _flashController.value * _flashGrowth,
+                  height: _badgeSize + _flashController.value * _flashGrowth,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: visuals.ring.withValues(
@@ -556,15 +571,15 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
                   ),
                 ),
               Container(
-                width: 56,
-                height: 56,
+                width: _badgeSize,
+                height: _badgeSize,
                 decoration: BoxDecoration(
                   color: visuals.bg,
                   shape: BoxShape.circle,
                 ),
                 child: Transform.rotate(
                   angle: isConnecting ? _spinController.value * 2 * 3.1416 : 0,
-                  child: Icon(visuals.icon, color: visuals.fg, size: 28),
+                  child: Icon(visuals.icon, color: visuals.fg, size: _iconSize),
                 ),
               ),
             ],
