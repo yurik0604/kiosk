@@ -12,8 +12,16 @@ import '../data/session_controller.dart';
 import '../domain/cart_item.dart';
 import 'product_details_sheet.dart';
 
-const double _kCardMinHeight = 176;
+const double _kCardMinHeight = 144;
 const double _kImageWidth = 160;
+
+/// The product name is the card's headline: a step above the theme's
+/// headlineMedium (which also sets the price), so it reads first.
+const double _kNameScale = 1.15;
+
+/// The barcode is reference detail, kept small so it doesn't compete with the
+/// name or price.
+const double _kBarcodeFontSize = 13;
 
 class ProductCard extends StatelessWidget {
   const ProductCard({
@@ -84,6 +92,9 @@ class ProductCard extends StatelessWidget {
             // Positioned — so a tall/portrait photo can't stretch the card
             // (Positioned children contribute no intrinsic size).
             child: Stack(
+              // Center the content vertically when it is shorter than the
+              // min height, instead of leaving the slack below it.
+              alignment: AlignmentDirectional.centerStart,
               children: [
                 PositionedDirectional(
                   top: 0,
@@ -149,6 +160,7 @@ class _ProductBody extends StatelessWidget {
       ],
     );
 
+    final nameStyle = Theme.of(context).textTheme.headlineMedium;
     final barcodeText = product.barcode;
     final barcode = Semantics(
       label: l10n.barcodeLabel(barcodeText),
@@ -156,17 +168,18 @@ class _ProductBody extends StatelessWidget {
         children: [
           Icon(
             Icons.qr_code_2_rounded,
-            size: 20,
+            size: 16,
             color: scheme.onSurfaceVariant,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           Flexible(
             child: Text(
               barcodeText,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
+                fontSize: _kBarcodeFontSize,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                letterSpacing: 0.6,
+                letterSpacing: 0.4,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -203,7 +216,8 @@ class _ProductBody extends StatelessWidget {
         // cut with an ellipsis when too long.
         Text(
           product.name,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+          style: nameStyle?.copyWith(
+            fontSize: (nameStyle.fontSize ?? 28) * _kNameScale,
             fontWeight: FontWeight.w600,
             color: Theme.of(
               context,
