@@ -9,6 +9,8 @@ import '../../../core/logging/app_logger.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../auth/data/secure_storage.dart';
 import '../../catalog/data/catalog_sync_controller.dart';
+import '../../detacher/data/detacher_registry.dart';
+import '../../detacher/data/detacher_warm_up.dart';
 import '../../group/data/group_controller.dart';
 import '../../printer/data/printer_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
@@ -52,6 +54,8 @@ class KioskController extends Notifier<KioskStateData> {
     }
 
     final slug = auth.user?.tenantSlug;
+    _detacherPrep = null;
+    _detacherPrepKey = null;
 
     // Restore the cache first so a momentary network blip doesn't lock a device
     // that was already provisioned. A fresh fetch still runs and wins.
@@ -154,13 +158,64 @@ class KioskController extends Notifier<KioskStateData> {
   void _initReaderFromKiosk(Kiosk kiosk) {
     final readerConfig = kiosk.rfidConfig.toReaderConfig();
     unawaited(
-      ref
-          .read(rfidReaderControllerProvider.notifier)
-          .initFromServer(readerConfig)
+      _detacherPrepFor(kiosk)
+          .then(
+            (_) => ref
+                .read(rfidReaderControllerProvider.notifier)
+                .initFromServer(readerConfig),
+          )
           .catchError((Object e, StackTrace st) {
         _log.w('KioskController: reader init from rfid_config failed: $e');
       }),
     );
+  }
+
+  /// The detacher preparation of this boot — shared by the cached and the
+  /// fetched kiosk, which both start the reader.
+  Future<void>? _detacherPrep;
+
+  /// The reader and detacher settings [_detacherPrep] runs for.
+  String? _detacherPrepKey;
+
+  /// Bumped when the settings change, so an older preparation stops retrying.
+  int _detacherPrepGeneration = 0;
+
+  /// The detacher preparation for [kiosk]'s settings: the running one when
+  /// they are unchanged (the cached and the fetched kiosk usually agree),
+  /// otherwise a new one — e.g. the reader moved to a new address.
+  Future<void> _detacherPrepFor(Kiosk kiosk) {
+    final rfid = kiosk.rfidConfig;
+    final key = '${rfid.vendor}|${rfid.ip}|${rfid.detacher}';
+    final running = _detacherPrep;
+    if (running != null && key == _detacherPrepKey) return running;
+    _detacherPrepKey = key;
+    final generation = ++_detacherPrepGeneration;
+    return _detacherPrep = _prepareDetacher(
+      kiosk,
+      isCancelled: () => generation != _detacherPrepGeneration,
+    );
+  }
+
+  /// Before the kiosk takes the reader, for a detacher that drives the reader
+  /// itself: end a session left open and warm the detacher up (see
+  /// [warmUpDetacher]), waiting for a reader that is still booting. Never
+  /// throws.
+  Future<void> _prepareDetacher(
+    Kiosk kiosk, {
+    required bool Function() isCancelled,
+  }) async {
+    final detacher = DetacherSelection.select(
+      kiosk.rfidConfig,
+      posId: kiosk.name,
+    ).detacher;
+    if (detacher == null) return;
+    try {
+      if (detacher.needsReaderHandover) {
+        await warmUpDetacher(detacher, isCancelled: isCancelled);
+      }
+    } finally {
+      detacher.dispose();
+    }
   }
 
   /// (Re)configure the receipt printer from the kiosk's server `printer_config`.

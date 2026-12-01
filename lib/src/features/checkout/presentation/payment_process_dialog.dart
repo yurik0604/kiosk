@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/phone_entry_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_item_display.dart';
+import '../../detacher/data/detach_controller.dart';
+import '../../detacher/presentation/detach_items_stage.dart';
 import '../../group/data/group_controller.dart';
 import '../../group/domain/display_currency.dart';
 import '../../kiosk/data/kiosk_controller.dart';
@@ -80,6 +83,20 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
   /// until every paid tag is deactivated.
   bool _deactivating = false;
 
+  /// True once the sale (and any tag deactivation) is done and we've handed off
+  /// to the detach step — the last one. While set, the dialog renders the
+  /// detach stage and stays open until the shopper has detached the paid
+  /// hard-tagged items (or ends the step).
+  bool _detaching = false;
+
+  /// The shopper's receipt choice, kept so a failed delivery can be retried
+  /// (or switched to the other delivery) with the same exchange-slip option.
+  ({bool includeExchangeSlip, ReceiptDelivery delivery})? _receiptChoice;
+
+  /// A phone prompt (SMS confirm / entry) is open over the dialog — the
+  /// receipt-failed countdown pauses meanwhile.
+  bool _promptOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -88,12 +105,23 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         _started = true;
         // Write-ahead: persist a pending transaction the instant payment starts,
         // so a crash mid-payment leaves a recoverable record.
-        ref.read(checkoutTransactionControllerProvider).begin();
+        _beginAttempt();
         ref
             .read(paymentProcessControllerProvider.notifier)
             .chargeCard(widget.amount);
       }
     });
+  }
+
+  /// Kiosk receipt number of the current attempt — the detach session's
+  /// reference.
+  String? _saleReference;
+
+  /// Write-ahead a pending record for a new charge attempt.
+  void _beginAttempt() {
+    final checkoutTxn = ref.read(checkoutTransactionControllerProvider);
+    checkoutTxn.begin();
+    _saleReference = checkoutTxn.activeReceiptNumber;
   }
 
   @override
@@ -167,6 +195,16 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           prev?.phase != DeactivationPhase.done &&
           next.phase == DeactivationPhase.done) {
         HapticFeedback.mediumImpact();
+        _continueToDetach();
+      }
+    });
+
+    // The detach step is the last one: once it's done, close the modal.
+    ref.listen<DetachState>(detachControllerProvider, (prev, next) {
+      if (_detaching &&
+          prev?.phase != DetachPhase.done &&
+          next.phase == DetachPhase.done) {
+        HapticFeedback.mediumImpact();
         _closeDialog();
       }
     });
@@ -196,7 +234,9 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
                 children: [...previousChildren, ?currentChild],
               );
             },
-            child: _deactivating
+            child: _detaching
+                ? const DetachItemsStage(key: ValueKey('detach'))
+                : _deactivating
                 ? TagDeactivationStage(
                     key: const ValueKey('deactivation'),
                     onDone: _closeDialog,
@@ -273,7 +313,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             // retry is a new attempt: write-ahead a fresh pending record, or a
             // successful retry would never be recorded (nor posted to the ERP).
             _approvedRecorded = false;
-            ref.read(checkoutTransactionControllerProvider).begin();
+            _beginAttempt();
             ref
                 .read(paymentProcessControllerProvider.notifier)
                 .chargeCard(widget.amount);
@@ -283,15 +323,46 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             Navigator.of(context).pop(false);
           },
         );
+      case PaymentTransactionStatus.receiptFailed:
+        final choice =
+            _receiptChoice ??
+            (includeExchangeSlip: false, delivery: ReceiptDelivery.print);
+        final other = choice.delivery == ReceiptDelivery.print
+            ? ReceiptDelivery.sms
+            : ReceiptDelivery.print;
+        return _ReceiptFailedStage(
+          key: const ValueKey('receipt-failed'),
+          l10n: l10n,
+          failed: choice.delivery,
+          message: txn.message,
+          paused: _promptOpen,
+          onRetry: () =>
+              _startDelivery(txn, choice.includeExchangeSlip, choice.delivery),
+          onSwitch: () =>
+              _startDelivery(txn, choice.includeExchangeSlip, other),
+          onContinue: _continueWithoutReceipt,
+        );
       case PaymentTransactionStatus.completed:
         return const SizedBox.shrink(key: ValueKey('completed'));
     }
   }
 
+  /// After a failed delivery: complete the sale without a receipt, then
+  /// finalize the transaction recording that none was given.
+  void _continueWithoutReceipt() {
+    ref.read(paymentProcessControllerProvider.notifier).skipReceipt();
+    ref
+        .read(checkoutTransactionControllerProvider)
+        .finalize(
+          delivery: TxnReceiptDelivery.none,
+          exchangeSlipPrinted: false,
+        );
+  }
+
   /// Called when the sale reaches `completed` (receipt delivered). If this kiosk
   /// deactivates tags and the basket has tag-backed lines, hand off to the
   /// deactivation stage and START the pass; the dialog stays open until the
-  /// shopper acknowledges. Otherwise close immediately as before.
+  /// shopper acknowledges. Otherwise go straight on to the detach step.
   void _onSaleCompleted() {
     final deactivation = ref.read(deactivationControllerProvider.notifier);
     if (deactivation.isApplicable) {
@@ -299,13 +370,37 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       // Fire-and-forget: the stage watches the controller for progress.
       deactivation.run();
     } else {
-      _closeDialog();
+      _continueToDetach();
     }
   }
 
-  /// Close the payment modal, signalling success to the caller.
+  /// The last post-sale step: if this kiosk has a detacher and the basket has
+  /// tagged items, hand off to the detach stage and START the session (it
+  /// closes the modal when done). Otherwise close now.
+  void _continueToDetach() {
+    if (!mounted) return;
+    final detach = ref.read(detachControllerProvider.notifier);
+    if (!detach.isApplicable) {
+      _closeDialog();
+      return;
+    }
+    setState(() {
+      _deactivating = false;
+      _detaching = true;
+    });
+    // Fire-and-forget: the stage watches the controller for progress.
+    detach.start(reference: _saleReference ?? 'kiosk-sale');
+  }
+
+  /// Close the payment modal, signalling success to the caller. Anything
+  /// still open over it (e.g. the unpaid-tag popup) closes first, so the pop
+  /// always lands on this modal.
   void _closeDialog() {
-    if (mounted) Navigator.of(context).pop(true);
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    final self = ModalRoute.of(context);
+    if (self != null) navigator.popUntil((route) => route == self);
+    navigator.pop(true);
   }
 
   /// Tail of the post-payment handler chain: resolves the delivery target
@@ -321,27 +416,19 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     String? phone = shopper.effectivePhone;
 
     if (delivery == ReceiptDelivery.sms) {
-      if (phone != null) {
-        // A number is already on file (member or guest) — confirm it before
-        // sending, letting the shopper switch to a different one.
-        final confirmed = await showSmsConfirmDialog(context, phone: phone);
-        if (confirmed == null || confirmed.isEmpty) {
-          // Backed out — stay on the receipt-choice step.
-          return;
-        }
-        ref.read(currentShopperProvider.notifier).setPhone(confirmed);
-        phone = confirmed;
-      } else {
-        // SMS chosen but no phone captured earlier — ask for it now.
-        final entered = await showPhoneEntryDialog(context);
-        if (entered == null || entered.isEmpty) {
-          // Cancelled phone entry — stay on the receipt-choice step.
-          return;
-        }
-        ref.read(currentShopperProvider.notifier).setPhone(entered);
-        phone = entered;
+      setState(() => _promptOpen = true);
+      try {
+        phone = await _confirmSmsPhone(phone);
+      } finally {
+        if (mounted) setState(() => _promptOpen = false);
       }
+      // Backed out — stay on the current step.
+      if (phone == null) return;
     }
+    _receiptChoice = (
+      includeExchangeSlip: includeExchangeSlip,
+      delivery: delivery,
+    );
 
     final receipt = _buildReceipt(txn, isExchangeSlip: false);
     final job = ReceiptJob(
@@ -355,9 +442,11 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       txnUuid: ref.read(checkoutTransactionControllerProvider).activeUuid,
     );
 
-    await ref
+    final delivered = await ref
         .read(paymentProcessControllerProvider.notifier)
         .deliverReceipt(job, delivery: delivery);
+    // Failed: the receipt-failed stage takes over (retry / switch / skip).
+    if (!delivered) return;
 
     // Delivery finished — finalize the transaction: mark completed and enqueue
     // the sync outbox rows atomically with the persisted sale.
@@ -370,6 +459,24 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           exchangeSlipPrinted: includeExchangeSlip,
           smsPhone: delivery == ReceiptDelivery.sms ? phone : null,
         );
+  }
+
+  /// The phone to text the receipt to: confirms the number on file (letting
+  /// the shopper change it), or asks for one. Null when the shopper backs out.
+  Future<String?> _confirmSmsPhone(String? phone) async {
+    if (phone != null) {
+      // A number is already on file (member or guest) — confirm it before
+      // sending, letting the shopper switch to a different one.
+      final confirmed = await showSmsConfirmDialog(context, phone: phone);
+      if (confirmed == null || confirmed.isEmpty) return null;
+      ref.read(currentShopperProvider.notifier).setPhone(confirmed);
+      return confirmed;
+    }
+    // SMS chosen but no phone captured earlier — ask for it now.
+    final entered = await showPhoneEntryDialog(context);
+    if (entered == null || entered.isEmpty) return null;
+    ref.read(currentShopperProvider.notifier).setPhone(entered);
+    return entered;
   }
 
   /// Assembles a [ReceiptDocument] from the live session cart and the kiosk's
@@ -1655,6 +1762,183 @@ class _ErrorStage extends StatelessWidget {
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// The receipt couldn't be printed / sent. The payment went through, so the
+/// shopper is never stuck here: they can try again, get the receipt the other
+/// way, or continue without it — which also happens on its own after
+/// [autoContinueAfter], so an abandoned kiosk recovers. The countdown is held
+/// while a phone prompt is open over the dialog ([paused]).
+class _ReceiptFailedStage extends StatefulWidget {
+  const _ReceiptFailedStage({
+    super.key,
+    required this.l10n,
+    required this.failed,
+    required this.message,
+    required this.paused,
+    required this.onRetry,
+    required this.onSwitch,
+    required this.onContinue,
+  });
+
+  static const autoContinueAfter = Duration(seconds: 45);
+
+  final AppLocalizations l10n;
+
+  /// The delivery that failed.
+  final ReceiptDelivery failed;
+
+  /// Why it failed (shown small, for staff).
+  final String? message;
+
+  final bool paused;
+  final VoidCallback onRetry;
+
+  /// Use the other delivery (SMS ↔ print).
+  final VoidCallback onSwitch;
+  final VoidCallback onContinue;
+
+  @override
+  State<_ReceiptFailedStage> createState() => _ReceiptFailedStageState();
+}
+
+class _ReceiptFailedStageState extends State<_ReceiptFailedStage> {
+  Timer? _timer;
+  late int _secondsLeft;
+
+  @override
+  void initState() {
+    super.initState();
+    _restartCountdown();
+  }
+
+  @override
+  void didUpdateWidget(_ReceiptFailedStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.paused != widget.paused) _restartCountdown();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// Start the countdown from the top (held while [paused]).
+  void _restartCountdown() {
+    _timer?.cancel();
+    _secondsLeft = _ReceiptFailedStage.autoContinueAfter.inSeconds;
+    if (widget.paused) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        widget.onContinue();
+      } else {
+        setState(() => _secondsLeft--);
+      }
+    });
+  }
+
+  /// Stop the countdown, then run [action] (the stage leaves on success).
+  void _act(VoidCallback action) {
+    _timer?.cancel();
+    HapticFeedback.selectionClick();
+    action();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final printFailed = widget.failed == ReceiptDelivery.print;
+    final message = widget.message;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 132,
+          height: 132,
+          decoration: BoxDecoration(
+            color: scheme.errorContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            printFailed
+                ? Icons.print_disabled_rounded
+                : Icons.sms_failed_rounded,
+            size: 68,
+            color: scheme.onErrorContainer,
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceL),
+        Text(
+          printFailed
+              ? l10n.receiptPrintFailedTitle
+              : l10n.receiptSmsFailedTitle,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceS),
+        Text(
+          l10n.receiptFailedBody,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        if (message != null && message.isNotEmpty) ...[
+          const SizedBox(height: KioskTokens.spaceXS),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
+            ),
+          ),
+        ],
+        const SizedBox(height: KioskTokens.spaceL),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _act(widget.onRetry),
+                child: Text(l10n.receiptRetry),
+              ),
+            ),
+            const SizedBox(width: KioskTokens.spaceS),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => _act(widget.onSwitch),
+                child: Text(
+                  printFailed
+                      ? l10n.receiptSendSmsInstead
+                      : l10n.receiptPrintInstead,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: KioskTokens.spaceS),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => _act(widget.onContinue),
+            child: Text(l10n.receiptContinueWithout),
+          ),
+        ),
+        if (!widget.paused)
+          Text(
+            l10n.receiptAutoContinue(_secondsLeft),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }

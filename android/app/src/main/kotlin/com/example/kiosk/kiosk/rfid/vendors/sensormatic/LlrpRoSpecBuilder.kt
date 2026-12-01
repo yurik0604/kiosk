@@ -400,15 +400,64 @@ object LlrpRoSpecBuilder {
         dataHexWord: String,
     ): org.llrp.ltk.generated.messages.ADD_ACCESSSPEC {
         val epc = targetEpcHex.trim()
-        // Target-tag match: EPC bank (MB=01), compare the full EPC starting at bit
-        // 32 (after the 16-bit CRC + 16-bit PC), exact match via an all-ones mask.
-        val target = org.llrp.ltk.generated.parameters.C1G2TargetTag().apply {
+        // Target-tag match: the full EPC starting at bit 32 (after the 16-bit
+        // CRC + 16-bit PC), exact match via an all-ones mask.
+        return writeAccessSpec(
+            accessSpecId = accessSpecId,
+            roSpecId = roSpecId,
+            target = epcBankTarget(EPC_CONTENT_BIT_OFFSET, epc),
+            wordPointer = wordPointer,
+            dataHexWord = dataHexWord,
+            operationCount = 1, // fire once, then auto-disable
+        )
+    }
+
+    /**
+     * Build an AccessSpec that rewrites EPC-bank word [wordPointer] to
+     * [dataHexWord] on EVERY tag whose current value of that word is
+     * [matchHexWord] — all of them within one inventory pass, in parallel.
+     *
+     * No operation-count limit: the spec stays armed for the whole pass. A
+     * rewritten tag no longer carries [matchHexWord], so it is not rewritten
+     * twice.
+     */
+    fun buildRewriteAccessSpec(
+        accessSpecId: Long,
+        roSpecId: Long,
+        wordPointer: Int,
+        matchHexWord: String,
+        dataHexWord: String,
+    ): org.llrp.ltk.generated.messages.ADD_ACCESSSPEC = writeAccessSpec(
+        accessSpecId = accessSpecId,
+        roSpecId = roSpecId,
+        target = epcBankTarget(wordPointer * 16, pad4(matchHexWord)),
+        wordPointer = wordPointer,
+        dataHexWord = dataHexWord,
+        operationCount = null,
+    )
+
+    /** Match EPC-bank bits from [bitPointer] against [dataHex] (all-ones mask). */
+    private fun epcBankTarget(bitPointer: Int, dataHex: String) =
+        org.llrp.ltk.generated.parameters.C1G2TargetTag().apply {
             setMB(TwoBitField().apply { set(1) }) // bank 01 = EPC
             match = Bit(true)
-            pointer = UnsignedShort(EPC_CONTENT_BIT_OFFSET)
-            tagMask = BitArray_HEX("F".repeat(epc.length))
-            tagData = BitArray_HEX(epc)
+            pointer = UnsignedShort(bitPointer)
+            tagMask = BitArray_HEX("F".repeat(dataHex.length))
+            tagData = BitArray_HEX(dataHex)
         }
+
+    /**
+     * A disabled AccessSpec writing [dataHexWord] into EPC-bank word
+     * [wordPointer] of tags matching [target]. [operationCount] null = no limit.
+     */
+    private fun writeAccessSpec(
+        accessSpecId: Long,
+        roSpecId: Long,
+        target: org.llrp.ltk.generated.parameters.C1G2TargetTag,
+        wordPointer: Int,
+        dataHexWord: String,
+        operationCount: Int?,
+    ): org.llrp.ltk.generated.messages.ADD_ACCESSSPEC {
         val tagSpec = org.llrp.ltk.generated.parameters.C1G2TagSpec().apply {
             addToC1G2TargetTagList(target)
         }
@@ -426,9 +475,13 @@ object LlrpRoSpecBuilder {
         val stopTrigger = org.llrp.ltk.generated.parameters.AccessSpecStopTrigger().apply {
             accessSpecStopTrigger =
                 org.llrp.ltk.generated.enumerations.AccessSpecStopTriggerType(
-                    org.llrp.ltk.generated.enumerations.AccessSpecStopTriggerType.Operation_Count,
+                    if (operationCount != null) {
+                        org.llrp.ltk.generated.enumerations.AccessSpecStopTriggerType.Operation_Count
+                    } else {
+                        org.llrp.ltk.generated.enumerations.AccessSpecStopTriggerType.Null
+                    },
                 )
-            operationCountValue = UnsignedShort(1) // fire once, then auto-disable
+            operationCountValue = UnsignedShort(operationCount ?: 0)
         }
         val spec = org.llrp.ltk.generated.parameters.AccessSpec().apply {
             accessSpecID = UnsignedInteger(accessSpecId)

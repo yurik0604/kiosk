@@ -106,7 +106,12 @@ class ReaderEventSink {
         )
     }
 
-    fun emitError(message: String, code: String? = null, fatal: Boolean = false) {
+    /** The outcome of one tag in a bulk rewrite, as it happens. */
+    fun emitWriteResult(result: TagWriteResult) {
+        send(result.toMap() + ("type" to "write"))
+    }
+
+        fun emitError(message: String, code: String? = null, fatal: Boolean = false) {
         send(
             mapOf(
                 "type" to "error",

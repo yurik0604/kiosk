@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Build
 import android.os.IBinder
 import com.example.kiosk.kiosk.rfid.DutyCycle
+import com.example.kiosk.kiosk.rfid.EpcWordRewrite
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import com.example.kiosk.kiosk.rfid.TagWriteResult
 import com.example.kiosk.kiosk.rfid.VendorDriver
@@ -89,6 +90,17 @@ class SensormaticIdx4000Driver(
     ) {
         val b = binder ?: throw IllegalStateException("Reader not connected")
         b.writeEpc(epcs, hexWord, wordPointer, onDone)
+    }
+
+    override fun rewriteEpcWords(
+        rewrites: List<EpcWordRewrite>,
+        wordPointer: Int,
+        expected: Set<String>,
+        windowMs: Long,
+        onDone: (List<TagWriteResult>) -> Unit,
+    ) {
+        val b = binder ?: throw IllegalStateException("Reader not connected")
+        b.rewriteEpcWords(rewrites, wordPointer, expected, windowMs, onDone)
     }
 
     override fun dispose() {

@@ -6,6 +6,7 @@ import 'package:logger/logger.dart';
 
 import '../domain/payment_transaction.dart';
 import '../../erp/data/erp_providers.dart';
+import '../../printer/data/receipt_printer.dart';
 import 'receipt_delivery_service.dart';
 
 final Logger _log = Logger(
@@ -205,32 +206,70 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
     );
   }
 
+  /// Longest a print / SMS delivery may take before it counts as failed, so a
+  /// missing or hung printer never leaves the shopper on the printing screen.
+  static const receiptTimeout = Duration(seconds: 20);
+
   /// Runs the chosen delivery: shows the matching in-flight status
   /// (printingReceipt / sendingSms), awaits the delivery service, then
   /// completes. This is the tail of the post-payment handler chain — the point
   /// where the receipt (and optional exchange slip) is actually produced.
-  Future<void> deliverReceipt(
+  ///
+  /// A delivery that fails or exceeds [receiptTimeout] moves to
+  /// [PaymentTransactionStatus.receiptFailed] instead of completing; from there
+  /// it may be run again (same or other delivery) or skipped with
+  /// [skipReceipt]. Returns whether the receipt was delivered.
+  Future<bool> deliverReceipt(
     ReceiptJob job, {
     required ReceiptDelivery delivery,
   }) async {
-    // Guard: only valid once payment is approved / while choosing.
-    if (!state.isChoosingReceipt && !state.isApproved) return;
+    // Guard: only valid once payment is approved / while choosing, or to retry
+    // a failed delivery.
+    if (!state.isChoosingReceipt &&
+        !state.isApproved &&
+        !state.isReceiptFailed) {
+      return false;
+    }
 
     final service = ref.read(receiptDeliveryServiceProvider);
-    switch (delivery) {
-      case ReceiptDelivery.print:
+    try {
+      switch (delivery) {
+        case ReceiptDelivery.print:
+          state = state.copyWith(
+            status: PaymentTransactionStatus.printingReceipt,
+          );
+          await service.printDocuments(job).timeout(receiptTimeout);
+        case ReceiptDelivery.sms:
+          state = state.copyWith(status: PaymentTransactionStatus.sendingSms);
+          await service.sendSms(job).timeout(receiptTimeout);
+      }
+    } catch (e) {
+      _log.w('Receipt ${delivery.name} failed: $e');
+      // The delivery may have been cancelled/reset while awaiting.
+      if (state.isDelivering) {
         state = state.copyWith(
-          status: PaymentTransactionStatus.printingReceipt,
+          status: PaymentTransactionStatus.receiptFailed,
+          message: switch (e) {
+            ReceiptPrintException(:final message) => message,
+            TimeoutException() => 'No response within ${receiptTimeout.inSeconds} s',
+            _ => e.toString(),
+          },
         );
-        await service.printDocuments(job);
-      case ReceiptDelivery.sms:
-        state = state.copyWith(status: PaymentTransactionStatus.sendingSms);
-        await service.sendSms(job);
+      }
+      return false;
     }
     // The delivery may have been cancelled/reset while awaiting.
-    if (state.isDelivering) {
-      state = state.copyWith(status: PaymentTransactionStatus.completed);
-    }
+    if (!state.isDelivering) return false;
+    state = state.copyWith(status: PaymentTransactionStatus.completed);
+    return true;
+  }
+
+  /// The shopper goes on without a receipt after a failed delivery — the sale
+  /// completes as usual.
+  void skipReceipt() {
+    if (!state.isReceiptFailed) return;
+    _log.i('Receipt skipped after a failed delivery');
+    state = state.copyWith(status: PaymentTransactionStatus.completed);
   }
 
   Future<void> cancel() async {

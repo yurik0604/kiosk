@@ -1,3 +1,4 @@
+import '../../detacher/domain/detacher_config.dart';
 import '../../rfid/domain/antenna_settings.dart';
 import '../../rfid/domain/cart_activation.dart';
 import '../../rfid/domain/deactivation_config.dart';
@@ -37,6 +38,13 @@ import '../../rfid/domain/singulation_settings.dart';
 /// Only `maskEpc` is implemented today (overwrites one EPC word with `mask_word`
 /// on successful payment); `easBit`/`kill` are reserved for future methods and
 /// treated as inactive until the native driver supports them.
+///
+/// The hard-tag detacher paired with the reader is a nested `detacher` object
+/// (parsed into [DetacherConfig]); disabled when absent:
+///
+/// ```json
+/// "detacher": { "enabled": true, "vendor": "Sensormatic IDKM-1000" }
+/// ```
 class KioskRfidConfig {
   const KioskRfidConfig({
     this.vendor = '',
@@ -48,6 +56,7 @@ class KioskRfidConfig {
     this.cartActivation = CartActivation.disabled,
     this.singulation = SingulationSettings.cartDefault,
     this.deactivation = DeactivationConfig.disabled,
+    this.detacher = DetacherConfig.disabled,
   });
 
   /// Reader vendor/model, e.g. `Sensormatic IDX-4000`, `Keonn AdvanReader-160`.
@@ -86,6 +95,10 @@ class KioskRfidConfig {
   /// of every basket tag with `0x1111`. See [DeactivationConfig].
   final DeactivationConfig deactivation;
 
+  /// Hard-tag detacher paired with this reader (nested `detacher` object).
+  /// Disabled when absent. See [DetacherConfig].
+  final DetacherConfig detacher;
+
   bool get isConfigured => vendor.isNotEmpty && ip.isNotEmpty;
 
   factory KioskRfidConfig.fromJson(Map<String, dynamic> json) {
@@ -110,6 +123,9 @@ class KioskRfidConfig {
               json['deactivation'] as Map<String, dynamic>,
             )
           : DeactivationConfig.disabled,
+      detacher: json['detacher'] is Map<String, dynamic>
+          ? DetacherConfig.fromJson(json['detacher'] as Map<String, dynamic>)
+          : DetacherConfig.disabled,
     );
   }
 
@@ -126,6 +142,7 @@ class KioskRfidConfig {
       'cart_activation': cartActivation.toJson(),
       'singulation': singulation.toJson(),
       'deactivation': deactivation.toJson(),
+      'detacher': detacher.toJson(),
     };
   }
 
@@ -212,7 +229,8 @@ class KioskRfidConfig {
       other.mask == mask &&
       other.cartActivation == cartActivation &&
       other.singulation == singulation &&
-      other.deactivation == deactivation;
+      other.deactivation == deactivation &&
+      other.detacher == detacher;
 
   @override
   int get hashCode => Object.hash(
@@ -227,6 +245,7 @@ class KioskRfidConfig {
         cartActivation,
         singulation,
         deactivation,
+        detacher,
       );
 
   static List<MapEntry<int, AntennaSettings>> _sortedEntries(

@@ -504,6 +504,183 @@ class AppLocalizationsHe extends AppLocalizations {
   String get deactivationContinueAnyway => 'המשך';
 
   @override
+  String get detachPreparingTitle => 'מכינים את מסיר התגים';
+
+  @override
+  String get detachPreparingBody =>
+      'רק רגע — מיד תוכלו להסיר את תגי האבטחה מהפריטים.';
+
+  @override
+  String get detachTitle => 'הסירו את תגי האבטחה';
+
+  @override
+  String get detachBody =>
+      'הניחו את הפריטים על מסיר התגים אחד אחרי השני, כשהתג שטוח על המשטח. החזיקו כל פריט ללא תזוזה עד שהתג משתחרר, ואז עברו לפריט הבא.';
+
+  @override
+  String detachProgress(int released, int total) {
+    return '$released מתוך $total תגים הוסרו';
+  }
+
+  @override
+  String detachMoreItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'עוד $count פריטים',
+      one: 'עוד פריט אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detachItemWaiting => 'ממתין';
+
+  @override
+  String get detachItemReleased => 'הוסר';
+
+  @override
+  String get detachItemRetry => 'הניחו שוב';
+
+  @override
+  String get detachUnexpected =>
+      'הפריט הזה אינו בקבלה שלכם, ולכן לא ניתן להסיר את התג שלו.';
+
+  @override
+  String get detachUnexpectedTitle => 'הפריט הזה לא שולם';
+
+  @override
+  String get detachUnexpectedClose => 'סגירה';
+
+  @override
+  String get detachIdleBody =>
+      'לא זוהתה פעילות במשך זמן מה. הקישו על הכפתור למטה כדי להמשיך להסיר תגים, אחרת השלב הזה יסתיים אוטומטית.';
+
+  @override
+  String get detachIdleCta => 'המשך הסרת תגים';
+
+  @override
+  String get detachFinish => 'סיימתי';
+
+  @override
+  String get detachFinishing => 'מסיימים…';
+
+  @override
+  String get detachFailedTitle => 'מסיר התגים אינו מגיב';
+
+  @override
+  String get detachFailedBody =>
+      'התשלום הושלם. לחצו על \'נסו שוב\', או המשיכו ופנו לאיש צוות שיסיר את תגי האבטחה.';
+
+  @override
+  String get detachRetry => 'נסו שוב';
+
+  @override
+  String get detachSkip => 'המשך';
+
+  @override
+  String get receiptPrintFailedTitle => 'לא הצלחנו להדפיס את הקבלה';
+
+  @override
+  String get receiptSmsFailedTitle => 'לא הצלחנו לשלוח את הקבלה';
+
+  @override
+  String get receiptFailedBody =>
+      'התשלום בוצע בהצלחה. נסו שוב, קבלו את הקבלה בדרך אחרת, או המשיכו בלעדיה.';
+
+  @override
+  String get receiptRetry => 'נסו שוב';
+
+  @override
+  String get receiptSendSmsInstead => 'שליחה ב-SMS';
+
+  @override
+  String get receiptPrintInstead => 'הדפסה במקום';
+
+  @override
+  String get receiptContinueWithout => 'המשך ללא קבלה';
+
+  @override
+  String get menuRestoreTags => 'שחזור תגים';
+
+  @override
+  String get restoreTagsTitle => 'שחזור תגים';
+
+  @override
+  String get restoreTagsIntro =>
+      'הניחו את התגים שהוסרו בסל ולחצו על \'התחל\'. כל התגים המסומנים כנמכרים ישוחזרו בבת אחת, כך שאפשר יהיה להצמיד אותם שוב לפריטים.';
+
+  @override
+  String get restoreTagsMarkFirstWord =>
+      'סימון נמכר: 16 הביטים הראשונים הם FFFF';
+
+  @override
+  String get restoreTagsMarkFilterBit => 'סימון נמכר: ביט הסינון';
+
+  @override
+  String get restoreTagsReaderConnected => 'הקורא מחובר';
+
+  @override
+  String get restoreTagsReaderOffline =>
+      'הקורא אינו מחובר. חברו אותו תחילה בהגדרות הקורא.';
+
+  @override
+  String get restoreTagsStart => 'התחל';
+
+  @override
+  String get restoreTagsStartAgain => 'התחל שוב';
+
+  @override
+  String get restoreTagsScanning => 'קוראים את התגים בסל…';
+
+  @override
+  String restoreTagsRestoring(int count) {
+    return 'משחזרים $count תגים…';
+  }
+
+  @override
+  String restoreTagsDone(int restored, int failed) {
+    return 'הסתיים: $restored שוחזרו, $failed נכשלו';
+  }
+
+  @override
+  String get restoreTagsNoneFound => 'לא נמצאו תגים עם סימון נמכר.';
+
+  @override
+  String get restoreTagsDetected => 'זוהו';
+
+  @override
+  String get restoreTagsRestored => 'שוחזרו';
+
+  @override
+  String get restoreTagsRead => 'תגים שנקראו';
+
+  @override
+  String restoreTagsFailed(String error) {
+    return 'השחזור נכשל: $error';
+  }
+
+  @override
+  String get restoreTagsItemPending => 'ממתין';
+
+  @override
+  String get restoreTagsItemRestored => 'שוחזר';
+
+  @override
+  String get restoreTagsItemFailed => 'נכשל';
+
+  @override
+  String get restoreTagsBefore => 'לפני';
+
+  @override
+  String get restoreTagsAfter => 'אחרי';
+
+  @override
+  String receiptAutoContinue(int seconds) {
+    return 'ממשיכים ללא קבלה בעוד $seconds שניות';
+  }
+
+  @override
   String get thankYouTitle => 'תודה רבה!';
 
   @override

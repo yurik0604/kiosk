@@ -15,6 +15,7 @@ import '../../features/preferences/presentation/preferences_settings_screen.dart
 import '../../features/printer/presentation/printer_settings_screen.dart';
 import '../../features/rfid/presentation/reader_settings_screen.dart';
 import '../../features/session/presentation/session_screen.dart';
+import '../../features/tag_restore/presentation/tag_restore_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/transaction/presentation/transaction_list_screen.dart';
 
@@ -27,6 +28,7 @@ abstract class AppRoutes {
   static const checkout = '/checkout';
   static const catalog = '/catalog';
   static const readerSettings = '/admin/reader';
+  static const restoreTags = '/admin/restore-tags';
   static const printerSettings = '/admin/printer';
   static const preferences = '/admin/preferences';
   static const transactions = '/admin/transactions';
@@ -109,6 +111,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.readerSettings,
         pageBuilder: (_, st) => _slide(st, const ReaderSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.restoreTags,
+        pageBuilder: (_, st) => _slide(st, const TagRestoreScreen()),
       ),
       GoRoute(
         path: AppRoutes.printerSettings,

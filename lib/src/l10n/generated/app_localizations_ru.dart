@@ -514,6 +514,185 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deactivationContinueAnyway => 'Продолжить';
 
   @override
+  String get detachPreparingTitle => 'Готовим съёмник';
+
+  @override
+  String get detachPreparingBody =>
+      'Секунду — затем вы снимете защитные метки с товаров.';
+
+  @override
+  String get detachTitle => 'Снимите защитные метки';
+
+  @override
+  String get detachBody =>
+      'Кладите товары на съёмник по одному, меткой плашмя на площадку. Держите товар неподвижно, пока метка не откроется, затем берите следующий.';
+
+  @override
+  String detachProgress(int released, int total) {
+    return 'Снято меток: $released из $total';
+  }
+
+  @override
+  String detachMoreItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ещё $count товара',
+      many: 'Ещё $count товаров',
+      few: 'Ещё $count товара',
+      one: 'Ещё 1 товар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detachItemWaiting => 'Ожидание';
+
+  @override
+  String get detachItemReleased => 'Снята';
+
+  @override
+  String get detachItemRetry => 'Положите ещё раз';
+
+  @override
+  String get detachUnexpected =>
+      'Этого товара нет в вашем чеке, поэтому его метку снять нельзя.';
+
+  @override
+  String get detachUnexpectedTitle => 'Этот товар не оплачен';
+
+  @override
+  String get detachUnexpectedClose => 'Закрыть';
+
+  @override
+  String get detachIdleBody =>
+      'Мы давно не замечали активности. Нажмите кнопку ниже, чтобы продолжить снимать метки, иначе этот шаг завершится автоматически.';
+
+  @override
+  String get detachIdleCta => 'Продолжить снимать метки';
+
+  @override
+  String get detachFinish => 'Готово';
+
+  @override
+  String get detachFinishing => 'Завершаем…';
+
+  @override
+  String get detachFailedTitle => 'Съёмник не отвечает';
+
+  @override
+  String get detachFailedBody =>
+      'Оплата завершена. Нажмите «Повторить» или продолжите и попросите сотрудника снять защитные метки.';
+
+  @override
+  String get detachRetry => 'Повторить';
+
+  @override
+  String get detachSkip => 'Продолжить';
+
+  @override
+  String get receiptPrintFailedTitle => 'Не удалось распечатать чек';
+
+  @override
+  String get receiptSmsFailedTitle => 'Не удалось отправить чек';
+
+  @override
+  String get receiptFailedBody =>
+      'Оплата прошла. Попробуйте ещё раз, получите чек другим способом или продолжите без него.';
+
+  @override
+  String get receiptRetry => 'Повторить';
+
+  @override
+  String get receiptSendSmsInstead => 'Отправить по SMS';
+
+  @override
+  String get receiptPrintInstead => 'Распечатать';
+
+  @override
+  String get receiptContinueWithout => 'Продолжить без чека';
+
+  @override
+  String get menuRestoreTags => 'Восстановление меток';
+
+  @override
+  String get restoreTagsTitle => 'Восстановление меток';
+
+  @override
+  String get restoreTagsIntro =>
+      'Положите снятые метки в корзину и нажмите «Старт». Все метки с отметкой о продаже восстанавливаются одновременно, чтобы их можно было снова повесить на товар.';
+
+  @override
+  String get restoreTagsMarkFirstWord =>
+      'Отметка о продаже: первые 16 бит = FFFF';
+
+  @override
+  String get restoreTagsMarkFilterBit => 'Отметка о продаже: бит фильтра';
+
+  @override
+  String get restoreTagsReaderConnected => 'Считыватель подключён';
+
+  @override
+  String get restoreTagsReaderOffline =>
+      'Считыватель не подключён. Сначала подключите его в настройках считывателя.';
+
+  @override
+  String get restoreTagsStart => 'Старт';
+
+  @override
+  String get restoreTagsStartAgain => 'Начать снова';
+
+  @override
+  String get restoreTagsScanning => 'Считываем метки в корзине…';
+
+  @override
+  String restoreTagsRestoring(int count) {
+    return 'Восстанавливаем меток: $count…';
+  }
+
+  @override
+  String restoreTagsDone(int restored, int failed) {
+    return 'Готово: восстановлено $restored, ошибок $failed';
+  }
+
+  @override
+  String get restoreTagsNoneFound => 'Метки с отметкой о продаже не найдены.';
+
+  @override
+  String get restoreTagsDetected => 'Найдено';
+
+  @override
+  String get restoreTagsRestored => 'Восстановлено';
+
+  @override
+  String get restoreTagsRead => 'Считано меток';
+
+  @override
+  String restoreTagsFailed(String error) {
+    return 'Ошибка восстановления: $error';
+  }
+
+  @override
+  String get restoreTagsItemPending => 'Ожидание';
+
+  @override
+  String get restoreTagsItemRestored => 'Восстановлена';
+
+  @override
+  String get restoreTagsItemFailed => 'Ошибка';
+
+  @override
+  String get restoreTagsBefore => 'До';
+
+  @override
+  String get restoreTagsAfter => 'После';
+
+  @override
+  String receiptAutoContinue(int seconds) {
+    return 'Продолжаем без чека через $seconds с';
+  }
+
+  @override
   String get thankYouTitle => 'Спасибо!';
 
   @override

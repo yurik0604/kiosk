@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../domain/cart_activation.dart';
+import '../domain/epc_word_rewrite.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -261,6 +262,26 @@ class RfidReaderController extends Notifier<RfidReaderState> {
     return reader.writeEpcWord(epcs, hexWord: hexWord, wordPointer: wordPointer);
   }
 
+  /// Bulk, parallel rewrite of one EPC word on every matching tag (see
+  /// [RfidReader.rewriteEpcWords]). Throws [StateError] if no reader is set up.
+  Future<List<TagWriteResult>> rewriteEpcWords(
+    List<EpcWordRewrite> rewrites, {
+    required Set<String> expected,
+    int wordPointer = 2,
+    Duration window = const Duration(seconds: 5),
+  }) async {
+    final reader = _reader;
+    if (reader == null) {
+      throw StateError('No reader connected — cannot rewrite tags');
+    }
+    return reader.rewriteEpcWords(
+      rewrites,
+      expected: expected,
+      wordPointer: wordPointer,
+      window: window,
+    );
+  }
+
   void _handleEvent(ReaderEvent event) {
     switch (event) {
       case ReaderStatusEvent(:final status, :final message):
@@ -276,7 +297,8 @@ class RfidReaderController extends Notifier<RfidReaderState> {
           lastError: message,
         );
       case ReaderTagsEvent():
-        // Pass-through; tag consumers subscribe to [events].
+      case ReaderWriteEvent():
+        // Pass-through; consumers subscribe to [events].
         break;
     }
     _eventBus.add(event);

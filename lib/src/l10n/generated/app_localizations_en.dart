@@ -506,6 +506,182 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deactivationContinueAnyway => 'Continue';
 
   @override
+  String get detachPreparingTitle => 'Getting the detacher ready';
+
+  @override
+  String get detachPreparingBody =>
+      'One moment — then you\'ll remove the security tags from your items.';
+
+  @override
+  String get detachTitle => 'Remove the security tags';
+
+  @override
+  String get detachBody =>
+      'Place your items on the detacher one at a time, with the tag flat on the pad. Hold each item still until its tag releases, then take the next one.';
+
+  @override
+  String detachProgress(int released, int total) {
+    return '$released of $total tags removed';
+  }
+
+  @override
+  String detachMoreItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more items',
+      one: '1 more item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detachItemWaiting => 'Waiting';
+
+  @override
+  String get detachItemReleased => 'Removed';
+
+  @override
+  String get detachItemRetry => 'Place it again';
+
+  @override
+  String get detachUnexpected =>
+      'That item isn\'t on your receipt, so its tag can\'t be removed.';
+
+  @override
+  String get detachUnexpectedTitle => 'This item isn\'t paid for';
+
+  @override
+  String get detachUnexpectedClose => 'Close';
+
+  @override
+  String get detachIdleBody =>
+      'We haven\'t detected any activity for a while. Press the button below to keep removing tags, otherwise this step will end automatically.';
+
+  @override
+  String get detachIdleCta => 'Keep removing tags';
+
+  @override
+  String get detachFinish => 'I\'m done';
+
+  @override
+  String get detachFinishing => 'Finishing up…';
+
+  @override
+  String get detachFailedTitle => 'The detacher isn\'t responding';
+
+  @override
+  String get detachFailedBody =>
+      'Your payment is complete. Press Try again, or continue and ask a staff member to remove the security tags.';
+
+  @override
+  String get detachRetry => 'Try again';
+
+  @override
+  String get detachSkip => 'Continue';
+
+  @override
+  String get receiptPrintFailedTitle => 'We couldn\'t print your receipt';
+
+  @override
+  String get receiptSmsFailedTitle => 'We couldn\'t send your receipt';
+
+  @override
+  String get receiptFailedBody =>
+      'Your payment went through. Try again, get your receipt another way, or continue without it.';
+
+  @override
+  String get receiptRetry => 'Try again';
+
+  @override
+  String get receiptSendSmsInstead => 'Send by SMS';
+
+  @override
+  String get receiptPrintInstead => 'Print instead';
+
+  @override
+  String get receiptContinueWithout => 'Continue without receipt';
+
+  @override
+  String get menuRestoreTags => 'Restore tags';
+
+  @override
+  String get restoreTagsTitle => 'Restore tags';
+
+  @override
+  String get restoreTagsIntro =>
+      'Put the detached tags in the bucket and press Start. Every tag carrying the sold mark is restored at once, so it can be put back on an item.';
+
+  @override
+  String get restoreTagsMarkFirstWord => 'Sold mark: first 16 bits set to FFFF';
+
+  @override
+  String get restoreTagsMarkFilterBit => 'Sold mark: filter bit';
+
+  @override
+  String get restoreTagsReaderConnected => 'Reader connected';
+
+  @override
+  String get restoreTagsReaderOffline =>
+      'The reader is not connected. Connect it in Reader settings first.';
+
+  @override
+  String get restoreTagsStart => 'Start';
+
+  @override
+  String get restoreTagsStartAgain => 'Start again';
+
+  @override
+  String get restoreTagsScanning => 'Reading the tags in the bucket…';
+
+  @override
+  String restoreTagsRestoring(int count) {
+    return 'Restoring $count tags…';
+  }
+
+  @override
+  String restoreTagsDone(int restored, int failed) {
+    return 'Done: $restored restored, $failed failed';
+  }
+
+  @override
+  String get restoreTagsNoneFound => 'No tags with the sold mark were found.';
+
+  @override
+  String get restoreTagsDetected => 'Detected';
+
+  @override
+  String get restoreTagsRestored => 'Restored';
+
+  @override
+  String get restoreTagsRead => 'Tags read';
+
+  @override
+  String restoreTagsFailed(String error) {
+    return 'Restore failed: $error';
+  }
+
+  @override
+  String get restoreTagsItemPending => 'Waiting';
+
+  @override
+  String get restoreTagsItemRestored => 'Restored';
+
+  @override
+  String get restoreTagsItemFailed => 'Failed';
+
+  @override
+  String get restoreTagsBefore => 'Before';
+
+  @override
+  String get restoreTagsAfter => 'After';
+
+  @override
+  String receiptAutoContinue(int seconds) {
+    return 'Continuing without a receipt in $seconds s';
+  }
+
+  @override
   String get thankYouTitle => 'Thank you!';
 
   @override

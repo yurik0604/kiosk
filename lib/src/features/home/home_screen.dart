@@ -93,6 +93,15 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
             ),
             const SizedBox(height: KioskTokens.spaceXS),
             ListTile(
+              leading: Icon(Icons.restore_rounded, color: scheme.primary),
+              title: Text(l10n.menuRestoreTags),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              ),
+              onTap: () => Navigator.of(context).pop(_MenuAction.restoreTags),
+            ),
+            const SizedBox(height: KioskTokens.spaceXS),
+            ListTile(
               leading: Icon(Icons.print_rounded, color: scheme.primary),
               title: Text(l10n.menuPrinterSettings),
               shape: RoundedRectangleBorder(
@@ -164,6 +173,8 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
       context.push(AppRoutes.catalog);
     case _MenuAction.readerSettings:
       context.push(AppRoutes.readerSettings);
+    case _MenuAction.restoreTags:
+      context.push(AppRoutes.restoreTags);
     case _MenuAction.printerSettings:
       context.push(AppRoutes.printerSettings);
     case _MenuAction.preferences:
@@ -182,6 +193,7 @@ Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
 enum _MenuAction {
   catalog,
   readerSettings,
+  restoreTags,
   printerSettings,
   preferences,
   transactions,

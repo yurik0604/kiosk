@@ -214,6 +214,93 @@
   "deactivationFailedListTitle": "Items that couldn't be deactivated",
   "deactivationRetry": "Try again",
   "deactivationContinueAnyway": "Continue",
+  "detachPreparingTitle": "Getting the detacher ready",
+  "detachPreparingBody": "One moment — then you'll remove the security tags from your items.",
+  "detachTitle": "Remove the security tags",
+  "detachBody": "Place your items on the detacher one at a time, with the tag flat on the pad. Hold each item still until its tag releases, then take the next one.",
+  "detachProgress": "{released} of {total} tags removed",
+  "@detachProgress": {
+    "placeholders": {
+      "released": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "detachMoreItems": "{count, plural, =1{1 more item} other{{count} more items}}",
+  "@detachMoreItems": {
+    "description": "Detach step: how many item cards are below the visible part of the list (tap to scroll).",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "detachItemWaiting": "Waiting",
+  "detachItemReleased": "Removed",
+  "detachItemRetry": "Place it again",
+  "detachUnexpected": "That item isn't on your receipt, so its tag can't be removed.",
+  "detachUnexpectedTitle": "This item isn't paid for",
+  "@detachUnexpectedTitle": {"description": "Title of the popup shown when an item that is not on the receipt is placed on the hard-tag detacher."},
+  "detachUnexpectedClose": "Close",
+  "@detachUnexpectedClose": {"description": "Button that closes the unpaid-item popup on the detach step."},
+  "detachIdleBody": "We haven't detected any activity for a while. Press the button below to keep removing tags, otherwise this step will end automatically.",
+  "@detachIdleBody": {"description": "Body of the are-you-still-there warning shown when the detach step sees no activity."},
+  "detachIdleCta": "Keep removing tags",
+  "@detachIdleCta": {"description": "Button on the detach-step idle warning that keeps the step open."},
+  "detachFinish": "I'm done",
+  "detachFinishing": "Finishing up…",
+  "detachFailedTitle": "The detacher isn't responding",
+  "detachFailedBody": "Your payment is complete. Press Try again, or continue and ask a staff member to remove the security tags.",
+  "detachRetry": "Try again",
+  "detachSkip": "Continue",
+  "receiptPrintFailedTitle": "We couldn't print your receipt",
+  "receiptSmsFailedTitle": "We couldn't send your receipt",
+  "receiptFailedBody": "Your payment went through. Try again, get your receipt another way, or continue without it.",
+  "receiptRetry": "Try again",
+  "receiptSendSmsInstead": "Send by SMS",
+  "receiptPrintInstead": "Print instead",
+  "receiptContinueWithout": "Continue without receipt",
+  "menuRestoreTags": "Restore tags",
+  "restoreTagsTitle": "Restore tags",
+  "restoreTagsIntro": "Put the detached tags in the bucket and press Start. Every tag carrying the sold mark is restored at once, so it can be put back on an item.",
+  "restoreTagsMarkFirstWord": "Sold mark: first 16 bits set to FFFF",
+  "restoreTagsMarkFilterBit": "Sold mark: filter bit",
+  "restoreTagsReaderConnected": "Reader connected",
+  "restoreTagsReaderOffline": "The reader is not connected. Connect it in Reader settings first.",
+  "restoreTagsStart": "Start",
+  "restoreTagsStartAgain": "Start again",
+  "restoreTagsScanning": "Reading the tags in the bucket…",
+  "restoreTagsRestoring": "Restoring {count} tags…",
+  "@restoreTagsRestoring": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "restoreTagsDone": "Done: {restored} restored, {failed} failed",
+  "@restoreTagsDone": {
+    "placeholders": {
+      "restored": {"type": "int"},
+      "failed": {"type": "int"}
+    }
+  },
+  "restoreTagsNoneFound": "No tags with the sold mark were found.",
+  "restoreTagsDetected": "Detected",
+  "restoreTagsRestored": "Restored",
+  "restoreTagsRead": "Tags read",
+  "restoreTagsFailed": "Restore failed: {error}",
+  "@restoreTagsFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "restoreTagsItemPending": "Waiting",
+  "restoreTagsItemRestored": "Restored",
+  "restoreTagsItemFailed": "Failed",
+  "restoreTagsBefore": "Before",
+  "restoreTagsAfter": "After",
+  "receiptAutoContinue": "Continuing without a receipt in {seconds} s",
+  "@receiptAutoContinue": {
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  },
   "thankYouTitle": "Thank you!",
   "thankYouTakeItems": "All done — you can now take your items from the basket.",
   "thankYouFinish": "Finish",

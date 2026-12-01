@@ -6,9 +6,13 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
+/// The post-sale thank-you. [showTakeItems] adds the green "you can now take
+/// your items from the basket" confirmation — off when the items already left
+/// the basket (e.g. the shopper detached their hard tags).
 Future<void> showThankYouDialog({
   required BuildContext context,
   Duration autoClose = const Duration(seconds: 10),
+  bool showTakeItems = true,
 }) {
   return showGeneralDialog<void>(
     context: context,
@@ -16,7 +20,8 @@ Future<void> showThankYouDialog({
     barrierLabel: 'thank-you',
     barrierColor: Colors.black.withValues(alpha: 0.55),
     transitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (ctx, _, _) => _ThankYouDialog(autoClose: autoClose),
+    pageBuilder: (ctx, _, _) =>
+        _ThankYouDialog(autoClose: autoClose, showTakeItems: showTakeItems),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
       return FadeTransition(
@@ -31,9 +36,10 @@ Future<void> showThankYouDialog({
 }
 
 class _ThankYouDialog extends StatefulWidget {
-  const _ThankYouDialog({required this.autoClose});
+  const _ThankYouDialog({required this.autoClose, required this.showTakeItems});
 
   final Duration autoClose;
+  final bool showTakeItems;
 
   @override
   State<_ThankYouDialog> createState() => _ThankYouDialogState();
@@ -41,6 +47,8 @@ class _ThankYouDialog extends StatefulWidget {
 
 class _ThankYouDialogState extends State<_ThankYouDialog>
     with TickerProviderStateMixin {
+  static const Color _heartRed = Color(0xFFE53950);
+
   late final AnimationController _entry;
   late final AnimationController _shimmer;
   Timer? _autoCloseTimer;
@@ -72,9 +80,11 @@ class _ThankYouDialogState extends State<_ThankYouDialog>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final heartColor = scheme.primary;
+    // The heart badge is always a warm red, whatever the primary colour (a
+    // black primary would make it look sombre).
+    const heartColor = _heartRed;
     final heartColorDark =
-        Color.lerp(scheme.primary, Colors.black, 0.35) ?? scheme.primary;
+        Color.lerp(_heartRed, Colors.black, 0.25) ?? _heartRed;
     final l10n = AppLocalizations.of(context);
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -194,14 +204,16 @@ class _ThankYouDialogState extends State<_ThankYouDialog>
                       fontSize: 30,
                     ),
               ),
-              const SizedBox(height: KioskTokens.spaceL),
               // Notable success confirmation, in green text (no card), animated
               // in shortly after the header lands: the process is done and the
               // shopper may now take their items from the basket.
-              _SuccessPanel(
-                animation: _entry,
-                message: l10n.thankYouTakeItems,
-              ),
+              if (widget.showTakeItems) ...[
+                const SizedBox(height: KioskTokens.spaceL),
+                _SuccessPanel(
+                  animation: _entry,
+                  message: l10n.thankYouTakeItems,
+                ),
+              ],
               const SizedBox(height: KioskTokens.spaceXL),
               // Finish button doubles as the auto-close countdown: the shopper
               // can dismiss immediately, or it closes itself when time runs out.

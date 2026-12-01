@@ -96,6 +96,27 @@ class RfidPlugin(private val context: Context) {
                     }
                     // Do NOT call result.success here — the callback owns the reply.
                 }
+                "rewriteEpcWords" -> {
+                    val args = call.arguments<Map<String, Any?>>()
+                        ?: throw IllegalArgumentException("rewriteEpcWords() requires args")
+                    val rewrites = (args["rewrites"] as? List<*>)
+                        ?.mapNotNull { (it as? Map<*, *>)?.let(EpcWordRewrite::fromMap) }
+                        ?: throw IllegalArgumentException("Missing 'rewrites'")
+                    val expected = (args["expected"] as? List<*>)
+                        ?.mapNotNull { (it as? String)?.uppercase() }
+                        ?.toSet()
+                        .orEmpty()
+                    val wordPointer = (args["wordPointer"] as? Number)?.toInt() ?: 2
+                    val windowMs = (args["windowMs"] as? Number)?.toLong() ?: 5_000L
+                    // Long-running: the driver replies via the callback.
+                    requireDriver().rewriteEpcWords(
+                        rewrites, wordPointer, expected, windowMs,
+                    ) { results ->
+                        mainHandler.post {
+                            result.success(results.map { it.toMap() })
+                        }
+                    }
+                }
                 "dispose" -> {
                     driver?.dispose()
                     driver = null

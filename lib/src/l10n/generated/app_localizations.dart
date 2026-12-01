@@ -924,6 +924,306 @@ abstract class AppLocalizations {
   /// **'Continue'**
   String get deactivationContinueAnyway;
 
+  /// No description provided for @detachPreparingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting the detacher ready'**
+  String get detachPreparingTitle;
+
+  /// No description provided for @detachPreparingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'One moment — then you\'ll remove the security tags from your items.'**
+  String get detachPreparingBody;
+
+  /// No description provided for @detachTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the security tags'**
+  String get detachTitle;
+
+  /// No description provided for @detachBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Place your items on the detacher one at a time, with the tag flat on the pad. Hold each item still until its tag releases, then take the next one.'**
+  String get detachBody;
+
+  /// No description provided for @detachProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{released} of {total} tags removed'**
+  String detachProgress(int released, int total);
+
+  /// Detach step: how many item cards are below the visible part of the list (tap to scroll).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more item} other{{count} more items}}'**
+  String detachMoreItems(int count);
+
+  /// No description provided for @detachItemWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get detachItemWaiting;
+
+  /// No description provided for @detachItemReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get detachItemReleased;
+
+  /// No description provided for @detachItemRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Place it again'**
+  String get detachItemRetry;
+
+  /// No description provided for @detachUnexpected.
+  ///
+  /// In en, this message translates to:
+  /// **'That item isn\'t on your receipt, so its tag can\'t be removed.'**
+  String get detachUnexpected;
+
+  /// Title of the popup shown when an item that is not on the receipt is placed on the hard-tag detacher.
+  ///
+  /// In en, this message translates to:
+  /// **'This item isn\'t paid for'**
+  String get detachUnexpectedTitle;
+
+  /// Button that closes the unpaid-item popup on the detach step.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get detachUnexpectedClose;
+
+  /// Body of the are-you-still-there warning shown when the detach step sees no activity.
+  ///
+  /// In en, this message translates to:
+  /// **'We haven\'t detected any activity for a while. Press the button below to keep removing tags, otherwise this step will end automatically.'**
+  String get detachIdleBody;
+
+  /// Button on the detach-step idle warning that keeps the step open.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep removing tags'**
+  String get detachIdleCta;
+
+  /// No description provided for @detachFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m done'**
+  String get detachFinish;
+
+  /// No description provided for @detachFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing up…'**
+  String get detachFinishing;
+
+  /// No description provided for @detachFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The detacher isn\'t responding'**
+  String get detachFailedTitle;
+
+  /// No description provided for @detachFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is complete. Press Try again, or continue and ask a staff member to remove the security tags.'**
+  String get detachFailedBody;
+
+  /// No description provided for @detachRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get detachRetry;
+
+  /// No description provided for @detachSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get detachSkip;
+
+  /// No description provided for @receiptPrintFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t print your receipt'**
+  String get receiptPrintFailedTitle;
+
+  /// No description provided for @receiptSmsFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t send your receipt'**
+  String get receiptSmsFailedTitle;
+
+  /// No description provided for @receiptFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment went through. Try again, get your receipt another way, or continue without it.'**
+  String get receiptFailedBody;
+
+  /// No description provided for @receiptRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get receiptRetry;
+
+  /// No description provided for @receiptSendSmsInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Send by SMS'**
+  String get receiptSendSmsInstead;
+
+  /// No description provided for @receiptPrintInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Print instead'**
+  String get receiptPrintInstead;
+
+  /// No description provided for @receiptContinueWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without receipt'**
+  String get receiptContinueWithout;
+
+  /// No description provided for @menuRestoreTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore tags'**
+  String get menuRestoreTags;
+
+  /// No description provided for @restoreTagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore tags'**
+  String get restoreTagsTitle;
+
+  /// No description provided for @restoreTagsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the detached tags in the bucket and press Start. Every tag carrying the sold mark is restored at once, so it can be put back on an item.'**
+  String get restoreTagsIntro;
+
+  /// No description provided for @restoreTagsMarkFirstWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Sold mark: first 16 bits set to FFFF'**
+  String get restoreTagsMarkFirstWord;
+
+  /// No description provided for @restoreTagsMarkFilterBit.
+  ///
+  /// In en, this message translates to:
+  /// **'Sold mark: filter bit'**
+  String get restoreTagsMarkFilterBit;
+
+  /// No description provided for @restoreTagsReaderConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader connected'**
+  String get restoreTagsReaderConnected;
+
+  /// No description provided for @restoreTagsReaderOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'The reader is not connected. Connect it in Reader settings first.'**
+  String get restoreTagsReaderOffline;
+
+  /// No description provided for @restoreTagsStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get restoreTagsStart;
+
+  /// No description provided for @restoreTagsStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get restoreTagsStartAgain;
+
+  /// No description provided for @restoreTagsScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the tags in the bucket…'**
+  String get restoreTagsScanning;
+
+  /// No description provided for @restoreTagsRestoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring {count} tags…'**
+  String restoreTagsRestoring(int count);
+
+  /// No description provided for @restoreTagsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {restored} restored, {failed} failed'**
+  String restoreTagsDone(int restored, int failed);
+
+  /// No description provided for @restoreTagsNoneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags with the sold mark were found.'**
+  String get restoreTagsNoneFound;
+
+  /// No description provided for @restoreTagsDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected'**
+  String get restoreTagsDetected;
+
+  /// No description provided for @restoreTagsRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored'**
+  String get restoreTagsRestored;
+
+  /// No description provided for @restoreTagsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags read'**
+  String get restoreTagsRead;
+
+  /// No description provided for @restoreTagsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore failed: {error}'**
+  String restoreTagsFailed(String error);
+
+  /// No description provided for @restoreTagsItemPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get restoreTagsItemPending;
+
+  /// No description provided for @restoreTagsItemRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored'**
+  String get restoreTagsItemRestored;
+
+  /// No description provided for @restoreTagsItemFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get restoreTagsItemFailed;
+
+  /// No description provided for @restoreTagsBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get restoreTagsBefore;
+
+  /// No description provided for @restoreTagsAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get restoreTagsAfter;
+
+  /// No description provided for @receiptAutoContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuing without a receipt in {seconds} s'**
+  String receiptAutoContinue(int seconds);
+
   /// No description provided for @thankYouTitle.
   ///
   /// In en, this message translates to:

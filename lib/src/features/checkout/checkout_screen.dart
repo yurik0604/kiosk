@@ -12,6 +12,7 @@ import '../../core/widgets/idle_warning_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../core/logging/app_logger.dart';
 import '../catalog/domain/catalog_item_display.dart';
+import '../detacher/data/detach_controller.dart';
 import '../erp/data/erp_catalog_source.dart';
 import '../erp/data/erp_providers.dart';
 import '../session/data/session_controller.dart';
@@ -102,9 +103,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // is a critical state: the items are paid-for but still alarm-active, so the
     // shopper must resolve it (retry / hand to staff) and leave manually — an
     // "are you there?" timeout must not wipe the session out from under them.
-    final holdItems = ref.watch(
-      deactivationControllerProvider.select((s) => s.holdItems),
-    );
+    // Same while paid tags are still being detached.
+    final holdItems =
+        ref.watch(deactivationControllerProvider.select((s) => s.holdItems)) ||
+        ref.watch(detachControllerProvider.select((s) => s.holdItems));
 
     return PopScope(
       canPop: false,
@@ -761,6 +763,7 @@ Future<void> runPaymentFlow({
   // shell and survive, so use them for the post-sale thank-you + home nav.
   final paymentProcess = ref.read(paymentProcessControllerProvider.notifier);
   final deactivation = ref.read(deactivationControllerProvider.notifier);
+  final detach = ref.read(detachControllerProvider.notifier);
   final session = ref.read(sessionControllerProvider.notifier);
   final router = GoRouter.of(context);
   final rootNavigator = Navigator.of(context, rootNavigator: true);
@@ -770,15 +773,19 @@ Future<void> runPaymentFlow({
     method: method,
   );
   paymentProcess.reset();
-  // Clear the tag-deactivation state so the next sale starts fresh.
+  // After a detach step the items are already out of the basket — the
+  // thank-you must not tell the shopper to take them out now.
+  final itemsDetached = detach.itemsTakenToDetacher;
+  // Clear the tag-deactivation and detach state so the next sale starts fresh.
   deactivation.reset();
+  detach.reset();
 
-  // On a successful sale (payment done + tags deactivated), thank the shopper
-  // and return to home for the next customer. The thank-you dialog auto-closes.
+  // On a successful sale (payment done + tags deactivated + detached), thank
+  // the shopper and return to home for the next customer. The thank-you dialog auto-closes.
   if (!success) return;
   final navContext = rootNavigator.context;
   if (!navContext.mounted) return;
-  await showThankYouDialog(context: navContext);
+  await showThankYouDialog(context: navContext, showTakeItems: !itemsDetached);
   session.reset();
   // The router is app-shell-scoped (not a widget BuildContext), so it's safe to
   // use across the await above; navigate home for the next customer.

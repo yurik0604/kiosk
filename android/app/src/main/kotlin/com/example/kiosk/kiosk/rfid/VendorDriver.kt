@@ -58,6 +58,21 @@ interface VendorDriver {
         throw UnsupportedOperationException("$vendorId does not support tag writes")
     }
 
+    /**
+     * Rewrite one EPC word on every matching tag in the field in a single,
+     * parallel pass (see [EpcWordRewrite]). Waits for every [expected] EPC or
+     * [windowMs]; each tag's outcome is also emitted as a `write` event.
+     */
+    fun rewriteEpcWords(
+        rewrites: List<EpcWordRewrite>,
+        wordPointer: Int,
+        expected: Set<String>,
+        windowMs: Long,
+        onDone: (List<TagWriteResult>) -> Unit,
+    ) {
+        throw UnsupportedOperationException("$vendorId does not support tag writes")
+    }
+
     /** Final teardown; instance is unusable after this returns. */
     fun dispose()
 

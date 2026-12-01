@@ -18,6 +18,11 @@ enum PaymentTransactionStatus {
 
   /// An SMS with the receipt (and optional exchange slip) is being sent.
   sendingSms,
+
+  /// The receipt couldn't be printed / sent (or took too long). The sale itself
+  /// is done: the shopper can try again, switch to the other delivery, or go
+  /// on without a receipt.
+  receiptFailed,
   completed,
   error,
 }
@@ -62,6 +67,9 @@ class PaymentTransaction {
   bool get isDelivering =>
       status == PaymentTransactionStatus.printingReceipt ||
       status == PaymentTransactionStatus.sendingSms;
+
+  /// Printing / sending the receipt failed; awaiting the shopper's choice.
+  bool get isReceiptFailed => status == PaymentTransactionStatus.receiptFailed;
 
   bool get isCompleted => status == PaymentTransactionStatus.completed;
 

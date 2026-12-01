@@ -11,30 +11,41 @@ import '../theme/app_theme.dart';
 /// interacted within [countdown] (wants to stay), or `false` if the timer
 /// ran out (caller should dismiss / leave the screen).
 ///
-/// The dialog itself is fully reusable — pass a screen-specific [title] and
-/// [body] if you want to override the defaults from l10n.
+/// The dialog itself is fully reusable — pass a screen-specific [title],
+/// [body] and button label ([cta]) to override the defaults from l10n.
 Future<bool> showIdleWarningDialog(
   BuildContext context, {
   Duration countdown = const Duration(seconds: 10),
   String? title,
   String? body,
+  String? cta,
 }) async {
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.black54,
-    builder: (_) =>
-        _IdleWarningDialog(countdown: countdown, title: title, body: body),
+    builder: (_) => _IdleWarningDialog(
+      countdown: countdown,
+      title: title,
+      body: body,
+      cta: cta,
+    ),
   );
   return result ?? false;
 }
 
 class _IdleWarningDialog extends StatefulWidget {
-  const _IdleWarningDialog({required this.countdown, this.title, this.body});
+  const _IdleWarningDialog({
+    required this.countdown,
+    this.title,
+    this.body,
+    this.cta,
+  });
 
   final Duration countdown;
   final String? title;
   final String? body;
+  final String? cta;
 
   @override
   State<_IdleWarningDialog> createState() => _IdleWarningDialogState();
@@ -156,7 +167,7 @@ class _IdleWarningDialogState extends State<_IdleWarningDialog>
                   onPressed: _stay,
                   icon: const Icon(Icons.touch_app_rounded, size: 28),
                   label: Text(
-                    l10n.idleWarningCta.toUpperCase(),
+                    (widget.cta ?? l10n.idleWarningCta).toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,

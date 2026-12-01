@@ -1,5 +1,6 @@
 import 'reader_status.dart';
 import 'rfid_tag.dart';
+import 'tag_write_result.dart';
 
 /// Single event stream from any reader driver. Matches the EventChannel
 /// payloads emitted by the Android side.
@@ -19,6 +20,8 @@ sealed class ReaderEvent {
         return ReaderTagsEvent(
           tags: raw.map(RfidTag.fromMap).toList(growable: false),
         );
+      case 'write':
+        return ReaderWriteEvent(result: TagWriteResult.fromMap(map));
       case 'error':
         return ReaderErrorEvent(
           message: map['message'] as String? ?? 'unknown error',
@@ -40,6 +43,13 @@ class ReaderStatusEvent extends ReaderEvent {
 class ReaderTagsEvent extends ReaderEvent {
   const ReaderTagsEvent({required this.tags});
   final List<RfidTag> tags;
+}
+
+/// The outcome of one tag in a bulk rewrite, as it happens (see
+/// `RfidReader.rewriteEpcWords`).
+class ReaderWriteEvent extends ReaderEvent {
+  const ReaderWriteEvent({required this.result});
+  final TagWriteResult result;
 }
 
 class ReaderErrorEvent extends ReaderEvent {

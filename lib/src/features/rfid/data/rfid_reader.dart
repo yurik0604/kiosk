@@ -1,4 +1,5 @@
 import '../domain/cart_activation.dart';
+import '../domain/epc_word_rewrite.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -57,5 +58,20 @@ abstract class RfidReader {
   });
 
   /// Release all resources. After [dispose] the instance is unusable.
+  /// Rewrite one EPC word on every matching tag in the field in ONE parallel
+  /// pass: each [rewrites] entry turns tags whose word at [wordPointer] equals
+  /// its `match` into its `data`. Returns once every [expected] EPC is
+  /// rewritten or after [window]; each tag's outcome is also emitted on
+  /// [events] as a `ReaderWriteEvent` as it happens.
+  ///
+  /// Results cover every [expected] EPC (unseen → not found) plus any other
+  /// tag the rewrites matched.
+  Future<List<TagWriteResult>> rewriteEpcWords(
+    List<EpcWordRewrite> rewrites, {
+    required Set<String> expected,
+    int wordPointer = 2,
+    Duration window = const Duration(seconds: 5),
+  });
+
   Future<void> dispose();
 }

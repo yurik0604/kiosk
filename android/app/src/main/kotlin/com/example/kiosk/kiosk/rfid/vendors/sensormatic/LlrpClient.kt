@@ -2,6 +2,7 @@ package com.example.kiosk.kiosk.rfid.vendors.sensormatic
 
 import android.util.Log
 import com.example.kiosk.kiosk.rfid.DutyCycle
+import com.example.kiosk.kiosk.rfid.EpcWordRewrite
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import com.example.kiosk.kiosk.rfid.TagWriteResult
 import org.llrp.ltk.generated.enumerations.GetReaderCapabilitiesRequestedData
@@ -129,6 +130,73 @@ class LlrpClient(
      * thread can await it. Null when no write is in progress. Keyed by OpSpecID.
      */
     @Volatile private var writeCollector: WriteResultCollector? = null
+
+    /**
+     * During a bulk rewrite ([rewriteEpcWords]) the receive thread routes every
+     * tag's `C1G2WriteOpSpecResult` here, keyed by the EPC the tag reported.
+     */
+    @Volatile private var bulkCollector: BulkWriteCollector? = null
+
+    /**
+     * Results of a bulk rewrite, per tag. A tag may report more than once (a
+     * failed write is retried on later rounds); a success is never replaced.
+     * Each new outcome is streamed via [onResult] for live progress.
+     */
+    private class BulkWriteCollector(
+        private val expected: Set<String>,
+        private val onResult: (TagWriteResult) -> Unit,
+    ) {
+        private val lock = Object()
+        private val codes = LinkedHashMap<String, Int>()
+
+        fun offer(epc: String, code: Int, describe: (Int) -> String) {
+            val changed = synchronized(lock) {
+                val previous = codes[epc]
+                if (previous == 0 || previous == code) return@synchronized false
+                codes[epc] = code
+                if (expected.all { codes[it] == 0 }) lock.notifyAll()
+                true
+            }
+            if (changed) {
+                onResult(
+                    TagWriteResult(
+                        epc, ok = code == 0, code = code,
+                        message = if (code == 0) null else describe(code),
+                    ),
+                )
+            }
+        }
+
+        /** Wait until every expected tag is rewritten, or [timeoutMs] passes. */
+        fun awaitAll(timeoutMs: Long) = synchronized(lock) {
+            val deadline = System.nanoTime() + timeoutMs * 1_000_000
+            while (!expected.all { codes[it] == 0 }) {
+                val remainingMs = (deadline - System.nanoTime()) / 1_000_000
+                if (remainingMs <= 0) break
+                lock.wait(remainingMs)
+            }
+        }
+
+        /** One result per expected tag (not seen → [TagWriteResult.CODE_TAG_NOT_SEEN]),
+         *  plus any other tag the specs rewrote. */
+        fun results(describe: (Int) -> String): List<TagWriteResult> = synchronized(lock) {
+            val all = LinkedHashSet<String>().apply { addAll(expected); addAll(codes.keys) }
+            all.map { epc ->
+                val code = codes[epc]
+                when (code) {
+                    null -> TagWriteResult(
+                        epc, ok = false,
+                        code = TagWriteResult.CODE_TAG_NOT_SEEN,
+                        message = "Tag not found",
+                    )
+                    else -> TagWriteResult(
+                        epc, ok = code == 0, code = code,
+                        message = if (code == 0) null else describe(code),
+                    )
+                }
+            }
+        }
+    }
 
     /** Thread-safe rendezvous for one write OpSpec's result. */
     private class WriteResultCollector {
@@ -443,11 +511,75 @@ class LlrpClient(
         val caps = capabilities ?: throw IllegalStateException("Not connected")
         val results = ArrayList<TagWriteResult>(epcs.size)
 
+        beginWritePass(caps)
+        try {
+            for (epc in epcs) {
+                results += writeOneEpc(epc, hexWord, wordPointer)
+            }
+        } finally {
+            endWritePass(caps)
+        }
+        return results
+    }
+
+    /**
+     * Rewrite EPC-bank word [wordPointer] on every tag in the field in ONE
+     * inventory pass, in parallel: each [rewrites] entry turns tags whose word
+     * equals `match` into `data` (one AccessSpec per entry, no op-count limit).
+     *
+     * Returns when every [expected] EPC is rewritten or after [windowMs]. Each
+     * tag's outcome is also streamed as it happens ([ReaderEventSink.emitWriteResult]).
+     * Results cover every expected EPC (unseen → [TagWriteResult.CODE_TAG_NOT_SEEN])
+     * plus any other tag the specs matched.
+     */
+    fun rewriteEpcWords(
+        rewrites: List<EpcWordRewrite>,
+        wordPointer: Int,
+        expected: Set<String>,
+        windowMs: Long,
+    ): List<TagWriteResult> {
+        if (closed) throw IllegalStateException("Client closed")
+        val caps = capabilities ?: throw IllegalStateException("Not connected")
+        if (rewrites.isEmpty()) return emptyList()
+
+        val collector = BulkWriteCollector(expected) { sink.emitWriteResult(it) }
+        val ids = rewrites.indices.map { BULK_ACCESSSPEC_BASE_ID + it }
+        beginWritePass(caps)
+        bulkCollector = collector
+        try {
+            rewrites.forEachIndexed { i, rewrite ->
+                send(
+                    LlrpRoSpecBuilder.buildRewriteAccessSpec(
+                        accessSpecId = ids[i],
+                        roSpecId = ROSPEC_ID,
+                        wordPointer = wordPointer,
+                        matchHexWord = rewrite.match,
+                        dataHexWord = rewrite.data,
+                    ),
+                )
+                send(ENABLE_ACCESSSPEC().apply { accessSpecID = UnsignedInteger(ids[i]) })
+            }
+            enableAndStart()
+            collector.awaitAll(windowMs)
+            try { send(STOP_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        } finally {
+            bulkCollector = null
+            for (id in ids) {
+                try { send(DELETE_ACCESSSPEC().apply { accessSpecID = UnsignedInteger(id) }) } catch (_: Throwable) {}
+            }
+            endWritePass(caps)
+        }
+        return collector.results(::writeResultName)
+    }
+
+    /**
+     * Pause inventory and install a plain continuous ROSpec (no EPC filter —
+     * AccessSpecs pick the tags) that reports OpSpec results promptly, so the
+     * reader singulates the target tags and runs the ops.
+     */
+    private fun beginWritePass(caps: CapabilitiesSummary) {
         // Pause inventory: cancel any duty loop and hard-stop the read ROSpec.
         forceRfOff()
-
-        // Install a plain continuous ROSpec (no EPC filter — we target per-EPC via
-        // the AccessSpec) so the reader singulates the target tag and runs the op.
         val effectiveMask = if (caps.antennaCount > 0) {
             antennaMask and ((1 shl caps.antennaCount) - 1)
         } else antennaMask
@@ -465,21 +597,18 @@ class LlrpClient(
         )
         // Report OpSpec results as soon as they occur.
         installAccessReportSpec()
+    }
 
-        try {
-            for (epc in epcs) {
-                results += writeOneEpc(epc, hexWord, wordPointer)
-            }
-        } finally {
-            // Leave the reader stopped + ROSpec rebuilt to its normal (filtered)
-            // inventory shape so a subsequent startInventory() behaves normally.
-            // The write ROSpec is periodic too, so a plain STOP would re-arm it.
-            forceRfOff()
-            try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
-            try { addRoSpec(caps, dutyCycle = null) } catch (_: Throwable) {}
-            sink.emitStatus(ReaderEventSink.Status.IDLE)
-        }
-        return results
+    /**
+     * Leave the reader stopped + ROSpec rebuilt to its normal (filtered)
+     * inventory shape so a subsequent startInventory() behaves normally. The
+     * write ROSpec is periodic too, so a plain STOP would re-arm it.
+     */
+    private fun endWritePass(caps: CapabilitiesSummary) {
+        forceRfOff()
+        try { send(DELETE_ROSPEC().apply { roSpecID = UnsignedInteger(ROSPEC_ID) }) } catch (_: Throwable) {}
+        try { addRoSpec(caps, dutyCycle = null) } catch (_: Throwable) {}
+        sink.emitStatus(ReaderEventSink.Status.IDLE)
     }
 
     /** Write one EPC via an AccessSpec + C1G2Write, awaiting the OpSpec result. */
@@ -981,6 +1110,17 @@ class LlrpClient(
                 }
             }
         }
+        bulkCollector?.let { collector ->
+            for (data in tags) {
+                val opResults = data.getAccessCommandOpSpecResultList() ?: continue
+                val epc = toTagMap(data)?.get("epc") as? String ?: continue
+                for (res in opResults) {
+                    if (res is C1G2WriteOpSpecResult) {
+                        collector.offer(epc, res.getResult().toInteger(), ::writeResultName)
+                    }
+                }
+            }
+        }
         val out = ArrayList<Map<String, Any?>>(tags.size)
         for (data in tags) {
             out += toTagMap(data) ?: continue
@@ -1024,6 +1164,9 @@ class LlrpClient(
         private const val TAG = "LlrpClient"
         private const val ROSPEC_ID = 1L
         private const val ACCESSSPEC_ID = 100L
+
+        /** First AccessSpec id of a bulk rewrite (one per [EpcWordRewrite]). */
+        private const val BULK_ACCESSSPEC_BASE_ID = 200L
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val TRANSACT_TIMEOUT_MS = 8_000
         private const val KEEPALIVE_MS = 10_000L

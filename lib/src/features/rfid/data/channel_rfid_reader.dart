@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../domain/cart_activation.dart';
+import '../domain/epc_word_rewrite.dart';
 import '../domain/reader_config.dart';
 import '../domain/reader_event.dart';
 import '../domain/reader_status.dart';
@@ -109,6 +110,31 @@ class ChannelRfidReader implements RfidReader {
   @override
   Future<void> stopInventory() async {
     await _method.invokeMethod<void>('stopInventory');
+  }
+
+  @override
+  Future<List<TagWriteResult>> rewriteEpcWords(
+    List<EpcWordRewrite> rewrites, {
+    required Set<String> expected,
+    int wordPointer = 2,
+    Duration window = const Duration(seconds: 5),
+  }) async {
+    if (rewrites.isEmpty) return const [];
+    try {
+      final raw = await _method.invokeMethod<List<dynamic>>('rewriteEpcWords', {
+        'rewrites': [for (final r in rewrites) r.toChannelMap()],
+        'expected': expected.toList(),
+        'wordPointer': wordPointer,
+        'windowMs': window.inMilliseconds,
+      });
+      if (raw == null) return const [];
+      return raw.whereType<Map>().map(TagWriteResult.fromMap).toList();
+    } on MissingPluginException {
+      throw UnimplementedError('Reader does not support tag writes');
+    } on PlatformException catch (e) {
+      AppLogger.instance.e('RFID rewriteEpcWords failed: ${e.code} ${e.message}');
+      rethrow;
+    }
   }
 
   @override

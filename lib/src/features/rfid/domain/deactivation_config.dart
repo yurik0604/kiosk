@@ -105,6 +105,18 @@ class DeactivationConfig {
     }
   }
 
+  /// The EPC a tag reports after a successful [DeactivationMethod.maskEpc]
+  /// write: [maskWord] replaces EPC-bank word [wordPointer] (word 2 is the first
+  /// EPC word). Returns [epc] unchanged when no mask is written, or when that
+  /// word lies outside the EPC.
+  String maskedEpc(String epc) {
+    if (method != DeactivationMethod.maskEpc || !isActive) return epc;
+    final start = (wordPointer - 2) * 4;
+    if (start < 0 || start + 4 > epc.length) return epc;
+    return (epc.substring(0, start) + maskWord + epc.substring(start + 4))
+        .toUpperCase();
+  }
+
   /// A single hex word: exactly 4 hex digits (16 bits).
   static bool _isValidHexWord(String s) =>
       RegExp(r'^[0-9a-fA-F]{4}$').hasMatch(s);

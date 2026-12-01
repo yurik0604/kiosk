@@ -7,6 +7,7 @@ import 'package:kiosk/src/features/rfid/data/rfid_reader_controller.dart';
 import 'package:kiosk/src/features/rfid/data/rfid_reader_registry.dart';
 import 'package:kiosk/src/features/rfid/domain/antenna_settings.dart';
 import 'package:kiosk/src/features/rfid/domain/cart_activation.dart';
+import 'package:kiosk/src/features/rfid/domain/epc_word_rewrite.dart';
 import 'package:kiosk/src/features/rfid/domain/reader_config.dart';
 import 'package:kiosk/src/features/rfid/domain/reader_event.dart';
 import 'package:kiosk/src/features/rfid/domain/reader_status.dart';
@@ -53,6 +54,14 @@ class _FakeReader implements RfidReader {
 
   @override
   Future<void> stopInventory() async {}
+
+  @override
+  Future<List<TagWriteResult>> rewriteEpcWords(
+    List<EpcWordRewrite> rewrites, {
+    required Set<String> expected,
+    int wordPointer = 2,
+    Duration window = const Duration(seconds: 5),
+  }) async => const [];
 
   @override
   Future<List<TagWriteResult>> writeEpcWord(

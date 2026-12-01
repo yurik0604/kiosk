@@ -517,6 +517,185 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deactivationContinueAnyway => 'متابعة';
 
   @override
+  String get detachPreparingTitle => 'جارٍ تجهيز مزيل البطاقات';
+
+  @override
+  String get detachPreparingBody =>
+      'لحظة واحدة — بعدها يمكنك إزالة بطاقات الأمان من مشترياتك.';
+
+  @override
+  String get detachTitle => 'أزِل بطاقات الأمان';
+
+  @override
+  String get detachBody =>
+      'ضع مشترياتك على المزيل واحدةً تلو الأخرى، مع وضع البطاقة مسطّحة على السطح. أمسك كل قطعة بثبات حتى تتحرّر بطاقتها، ثم انتقل إلى التالية.';
+
+  @override
+  String detachProgress(int released, int total) {
+    return 'تمت إزالة $released من $total بطاقات';
+  }
+
+  @override
+  String detachMoreItems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عنصر آخر',
+      many: '$count عنصرًا آخر',
+      few: '$count عناصر أخرى',
+      two: 'عنصران آخران',
+      one: 'عنصر واحد آخر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detachItemWaiting => 'في الانتظار';
+
+  @override
+  String get detachItemReleased => 'أُزيلت';
+
+  @override
+  String get detachItemRetry => 'ضعها مرة أخرى';
+
+  @override
+  String get detachUnexpected =>
+      'هذه القطعة ليست في إيصالك، لذا لا يمكن إزالة بطاقتها.';
+
+  @override
+  String get detachUnexpectedTitle => 'هذه القطعة غير مدفوعة';
+
+  @override
+  String get detachUnexpectedClose => 'إغلاق';
+
+  @override
+  String get detachIdleBody =>
+      'لم نرصد أي نشاط منذ فترة. اضغط على الزر أدناه لمواصلة إزالة البطاقات، وإلا فستنتهي هذه الخطوة تلقائيًا.';
+
+  @override
+  String get detachIdleCta => 'مواصلة إزالة البطاقات';
+
+  @override
+  String get detachFinish => 'انتهيت';
+
+  @override
+  String get detachFinishing => 'جارٍ الإنهاء…';
+
+  @override
+  String get detachFailedTitle => 'مزيل البطاقات لا يستجيب';
+
+  @override
+  String get detachFailedBody =>
+      'اكتمل الدفع. اضغط \"حاول مرة أخرى\"، أو تابع واطلب من أحد الموظفين إزالة بطاقات الأمان.';
+
+  @override
+  String get detachRetry => 'حاول مرة أخرى';
+
+  @override
+  String get detachSkip => 'متابعة';
+
+  @override
+  String get receiptPrintFailedTitle => 'تعذّرت طباعة إيصالك';
+
+  @override
+  String get receiptSmsFailedTitle => 'تعذّر إرسال إيصالك';
+
+  @override
+  String get receiptFailedBody =>
+      'تمت عملية الدفع بنجاح. حاول مرة أخرى، أو احصل على الإيصال بطريقة أخرى، أو تابع بدونه.';
+
+  @override
+  String get receiptRetry => 'حاول مرة أخرى';
+
+  @override
+  String get receiptSendSmsInstead => 'إرسال برسالة نصية';
+
+  @override
+  String get receiptPrintInstead => 'الطباعة بدلاً من ذلك';
+
+  @override
+  String get receiptContinueWithout => 'المتابعة بدون إيصال';
+
+  @override
+  String get menuRestoreTags => 'استعادة البطاقات';
+
+  @override
+  String get restoreTagsTitle => 'استعادة البطاقات';
+
+  @override
+  String get restoreTagsIntro =>
+      'ضع البطاقات المُزالة في السلة واضغط \"ابدأ\". تُستعاد كل البطاقات التي تحمل علامة البيع دفعة واحدة لتُعاد إلى القطع.';
+
+  @override
+  String get restoreTagsMarkFirstWord => 'علامة البيع: أول 16 بت تصبح FFFF';
+
+  @override
+  String get restoreTagsMarkFilterBit => 'علامة البيع: بت التصفية';
+
+  @override
+  String get restoreTagsReaderConnected => 'القارئ متصل';
+
+  @override
+  String get restoreTagsReaderOffline =>
+      'القارئ غير متصل. قم بتوصيله أولاً من إعدادات القارئ.';
+
+  @override
+  String get restoreTagsStart => 'ابدأ';
+
+  @override
+  String get restoreTagsStartAgain => 'ابدأ مرة أخرى';
+
+  @override
+  String get restoreTagsScanning => 'جارٍ قراءة البطاقات في السلة…';
+
+  @override
+  String restoreTagsRestoring(int count) {
+    return 'جارٍ استعادة $count بطاقات…';
+  }
+
+  @override
+  String restoreTagsDone(int restored, int failed) {
+    return 'تم: استُعيدت $restored، وفشلت $failed';
+  }
+
+  @override
+  String get restoreTagsNoneFound => 'لم يُعثر على بطاقات تحمل علامة البيع.';
+
+  @override
+  String get restoreTagsDetected => 'تم اكتشافها';
+
+  @override
+  String get restoreTagsRestored => 'تمت استعادتها';
+
+  @override
+  String get restoreTagsRead => 'البطاقات المقروءة';
+
+  @override
+  String restoreTagsFailed(String error) {
+    return 'فشلت الاستعادة: $error';
+  }
+
+  @override
+  String get restoreTagsItemPending => 'في الانتظار';
+
+  @override
+  String get restoreTagsItemRestored => 'تمت الاستعادة';
+
+  @override
+  String get restoreTagsItemFailed => 'فشلت';
+
+  @override
+  String get restoreTagsBefore => 'قبل';
+
+  @override
+  String get restoreTagsAfter => 'بعد';
+
+  @override
+  String receiptAutoContinue(int seconds) {
+    return 'المتابعة بدون إيصال خلال $seconds ث';
+  }
+
+  @override
   String get thankYouTitle => 'شكراً لك!';
 
   @override

@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.kiosk.kiosk.rfid.DutyCycle
+import com.example.kiosk.kiosk.rfid.EpcWordRewrite
 import com.example.kiosk.kiosk.rfid.ReaderEventSink
 import com.example.kiosk.kiosk.rfid.TagWriteResult
 import java.util.concurrent.Executors
@@ -61,6 +62,15 @@ class LlrpForegroundService : Service() {
             wordPointer: Int,
             onDone: (List<TagWriteResult>) -> Unit,
         ) = this@LlrpForegroundService.handleWrite(epcs, hexWord, wordPointer, onDone)
+        fun rewriteEpcWords(
+            rewrites: List<EpcWordRewrite>,
+            wordPointer: Int,
+            expected: Set<String>,
+            windowMs: Long,
+            onDone: (List<TagWriteResult>) -> Unit,
+        ) = this@LlrpForegroundService.handleRewrite(
+            rewrites, wordPointer, expected, windowMs, onDone,
+        )
     }
 
     private val binder = LocalBinder()
@@ -264,6 +274,41 @@ class LlrpForegroundService : Service() {
             } catch (t: Throwable) {
                 Log.e(TAG, "writeEpc failed", t)
                 epcs.map {
+                    TagWriteResult(it, ok = false, message = t.message ?: t.toString())
+                }
+            }
+            updateNotification("Connected")
+            onDone(results)
+        }
+    }
+
+    private fun handleRewrite(
+        rewrites: List<EpcWordRewrite>,
+        wordPointer: Int,
+        expected: Set<String>,
+        windowMs: Long,
+        onDone: (List<TagWriteResult>) -> Unit,
+    ) {
+        executor.execute {
+            val c = client
+            if (c == null) {
+                onDone(
+                    expected.map {
+                        TagWriteResult(
+                            it, ok = false,
+                            code = TagWriteResult.CODE_NOT_CONNECTED,
+                            message = "Reader not connected",
+                        )
+                    },
+                )
+                return@execute
+            }
+            updateNotification("Restoring ${expected.size} tag(s)")
+            val results = try {
+                c.rewriteEpcWords(rewrites, wordPointer, expected, windowMs)
+            } catch (t: Throwable) {
+                Log.e(TAG, "rewriteEpcWords failed", t)
+                expected.map {
                     TagWriteResult(it, ok = false, message = t.message ?: t.toString())
                 }
             }
