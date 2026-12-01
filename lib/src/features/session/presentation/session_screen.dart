@@ -126,7 +126,6 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 Column(
                   children: [
                     _Header(
-                      itemCount: session.itemCount,
                       onSimulateScan: () {
                         HapticFeedback.lightImpact();
                         ref
@@ -252,8 +251,7 @@ class _OutOfServiceOverlay extends StatelessWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.itemCount, required this.onSimulateScan});
-  final int itemCount;
+  const _Header({required this.onSimulateScan});
   final VoidCallback onSimulateScan;
 
   static const double _appBarHeight = 96;
@@ -309,38 +307,6 @@ class _Header extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (itemCount > 0) ...[
-                    const SizedBox(width: KioskTokens.spaceM),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KioskTokens.spaceL,
-                        vertical: KioskTokens.spaceS,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color: scheme.primary.withValues(alpha: 0.35),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        l10n.itemsCount(itemCount),
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: scheme.onPrimary,
-                              fontWeight: FontWeight.w800,
-                              height: 1.0,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -848,11 +814,35 @@ class _Footer extends ConsumerWidget {
                 // re-lays-out on every one of those shifts.
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    l10n.total,
-                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w900,
+                  // The "Total" title, with the cart's item count as a muted
+                  // caption under it (same tone as the subtotal lines above).
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.total,
+                          style: Theme.of(context).textTheme.displayMedium
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w900,
+                              ),
+                        ),
+                        if (itemCount > 0)
+                          Text(
+                            l10n.itemsCount(itemCount),
+                            style: titleLarge?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
                     ),
                   ),
                   // Rolling "flip counter" animation for the total, matching the
