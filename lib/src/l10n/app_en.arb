@@ -566,5 +566,20 @@
   "paymentRegisteringSaleBody": "Issuing your invoice — just a moment…",
   "erpPreflightTitle": "Let's get a staff member",
   "erpPreflightBody": "These items can't be checked out at this kiosk yet. You haven't been charged — please ask a staff member for help.",
-  "erpPreflightDismiss": "Got it"
+  "erpPreflightDismiss": "Got it",
+  "menuClose": "Close",
+  "menuKioskGroup": "Group",
+  "menuKioskId": "Kiosk ID",
+  "menuSignedInAs": "Signed in as",
+  "menuNoLocation": "No location assigned",
+  "menuNotAssigned": "Not assigned",
+  "menuSectionOperations": "Operations",
+  "menuSectionSetup": "Setup",
+  "menuCatalogHint": "Browse products and sync the catalog",
+  "menuTransactionsHint": "Sales history and receipts",
+  "menuRestoreTagsHint": "Make detached tags reusable",
+  "menuReaderSettingsHint": "RFID reader, antennas and power",
+  "menuPrinterSettingsHint": "Receipt printer connection",
+  "menuPreferencesHint": "Language and appearance",
+  "menuDeviceInfoHint": "Hardware, screen and graphics"
 }

@@ -499,5 +499,20 @@
   "paymentRegisteringSaleBody": "מפיקים את החשבונית שלך — רק רגע…",
   "erpPreflightTitle": "נקרא לאיש צוות",
   "erpPreflightBody": "לא ניתן עדיין לשלם על הפריטים האלה בעמדה זו. לא חויבת — נא לפנות לאיש צוות לעזרה.",
-  "erpPreflightDismiss": "הבנתי"
+  "erpPreflightDismiss": "הבנתי",
+  "menuClose": "סגירה",
+  "menuKioskGroup": "קבוצה",
+  "menuKioskId": "מזהה עמדה",
+  "menuSignedInAs": "מחובר בתור",
+  "menuNoLocation": "לא הוגדר מיקום",
+  "menuNotAssigned": "לא משויך",
+  "menuSectionOperations": "תפעול",
+  "menuSectionSetup": "הגדרות",
+  "menuCatalogHint": "עיון במוצרים וסנכרון הקטלוג",
+  "menuTransactionsHint": "היסטוריית מכירות וקבלות",
+  "menuRestoreTagsHint": "החזרת תגים מנותקים לשימוש",
+  "menuReaderSettingsHint": "קורא RFID, אנטנות ועוצמה",
+  "menuPrinterSettingsHint": "חיבור מדפסת הקבלות",
+  "menuPreferencesHint": "שפה ומראה",
+  "menuDeviceInfoHint": "חומרה, מסך וגרפיקה"
 }

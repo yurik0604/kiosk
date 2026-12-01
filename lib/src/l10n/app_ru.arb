@@ -499,5 +499,20 @@
   "paymentRegisteringSaleBody": "Оформляем ваш счёт — одну минуту…",
   "erpPreflightTitle": "Позовём сотрудника",
   "erpPreflightBody": "Эти товары пока нельзя оплатить в этом киоске. Деньги не списаны — пожалуйста, обратитесь к сотруднику.",
-  "erpPreflightDismiss": "Понятно"
+  "erpPreflightDismiss": "Понятно",
+  "menuClose": "Закрыть",
+  "menuKioskGroup": "Группа",
+  "menuKioskId": "ID киоска",
+  "menuSignedInAs": "Вход выполнен как",
+  "menuNoLocation": "Расположение не назначено",
+  "menuNotAssigned": "Не назначена",
+  "menuSectionOperations": "Операции",
+  "menuSectionSetup": "Настройка",
+  "menuCatalogHint": "Просмотр товаров и синхронизация каталога",
+  "menuTransactionsHint": "История продаж и чеки",
+  "menuRestoreTagsHint": "Повторное использование снятых меток",
+  "menuReaderSettingsHint": "RFID-считыватель, антенны и мощность",
+  "menuPrinterSettingsHint": "Подключение чекового принтера",
+  "menuPreferencesHint": "Язык и оформление",
+  "menuDeviceInfoHint": "Оборудование, экран и графика"
 }

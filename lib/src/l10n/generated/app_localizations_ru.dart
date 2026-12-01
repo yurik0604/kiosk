@@ -1301,4 +1301,49 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get erpPreflightDismiss => 'Понятно';
+
+  @override
+  String get menuClose => 'Закрыть';
+
+  @override
+  String get menuKioskGroup => 'Группа';
+
+  @override
+  String get menuKioskId => 'ID киоска';
+
+  @override
+  String get menuSignedInAs => 'Вход выполнен как';
+
+  @override
+  String get menuNoLocation => 'Расположение не назначено';
+
+  @override
+  String get menuNotAssigned => 'Не назначена';
+
+  @override
+  String get menuSectionOperations => 'Операции';
+
+  @override
+  String get menuSectionSetup => 'Настройка';
+
+  @override
+  String get menuCatalogHint => 'Просмотр товаров и синхронизация каталога';
+
+  @override
+  String get menuTransactionsHint => 'История продаж и чеки';
+
+  @override
+  String get menuRestoreTagsHint => 'Повторное использование снятых меток';
+
+  @override
+  String get menuReaderSettingsHint => 'RFID-считыватель, антенны и мощность';
+
+  @override
+  String get menuPrinterSettingsHint => 'Подключение чекового принтера';
+
+  @override
+  String get menuPreferencesHint => 'Язык и оформление';
+
+  @override
+  String get menuDeviceInfoHint => 'Оборудование, экран и графика';
 }

@@ -1288,4 +1288,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get erpPreflightDismiss => 'Got it';
+
+  @override
+  String get menuClose => 'Close';
+
+  @override
+  String get menuKioskGroup => 'Group';
+
+  @override
+  String get menuKioskId => 'Kiosk ID';
+
+  @override
+  String get menuSignedInAs => 'Signed in as';
+
+  @override
+  String get menuNoLocation => 'No location assigned';
+
+  @override
+  String get menuNotAssigned => 'Not assigned';
+
+  @override
+  String get menuSectionOperations => 'Operations';
+
+  @override
+  String get menuSectionSetup => 'Setup';
+
+  @override
+  String get menuCatalogHint => 'Browse products and sync the catalog';
+
+  @override
+  String get menuTransactionsHint => 'Sales history and receipts';
+
+  @override
+  String get menuRestoreTagsHint => 'Make detached tags reusable';
+
+  @override
+  String get menuReaderSettingsHint => 'RFID reader, antennas and power';
+
+  @override
+  String get menuPrinterSettingsHint => 'Receipt printer connection';
+
+  @override
+  String get menuPreferencesHint => 'Language and appearance';
+
+  @override
+  String get menuDeviceInfoHint => 'Hardware, screen and graphics';
 }

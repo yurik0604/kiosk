@@ -2279,6 +2279,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Got it'**
   String get erpPreflightDismiss;
+
+  /// No description provided for @menuClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get menuClose;
+
+  /// No description provided for @menuKioskGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get menuKioskGroup;
+
+  /// No description provided for @menuKioskId.
+  ///
+  /// In en, this message translates to:
+  /// **'Kiosk ID'**
+  String get menuKioskId;
+
+  /// No description provided for @menuSignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as'**
+  String get menuSignedInAs;
+
+  /// No description provided for @menuNoLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'No location assigned'**
+  String get menuNoLocation;
+
+  /// No description provided for @menuNotAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Not assigned'**
+  String get menuNotAssigned;
+
+  /// No description provided for @menuSectionOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations'**
+  String get menuSectionOperations;
+
+  /// No description provided for @menuSectionSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup'**
+  String get menuSectionSetup;
+
+  /// No description provided for @menuCatalogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse products and sync the catalog'**
+  String get menuCatalogHint;
+
+  /// No description provided for @menuTransactionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales history and receipts'**
+  String get menuTransactionsHint;
+
+  /// No description provided for @menuRestoreTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make detached tags reusable'**
+  String get menuRestoreTagsHint;
+
+  /// No description provided for @menuReaderSettingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'RFID reader, antennas and power'**
+  String get menuReaderSettingsHint;
+
+  /// No description provided for @menuPrinterSettingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt printer connection'**
+  String get menuPrinterSettingsHint;
+
+  /// No description provided for @menuPreferencesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Language and appearance'**
+  String get menuPreferencesHint;
+
+  /// No description provided for @menuDeviceInfoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware, screen and graphics'**
+  String get menuDeviceInfoHint;
 }
 
 class _AppLocalizationsDelegate

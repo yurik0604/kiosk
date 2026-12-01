@@ -1282,4 +1282,49 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get erpPreflightDismiss => 'הבנתי';
+
+  @override
+  String get menuClose => 'סגירה';
+
+  @override
+  String get menuKioskGroup => 'קבוצה';
+
+  @override
+  String get menuKioskId => 'מזהה עמדה';
+
+  @override
+  String get menuSignedInAs => 'מחובר בתור';
+
+  @override
+  String get menuNoLocation => 'לא הוגדר מיקום';
+
+  @override
+  String get menuNotAssigned => 'לא משויך';
+
+  @override
+  String get menuSectionOperations => 'תפעול';
+
+  @override
+  String get menuSectionSetup => 'הגדרות';
+
+  @override
+  String get menuCatalogHint => 'עיון במוצרים וסנכרון הקטלוג';
+
+  @override
+  String get menuTransactionsHint => 'היסטוריית מכירות וקבלות';
+
+  @override
+  String get menuRestoreTagsHint => 'החזרת תגים מנותקים לשימוש';
+
+  @override
+  String get menuReaderSettingsHint => 'קורא RFID, אנטנות ועוצמה';
+
+  @override
+  String get menuPrinterSettingsHint => 'חיבור מדפסת הקבלות';
+
+  @override
+  String get menuPreferencesHint => 'שפה ומראה';
+
+  @override
+  String get menuDeviceInfoHint => 'חומרה, מסך וגרפיקה';
 }

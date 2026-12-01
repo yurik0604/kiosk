@@ -499,5 +499,20 @@
   "paymentRegisteringSaleBody": "نُصدر فاتورتك — لحظة من فضلك…",
   "erpPreflightTitle": "لنستدعِ أحد الموظفين",
   "erpPreflightBody": "لا يمكن دفع ثمن هذه المنتجات في هذا الكشك بعد. لم يتم خصم أي مبلغ — يرجى طلب المساعدة من أحد الموظفين.",
-  "erpPreflightDismiss": "حسنًا"
+  "erpPreflightDismiss": "حسنًا",
+  "menuClose": "إغلاق",
+  "menuKioskGroup": "المجموعة",
+  "menuKioskId": "معرّف الجهاز",
+  "menuSignedInAs": "تم تسجيل الدخول باسم",
+  "menuNoLocation": "لم يتم تعيين موقع",
+  "menuNotAssigned": "غير معيّن",
+  "menuSectionOperations": "العمليات",
+  "menuSectionSetup": "الإعداد",
+  "menuCatalogHint": "تصفح المنتجات ومزامنة الكتالوج",
+  "menuTransactionsHint": "سجل المبيعات والإيصالات",
+  "menuRestoreTagsHint": "إعادة البطاقات المفصولة للاستخدام",
+  "menuReaderSettingsHint": "قارئ RFID والهوائيات والطاقة",
+  "menuPrinterSettingsHint": "اتصال طابعة الإيصالات",
+  "menuPreferencesHint": "اللغة والمظهر",
+  "menuDeviceInfoHint": "العتاد والشاشة والرسومات"
 }

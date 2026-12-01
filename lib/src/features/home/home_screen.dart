@@ -8,14 +8,10 @@ import '../../core/locale/locale_controller.dart';
 import '../../core/network/connectivity_controller.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/logout_confirm_dialog.dart';
 import '../../core/widgets/out_of_service_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../auth/data/auth_controller.dart';
 import '../catalog/data/catalog_sync_controller.dart';
 import '../catalog/domain/catalog_state.dart';
-import '../device_info/data/device_info_service.dart';
-import '../device_info/presentation/device_info_sheet.dart';
 import '../member/presentation/member_lookup_dialog.dart';
 import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
@@ -41,166 +37,6 @@ Future<void> _startSession(BuildContext context, WidgetRef ref) async {
   context.go(AppRoutes.session);
 }
 
-Future<void> _openKioskMenu(BuildContext context, WidgetRef ref) async {
-  final scheme = Theme.of(context).colorScheme;
-  final l10n = AppLocalizations.of(context);
-  final action = await showModalBottomSheet<_MenuAction>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: scheme.surfaceContainerHigh,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(KioskTokens.radiusLarge),
-      ),
-    ),
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KioskTokens.spaceL,
-          0,
-          KioskTokens.spaceL,
-          KioskTokens.spaceL,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceS),
-              child: Text(
-                l10n.menuTitle,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            const SizedBox(height: KioskTokens.spaceS),
-            ListTile(
-              leading: Icon(Icons.category_rounded, color: scheme.primary),
-              title: Text(l10n.menuCatalog),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () => Navigator.of(context).pop(_MenuAction.catalog),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(Icons.settings_rounded, color: scheme.primary),
-              title: Text(l10n.menuReaderSettings),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () =>
-                  Navigator.of(context).pop(_MenuAction.readerSettings),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(Icons.restore_rounded, color: scheme.primary),
-              title: Text(l10n.menuRestoreTags),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () => Navigator.of(context).pop(_MenuAction.restoreTags),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(Icons.print_rounded, color: scheme.primary),
-              title: Text(l10n.menuPrinterSettings),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () =>
-                  Navigator.of(context).pop(_MenuAction.printerSettings),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(Icons.tune_rounded, color: scheme.primary),
-              title: Text(l10n.menuPreferences),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () => Navigator.of(context).pop(_MenuAction.preferences),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(Icons.receipt_long_rounded, color: scheme.primary),
-              title: Text(l10n.menuTransactions),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () => Navigator.of(context).pop(_MenuAction.transactions),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(
-                Icons.developer_board_rounded,
-                color: scheme.primary,
-              ),
-              title: Text(l10n.menuDeviceInfo),
-              // The engine Flutter selected, at a glance.
-              subtitle: Consumer(
-                builder: (context, ref, _) {
-                  final engine = ref
-                      .watch(deviceInfoProvider)
-                      .value
-                      ?.selectedEngine;
-                  return engine == null
-                      ? const SizedBox.shrink()
-                      : Text(l10n.graphicsEngineAutomatic(engine.displayName));
-                },
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () => Navigator.of(context).pop(_MenuAction.deviceInfo),
-            ),
-            const SizedBox(height: KioskTokens.spaceXS),
-            ListTile(
-              leading: Icon(Icons.logout_rounded, color: scheme.error),
-              title: Text(l10n.logout),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              ),
-              onTap: () => Navigator.of(context).pop(_MenuAction.logout),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  if (action == null || !context.mounted) return;
-  switch (action) {
-    case _MenuAction.catalog:
-      context.push(AppRoutes.catalog);
-    case _MenuAction.readerSettings:
-      context.push(AppRoutes.readerSettings);
-    case _MenuAction.restoreTags:
-      context.push(AppRoutes.restoreTags);
-    case _MenuAction.printerSettings:
-      context.push(AppRoutes.printerSettings);
-    case _MenuAction.preferences:
-      context.push(AppRoutes.preferences);
-    case _MenuAction.transactions:
-      context.push(AppRoutes.transactions);
-    case _MenuAction.deviceInfo:
-      await showDeviceInfoSheet(context);
-    case _MenuAction.logout:
-      final confirmed = await showLogoutConfirmDialog(context);
-      if (!confirmed || !context.mounted) return;
-      ref.read(authControllerProvider.notifier).logout();
-  }
-}
-
-enum _MenuAction {
-  catalog,
-  readerSettings,
-  restoreTags,
-  printerSettings,
-  preferences,
-  transactions,
-  deviceInfo,
-  logout,
-}
-
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -217,7 +53,7 @@ class HomeScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(KioskTokens.spaceL),
             child: Column(
               children: [
-                _TopBar(onOpenMenu: () => _openKioskMenu(context, ref)),
+                _TopBar(onOpenMenu: () => context.push(AppRoutes.menu)),
                 const SizedBox(height: KioskTokens.spaceL),
                 const Expanded(flex: 2, child: _Hero()),
                 const SizedBox(height: KioskTokens.spaceL),

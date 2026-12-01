@@ -1303,4 +1303,49 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get erpPreflightDismiss => 'حسنًا';
+
+  @override
+  String get menuClose => 'إغلاق';
+
+  @override
+  String get menuKioskGroup => 'المجموعة';
+
+  @override
+  String get menuKioskId => 'معرّف الجهاز';
+
+  @override
+  String get menuSignedInAs => 'تم تسجيل الدخول باسم';
+
+  @override
+  String get menuNoLocation => 'لم يتم تعيين موقع';
+
+  @override
+  String get menuNotAssigned => 'غير معيّن';
+
+  @override
+  String get menuSectionOperations => 'العمليات';
+
+  @override
+  String get menuSectionSetup => 'الإعداد';
+
+  @override
+  String get menuCatalogHint => 'تصفح المنتجات ومزامنة الكتالوج';
+
+  @override
+  String get menuTransactionsHint => 'سجل المبيعات والإيصالات';
+
+  @override
+  String get menuRestoreTagsHint => 'إعادة البطاقات المفصولة للاستخدام';
+
+  @override
+  String get menuReaderSettingsHint => 'قارئ RFID والهوائيات والطاقة';
+
+  @override
+  String get menuPrinterSettingsHint => 'اتصال طابعة الإيصالات';
+
+  @override
+  String get menuPreferencesHint => 'اللغة والمظهر';
+
+  @override
+  String get menuDeviceInfoHint => 'العتاد والشاشة والرسومات';
 }

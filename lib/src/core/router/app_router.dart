@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/presentation/kiosk_menu_screen.dart';
 import '../../features/auth/data/auth_controller.dart';
 import '../../features/auth/domain/auth_state.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -27,6 +28,7 @@ abstract class AppRoutes {
   static const session = '/session';
   static const checkout = '/checkout';
   static const catalog = '/catalog';
+  static const menu = '/admin/menu';
   static const readerSettings = '/admin/reader';
   static const restoreTags = '/admin/restore-tags';
   static const printerSettings = '/admin/printer';
@@ -103,6 +105,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.checkout,
         pageBuilder: (_, st) => _slide(st, const CheckoutScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.menu,
+        pageBuilder: (_, st) => _slide(st, const KioskMenuScreen()),
       ),
       GoRoute(
         path: AppRoutes.catalog,
