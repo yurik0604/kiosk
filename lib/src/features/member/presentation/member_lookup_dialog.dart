@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/percent.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/modal_scale.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
@@ -605,7 +606,7 @@ String _localizedTierName(AppLocalizations l10n, String code) {
     case 'member_discount':
       return (
         label: l10n.memberBenefitDiscountLabel(
-          _formatPercent(member.discountPct),
+          formatPercent(member.discountPct),
         ),
         description: l10n.memberBenefitDiscountDescription,
       );
@@ -627,11 +628,6 @@ String _localizedTierName(AppLocalizations l10n, String code) {
     default:
       return (label: benefit.label, description: benefit.description);
   }
-}
-
-String _formatPercent(double pct) {
-  if (pct == pct.roundToDouble()) return pct.toStringAsFixed(0);
-  return pct.toStringAsFixed(1);
 }
 
 class _AttachedView extends StatelessWidget {

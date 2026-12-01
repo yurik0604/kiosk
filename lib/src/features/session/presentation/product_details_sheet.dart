@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/format/currency.dart';
+import '../../../core/format/percent.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_item_display.dart';
@@ -394,7 +395,7 @@ class _PriceBlock extends ConsumerWidget {
     if (hasMemberDiscount) {
       discount = (
         label: l10n.memberDiscountLineLabel(
-          _formatPercent(session.memberDiscountPct),
+          formatPercent(session.memberDiscountPct),
         ),
         original: item.item.price,
         savings: memberSaves,
@@ -741,9 +742,4 @@ Future<bool> _confirmRemove(BuildContext context) async {
     },
   );
   return result ?? false;
-}
-
-String _formatPercent(double pct) {
-  if (pct == pct.roundToDouble()) return pct.toStringAsFixed(0);
-  return pct.toStringAsFixed(1);
 }

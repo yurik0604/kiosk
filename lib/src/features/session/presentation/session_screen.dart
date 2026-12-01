@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/format/currency.dart';
+import '../../../core/format/percent.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cancel_session_dialog.dart';
@@ -774,7 +775,7 @@ class _Footer extends ConsumerWidget {
                   (
                     label: Text(
                       l10n.memberDiscountLineLabel(
-                        _formatPercent(memberDiscountPct),
+                        formatPercent(memberDiscountPct),
                       ),
                       style: titleLarge?.copyWith(
                         color: scheme.error,
@@ -1242,11 +1243,6 @@ class _ConfirmQtySection extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatPercent(double pct) {
-  if (pct == pct.roundToDouble()) return pct.toStringAsFixed(0);
-  return pct.toStringAsFixed(1);
 }
 
 /// Returns the localized display copy for a known bag variant. Falls back to
