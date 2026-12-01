@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/modal_scale.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/numeric_keypad.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -117,16 +118,17 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final memberState = ref.watch(memberControllerProvider);
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: KioskTokens.spaceXL,
-        vertical: KioskTokens.spaceL,
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: ms(KioskTokens.spaceXL),
+        vertical: ms(KioskTokens.spaceL),
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        borderRadius: BorderRadius.circular(ms(KioskTokens.radiusLarge)),
       ),
       backgroundColor: scheme.surface,
       child: IdleTimeoutDetector(
@@ -136,13 +138,13 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
         timeout: const Duration(minutes: 1),
         onTimeout: _cancel,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: BoxConstraints(maxWidth: ms(720)),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KioskTokens.spaceXL,
-              KioskTokens.spaceXL,
-              KioskTokens.spaceXL,
-              KioskTokens.spaceL,
+            padding: EdgeInsets.fromLTRB(
+              ms(KioskTokens.spaceXL),
+              ms(KioskTokens.spaceXL),
+              ms(KioskTokens.spaceXL),
+              ms(KioskTokens.spaceL),
             ),
             child: AnimatedSwitcher(
               duration: KioskTokens.motionMedium,
@@ -253,6 +255,7 @@ class _InputView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final hasInput = input.isNotEmpty;
@@ -263,8 +266,8 @@ class _InputView extends StatelessWidget {
       children: [
         Center(
           child: Container(
-            width: 96,
-            height: 96,
+            width: ms(96),
+            height: ms(96),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: scheme.primaryContainer,
@@ -272,73 +275,82 @@ class _InputView extends StatelessWidget {
             ),
             child: Icon(
               Icons.card_membership_rounded,
-              size: 48,
+              size: ms(48),
               color: scheme.onPrimaryContainer,
             ),
           ),
         ),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         Text(
           l10n.memberLookupTitle,
           textAlign: TextAlign.center,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: scheme.onSurface,
-          ),
+          style: ms
+              .text(theme.textTheme.displaySmall)
+              ?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
         ),
-        const SizedBox(height: KioskTokens.spaceS),
+        SizedBox(height: ms(KioskTokens.spaceS)),
         Text(
           l10n.memberLookupSubtitle,
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.4,
-            fontWeight: FontWeight.w500,
-          ),
+          style: ms
+              .text(theme.textTheme.headlineSmall)
+              ?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
         ),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         KeypadDisplay(input: input, placeholder: l10n.memberInputPlaceholder),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         NumericKeypad(
           onDigit: onDigit,
           onBackspace: onBackspace,
           onClear: onClear,
           canClear: hasInput,
         ),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         SizedBox(
-          height: KioskTokens.touchTargetLarge,
+          height: ms.touch(KioskTokens.touchTargetLarge),
           child: Row(
             children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: onCancel,
                   style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: ms(KioskTokens.spaceL),
+                    ),
                     foregroundColor: scheme.onSurfaceVariant,
                   ),
                   child: Text(
                     l10n.cancel.toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: scheme.onSurfaceVariant,
-                      fontSize: 24,
+                      fontSize: ms.font(24),
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: KioskTokens.spaceS),
+              SizedBox(width: ms(KioskTokens.spaceS)),
               Expanded(
                 flex: 2,
                 child: FilledButton(
                   onPressed: hasInput ? onSubmit : onSkip,
-                  style: FilledButton.styleFrom(foregroundColor: Colors.white),
+                  style: FilledButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: ms(KioskTokens.spaceL),
+                    ),
+                  ),
                   child: Text(
                     (hasInput ? l10n.memberNext : l10n.memberSkip)
                         .toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: Colors.white,
-                      fontSize: 24,
+                      fontSize: ms.font(24),
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
@@ -360,6 +372,7 @@ class _LookingView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     return Column(
@@ -367,26 +380,27 @@ class _LookingView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Center(child: _SearchingIndicator()),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         Text(
           l10n.memberLooking,
           textAlign: TextAlign.center,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: scheme.onSurface,
-          ),
+          style: ms
+              .text(theme.textTheme.displaySmall)
+              ?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
         ),
-        const SizedBox(height: KioskTokens.spaceS),
+        SizedBox(height: ms(KioskTokens.spaceS)),
         Text(
           query,
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 2,
-          ),
+          style: ms
+              .text(theme.textTheme.headlineSmall)
+              ?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 2,
+              ),
         ),
-        const SizedBox(height: KioskTokens.spaceXL),
+        SizedBox(height: ms(KioskTokens.spaceXL)),
       ],
     );
   }
@@ -401,8 +415,9 @@ class _SearchingIndicator extends StatefulWidget {
 
 class _SearchingIndicatorState extends State<_SearchingIndicator>
     with TickerProviderStateMixin {
-  static const double _size = 128;
-  static const double _coreSize = 64;
+  /// Design sizes on a full-size kiosk; scaled per screen via [ModalScale].
+  static const double _designSize = 128;
+  static const double _designCoreSize = 64;
 
   late final AnimationController _arc = AnimationController(
     vsync: this,
@@ -430,9 +445,12 @@ class _SearchingIndicatorState extends State<_SearchingIndicator>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final ms = ModalScale.of(context);
+    final size = ms(_designSize);
+    final coreSize = ms(_designCoreSize);
     return SizedBox(
-      width: _size,
-      height: _size,
+      width: size,
+      height: size,
       child: AnimatedBuilder(
         animation: Listenable.merge([_arc, _pulse, _icon]),
         builder: (context, _) {
@@ -444,13 +462,13 @@ class _SearchingIndicatorState extends State<_SearchingIndicator>
               for (int i = 0; i < 3; i++)
                 _PulseRing(
                   progress: (_pulse.value + i / 3) % 1,
-                  maxSize: _size,
-                  minSize: _coreSize,
+                  maxSize: size,
+                  minSize: coreSize,
                   color: scheme.primary,
                 ),
               // Rotating accent arc tracing the outer ring.
               CustomPaint(
-                size: const Size(_size - 8, _size - 8),
+                size: Size(size - ms(8), size - ms(8)),
                 painter: _ArcPainter(
                   rotation: _arc.value * 2 * math.pi,
                   color: scheme.primary,
@@ -460,8 +478,8 @@ class _SearchingIndicatorState extends State<_SearchingIndicator>
               ),
               // Solid core circle.
               Container(
-                width: _coreSize,
-                height: _coreSize,
+                width: coreSize,
+                height: coreSize,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
                   shape: BoxShape.circle,
@@ -478,7 +496,7 @@ class _SearchingIndicatorState extends State<_SearchingIndicator>
                   scale: 0.92 + (_icon.value * 0.16),
                   child: Icon(
                     Icons.search_rounded,
-                    size: 36,
+                    size: ms(36),
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
@@ -625,6 +643,7 @@ class _AttachedView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     final tier = member.tier;
@@ -634,44 +653,48 @@ class _AttachedView extends StatelessWidget {
       children: [
         Center(
           child: Container(
-            width: 96,
-            height: 96,
+            width: ms(96),
+            height: ms(96),
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: Color(0xFFC8E6C9),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.check_circle_rounded,
-              size: 56,
-              color: Color(0xFF1B5E20),
+              size: ms(56),
+              color: const Color(0xFF1B5E20),
             ),
           ),
         ),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         Text(
           l10n.memberAttachedTitle(
             member.firstName.isNotEmpty ? member.firstName : member.fullName,
           ),
           textAlign: TextAlign.center,
-          style: theme.textTheme.displayLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: scheme.onSurface,
-            height: 1.1,
-          ),
+          style: ms
+              .text(theme.textTheme.displayLarge)
+              ?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+                height: 1.1,
+              ),
         ),
-        const SizedBox(height: KioskTokens.spaceS),
+        SizedBox(height: ms(KioskTokens.spaceS)),
         Text(
           l10n.memberAttachedBody,
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.4,
-            fontWeight: FontWeight.w500,
-          ),
+          style: ms
+              .text(theme.textTheme.headlineSmall)
+              ?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
         ),
         if (tier != null && tier.isNotEmpty) ...[
-          const SizedBox(height: KioskTokens.spaceM),
+          SizedBox(height: ms(KioskTokens.spaceM)),
           Center(
             child: Container(
               padding: const EdgeInsets.symmetric(
@@ -694,12 +717,12 @@ class _AttachedView extends StatelessWidget {
           ),
         ],
         if (member.benefits.isNotEmpty) ...[
-          const SizedBox(height: KioskTokens.spaceL),
+          SizedBox(height: ms(KioskTokens.spaceL)),
           Container(
             padding: const EdgeInsets.all(KioskTokens.spaceM),
             decoration: BoxDecoration(
               color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              borderRadius: BorderRadius.circular(ms(KioskTokens.radiusMedium)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -724,7 +747,7 @@ class _AttachedView extends StatelessWidget {
                               color: scheme.tertiary,
                               size: 24,
                             ),
-                            const SizedBox(width: KioskTokens.spaceS),
+                            SizedBox(width: ms(KioskTokens.spaceS)),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -758,17 +781,20 @@ class _AttachedView extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: KioskTokens.spaceXL),
+        SizedBox(height: ms(KioskTokens.spaceXL)),
         SizedBox(
-          height: KioskTokens.touchTargetLarge,
+          height: ms.touch(KioskTokens.touchTargetLarge),
           child: FilledButton(
             onPressed: onContinue,
-            style: FilledButton.styleFrom(foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceL)),
+            ),
             child: Text(
               l10n.memberContinue.toUpperCase(),
               style: theme.textTheme.titleLarge?.copyWith(
                 color: Colors.white,
-                fontSize: 24,
+                fontSize: ms.font(24),
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
               ),
@@ -800,6 +826,7 @@ class _NotFoundView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
     return Column(
@@ -808,8 +835,8 @@ class _NotFoundView extends StatelessWidget {
       children: [
         Center(
           child: Container(
-            width: 96,
-            height: 96,
+            width: ms(96),
+            height: ms(96),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: scheme.errorContainer,
@@ -817,77 +844,84 @@ class _NotFoundView extends StatelessWidget {
             ),
             child: Icon(
               Icons.person_off_rounded,
-              size: 48,
+              size: ms(48),
               color: scheme.onErrorContainer,
             ),
           ),
         ),
-        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(height: ms(KioskTokens.spaceL)),
         Text(
           l10n.memberNotFoundTitle,
           textAlign: TextAlign.center,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: scheme.onSurface,
-          ),
+          style: ms
+              .text(theme.textTheme.displaySmall)
+              ?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
         ),
-        const SizedBox(height: KioskTokens.spaceM),
+        SizedBox(height: ms(KioskTokens.spaceM)),
         Text(
           message ?? l10n.memberNotFoundBody(query),
           textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            height: 1.4,
-            fontWeight: FontWeight.w500,
-          ),
+          style: ms
+              .text(theme.textTheme.headlineSmall)
+              ?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
         ),
-        const SizedBox(height: KioskTokens.spaceXL),
+        SizedBox(height: ms(KioskTokens.spaceXL)),
         // Primary path: continue as a guest, keeping the number they typed so
         // an SMS receipt can be sent to it.
         SizedBox(
-          height: KioskTokens.touchTargetLarge,
+          height: ms.touch(KioskTokens.touchTargetLarge),
           child: FilledButton(
             onPressed: onContinueWithPhone,
-            style: FilledButton.styleFrom(foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceL)),
+            ),
             child: Text(
               l10n.memberNotFoundContinuePhone.toUpperCase(),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 color: Colors.white,
-                fontSize: 24,
+                fontSize: ms.font(24),
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
               ),
             ),
           ),
         ),
-        const SizedBox(height: KioskTokens.spaceS),
+        SizedBox(height: ms(KioskTokens.spaceS)),
         SizedBox(
-          height: KioskTokens.touchTargetLarge,
+          height: ms.touch(KioskTokens.touchTargetLarge),
           child: OutlinedButton(
             onPressed: onRetry,
             style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceL)),
               foregroundColor: scheme.primary,
               side: BorderSide(color: scheme.primary, width: 2),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+                borderRadius: BorderRadius.circular(
+                  ms(KioskTokens.radiusLarge),
+                ),
               ),
             ),
             child: Text(
               l10n.memberRetry.toUpperCase(),
               style: theme.textTheme.titleLarge?.copyWith(
                 color: scheme.primary,
-                fontSize: 24,
+                fontSize: ms.font(24),
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
               ),
             ),
           ),
         ),
-        const SizedBox(height: KioskTokens.spaceS),
+        SizedBox(height: ms(KioskTokens.spaceS)),
         // Tertiary: continue with no number at all (pure guest).
         SizedBox(
-          height: KioskTokens.touchTargetLarge,
+          height: ms.touch(KioskTokens.touchTargetLarge),
           child: TextButton(
             onPressed: onSkip,
             child: Text(

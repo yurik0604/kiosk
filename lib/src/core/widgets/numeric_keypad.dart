@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/modal_scale.dart';
 
 /// A large, LTR, digit-only keypad for kiosk numeric entry (member number,
 /// phone number, etc.). Stateless and callback-driven — the parent owns the
@@ -23,17 +24,18 @@ class NumericKeypad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gap = ModalScale.of(context)(KioskTokens.spaceS);
     return Directionality(
       // Digits stay left-to-right even in RTL locales.
       textDirection: TextDirection.ltr,
       child: Column(
         children: [
-          _row(['1', '2', '3']),
-          const SizedBox(height: KioskTokens.spaceS),
-          _row(['4', '5', '6']),
-          const SizedBox(height: KioskTokens.spaceS),
-          _row(['7', '8', '9']),
-          const SizedBox(height: KioskTokens.spaceS),
+          _row(['1', '2', '3'], gap),
+          SizedBox(height: gap),
+          _row(['4', '5', '6'], gap),
+          SizedBox(height: gap),
+          _row(['7', '8', '9'], gap),
+          SizedBox(height: gap),
           Row(
             children: [
               Expanded(
@@ -42,11 +44,11 @@ class NumericKeypad extends StatelessWidget {
                   onPressed: canClear ? onClear : null,
                 ),
               ),
-              const SizedBox(width: KioskTokens.spaceS),
+              SizedBox(width: gap),
               Expanded(
                 child: _KeyButton.digit('0', onPressed: () => onDigit('0')),
               ),
-              const SizedBox(width: KioskTokens.spaceS),
+              SizedBox(width: gap),
               Expanded(
                 child: _KeyButton.action(
                   icon: Icons.backspace_rounded,
@@ -60,11 +62,11 @@ class NumericKeypad extends StatelessWidget {
     );
   }
 
-  Widget _row(List<String> digits) {
+  Widget _row(List<String> digits, double gap) {
     return Row(
       children: [
         for (var i = 0; i < digits.length; i++) ...[
-          if (i > 0) const SizedBox(width: KioskTokens.spaceS),
+          if (i > 0) SizedBox(width: gap),
           Expanded(
             child: _KeyButton.digit(
               digits[i],
@@ -94,13 +96,14 @@ class KeypadDisplay extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isEmpty = input.isEmpty;
+    final ms = ModalScale.of(context);
     return Container(
-      height: 88,
+      height: ms.touch(88),
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
+      padding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceL)),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+        borderRadius: BorderRadius.circular(ms(KioskTokens.radiusMedium)),
         border: Border.all(
           color: isEmpty ? scheme.outlineVariant : scheme.primary,
           width: isEmpty ? 1 : 2,
@@ -149,12 +152,13 @@ class _KeyButton extends StatelessWidget {
     final scheme = theme.colorScheme;
     final enabled = onPressed != null;
     final isDigit = label != null;
+    final ms = ModalScale.of(context);
     return SizedBox(
-      height: 84,
+      height: ms.touch(84),
       child: Material(
         color: isDigit ? scheme.surfaceContainerHigh : scheme.surfaceContainer,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+          borderRadius: BorderRadius.circular(ms(KioskTokens.radiusMedium)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -163,15 +167,17 @@ class _KeyButton extends StatelessWidget {
             child: isDigit
                 ? Text(
                     label!,
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onSurface,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    style: ms
+                        .text(theme.textTheme.displaySmall)
+                        ?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                   )
                 : Icon(
                     icon,
-                    size: 32,
+                    size: ms.font(32),
                     color: enabled
                         ? scheme.onSurfaceVariant
                         : scheme.onSurfaceVariant.withValues(alpha: 0.35),

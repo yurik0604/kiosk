@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../theme/modal_scale.dart';
 import 'numeric_keypad.dart';
 
 /// Prompts the shopper to enter a phone number on the shared [NumericKeypad],
@@ -58,23 +59,24 @@ class _SmsConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceXL),
+      insetPadding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceXL)),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        borderRadius: BorderRadius.circular(ms(KioskTokens.radiusLarge)),
       ),
       backgroundColor: scheme.surface,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: BoxConstraints(maxWidth: ms(640)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KioskTokens.spaceXL,
-            KioskTokens.spaceXL,
-            KioskTokens.spaceXL,
-            KioskTokens.spaceL,
+          padding: EdgeInsets.fromLTRB(
+            ms(KioskTokens.spaceXL),
+            ms(KioskTokens.spaceXL),
+            ms(KioskTokens.spaceXL),
+            ms(KioskTokens.spaceL),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -82,8 +84,8 @@ class _SmsConfirmDialog extends StatelessWidget {
             children: [
               Center(
                 child: Container(
-                  width: 96,
-                  height: 96,
+                  width: ms(96),
+                  height: ms(96),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer,
@@ -91,60 +93,72 @@ class _SmsConfirmDialog extends StatelessWidget {
                   ),
                   child: Icon(
                     Icons.sms_rounded,
-                    size: 48,
+                    size: ms(48),
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
               ),
-              const SizedBox(height: KioskTokens.spaceL),
+              SizedBox(height: ms(KioskTokens.spaceL)),
               Text(
                 l10n.smsConfirmTitle,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.displaySmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface,
-                ),
+                style: ms
+                    .text(theme.textTheme.displaySmall)
+                    ?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
               ),
-              const SizedBox(height: KioskTokens.spaceM),
+              SizedBox(height: ms(KioskTokens.spaceM)),
               Text(
                 l10n.smsConfirmBody(phone),
                 textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: scheme.onSurface,
-                  height: 1.4,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: ms
+                    .text(theme.textTheme.headlineSmall)
+                    ?.copyWith(
+                      color: scheme.onSurface,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
-              const SizedBox(height: KioskTokens.spaceXL),
+              SizedBox(height: ms(KioskTokens.spaceXL)),
               SizedBox(
-                height: KioskTokens.touchTargetLarge,
+                height: ms.touch(KioskTokens.touchTargetLarge),
                 child: FilledButton(
                   onPressed: () =>
                       Navigator.of(context).pop(_SmsConfirmChoice.send),
-                  style: FilledButton.styleFrom(foregroundColor: Colors.white),
+                  style: FilledButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: ms(KioskTokens.spaceL),
+                    ),
+                  ),
                   child: Text(
                     l10n.smsConfirmSend.toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: Colors.white,
-                      fontSize: 26,
+                      fontSize: ms.font(26),
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: KioskTokens.spaceS),
+              SizedBox(height: ms(KioskTokens.spaceS)),
               SizedBox(
-                height: KioskTokens.touchTargetLarge,
+                height: ms.touch(KioskTokens.touchTargetLarge),
                 child: OutlinedButton(
                   onPressed: () =>
                       Navigator.of(context).pop(_SmsConfirmChoice.different),
                   style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: ms(KioskTokens.spaceL),
+                    ),
                     foregroundColor: scheme.primary,
                     side: BorderSide(color: scheme.primary, width: 2),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
-                        KioskTokens.radiusLarge,
+                        ms(KioskTokens.radiusLarge),
                       ),
                     ),
                   ),
@@ -152,16 +166,16 @@ class _SmsConfirmDialog extends StatelessWidget {
                     l10n.smsConfirmDifferent.toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: scheme.primary,
-                      fontSize: 22,
+                      fontSize: ms.font(22),
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: KioskTokens.spaceS),
+              SizedBox(height: ms(KioskTokens.spaceS)),
               SizedBox(
-                height: KioskTokens.touchTargetLarge,
+                height: ms.touch(KioskTokens.touchTargetLarge),
                 child: TextButton(
                   onPressed: () =>
                       Navigator.of(context).pop(_SmsConfirmChoice.cancel),
@@ -213,23 +227,24 @@ class _PhoneEntryDialogState extends State<_PhoneEntryDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ms = ModalScale.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
 
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceXL),
+      insetPadding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceXL)),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        borderRadius: BorderRadius.circular(ms(KioskTokens.radiusLarge)),
       ),
       backgroundColor: scheme.surface,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
+        constraints: BoxConstraints(maxWidth: ms(720)),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KioskTokens.spaceXL,
-            KioskTokens.spaceXL,
-            KioskTokens.spaceXL,
-            KioskTokens.spaceL,
+          padding: EdgeInsets.fromLTRB(
+            ms(KioskTokens.spaceXL),
+            ms(KioskTokens.spaceXL),
+            ms(KioskTokens.spaceXL),
+            ms(KioskTokens.spaceL),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -237,8 +252,8 @@ class _PhoneEntryDialogState extends State<_PhoneEntryDialog> {
             children: [
               Center(
                 child: Container(
-                  width: 96,
-                  height: 96,
+                  width: ms(96),
+                  height: ms(96),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: scheme.primaryContainer,
@@ -246,57 +261,64 @@ class _PhoneEntryDialogState extends State<_PhoneEntryDialog> {
                   ),
                   child: Icon(
                     Icons.smartphone_rounded,
-                    size: 48,
+                    size: ms(48),
                     color: scheme.onPrimaryContainer,
                   ),
                 ),
               ),
-              const SizedBox(height: KioskTokens.spaceL),
+              SizedBox(height: ms(KioskTokens.spaceL)),
               Text(
                 l10n.phoneEntryTitle,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.displaySmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSurface,
-                ),
+                style: ms
+                    .text(theme.textTheme.displaySmall)
+                    ?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
               ),
-              const SizedBox(height: KioskTokens.spaceS),
+              SizedBox(height: ms(KioskTokens.spaceS)),
               Text(
                 l10n.phoneEntrySubtitle,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: ms
+                    .text(theme.textTheme.headlineSmall)
+                    ?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                    ),
               ),
-              const SizedBox(height: KioskTokens.spaceL),
+              SizedBox(height: ms(KioskTokens.spaceL)),
               KeypadDisplay(
                 input: _input.value,
                 placeholder: l10n.phoneEntryPlaceholder,
               ),
-              const SizedBox(height: KioskTokens.spaceL),
+              SizedBox(height: ms(KioskTokens.spaceL)),
               NumericKeypad(
                 onDigit: _input.append,
                 onBackspace: _input.backspace,
                 onClear: _input.clear,
                 canClear: _input.isNotEmpty,
               ),
-              const SizedBox(height: KioskTokens.spaceL),
+              SizedBox(height: ms(KioskTokens.spaceL)),
               SizedBox(
-                height: KioskTokens.touchTargetLarge,
+                height: ms.touch(KioskTokens.touchTargetLarge),
                 child: Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: ms(KioskTokens.spaceL),
+                          ),
                           foregroundColor: scheme.onSurfaceVariant,
                         ),
                         child: Text(l10n.cancel.toUpperCase()),
                       ),
                     ),
-                    const SizedBox(width: KioskTokens.spaceS),
+                    SizedBox(width: ms(KioskTokens.spaceS)),
                     Expanded(
                       flex: 2,
                       child: FilledButton(
@@ -306,6 +328,9 @@ class _PhoneEntryDialogState extends State<_PhoneEntryDialog> {
                             : null,
                         style: FilledButton.styleFrom(
                           foregroundColor: Colors.white,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: ms(KioskTokens.spaceL),
+                          ),
                         ),
                         child: Text(l10n.phoneEntrySend.toUpperCase()),
                       ),
