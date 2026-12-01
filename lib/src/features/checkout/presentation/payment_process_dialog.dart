@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/phone_entry_dialog.dart';
@@ -600,10 +600,11 @@ class _TerminalStageState extends State<_TerminalStage>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..repeat();
+    // One loop of the card demo: a contactless tap, then a chip insert.
     _tap = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 5000),
+    )..repeat();
     _progress = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1600),
@@ -746,66 +747,547 @@ class _AnimatedTerminalIcon extends StatelessWidget {
   });
 
   final AnimationController pulse;
+
+  /// The card demo loop: first half a contactless tap on the screen, second
+  /// half a chip insert into the bottom slot.
   final AnimationController tap;
   final bool processing;
+
+  /// Stage the terminal and card are laid out in; scaled down as a whole when
+  /// the dialog gives it less room.
+  static const Size _stage = Size(260, 300);
+
+  /// Where the terminal's top-left corner sits on the stage.
+  static const Offset _terminalAt = Offset(
+    (260 - 140) / 2, // centred: (stage width − terminal width) / 2
+    12,
+  );
+
+  /// The card is drawn at this fraction of its full size (200×124).
+  static const double _cardScale = 0.55;
+  static const double _cardW = 200 * _cardScale;
+
+  /// How far the card goes into the chip slot when fully inserted.
+  static const double _insertDepth = 52;
+
+  static double _ease(double v) =>
+      Curves.easeInOutCubic.transform(v.clamp(0.0, 1.0));
+
+  /// 0 → 1 → 0 across [u] with a hold at the peak (fraction [hold]).
+  static double _goAndBack(double u, {double hold = 0.3}) {
+    final ramp = (1 - hold) / 2;
+    if (u < ramp) return _ease(u / ramp);
+    if (u > 1 - ramp) return _ease((1 - u) / ramp);
+    return 1;
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AnimatedBuilder(
-      animation: Listenable.merge([pulse, tap]),
-      builder: (context, _) {
-        final p = pulse.value;
-        final t = Curves.easeInOut.transform(tap.value);
-        final cardLift = processing ? 0.0 : (-18 * t);
-        return Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            // Outer soft glow.
-            Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    scheme.primary.withValues(alpha: 0.16),
-                    scheme.primary.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
-            ),
-            // NFC ripple waves above the card.
-            for (var i = 0; i < 3; i++)
-              Positioned(
-                top: 8 + ((p + i / 3) % 1) * -40,
-                child: Opacity(
-                  opacity: (1 - ((p + i / 3) % 1)).clamp(0.0, 1.0) * 0.55,
-                  child: _NfcArc(
-                    color: scheme.primary,
-                    width: 70 + ((p + i / 3) % 1) * 60,
+    final slotOnStage = _terminalAt.dy + _PaymentTerminalPainter.slotY;
+    final tapOnStage = _terminalAt + _PaymentTerminalPainter.tapCenter;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ClipRect(
+        child: SizedBox.fromSize(
+          size: _stage,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([pulse, tap]),
+            builder: (context, _) {
+              final c = tap.value;
+              // Tap phase (first half): the card swings onto the screen.
+              final tapping = !processing && c < 0.5;
+              final tapIn = tapping ? _goAndBack(c / 0.5) : 0.0;
+              // Insert phase (second half, or held while processing): the
+              // card rises chip-first into the bottom slot.
+              final inserting = processing || c >= 0.5;
+              final insertIn = processing
+                  ? 1.0
+                  : inserting
+                  ? _goAndBack((c - 0.5) / 0.5, hold: 0.4)
+                  : 0.0;
+
+              // Upright card (rotated a quarter turn, chip end up) whose top
+              // edge sits [_insertDepth]·insertIn above the slot.
+              final insertTop =
+                  slotOnStage - _insertDepth * insertIn + 24 * (1 - insertIn);
+              final insertCenter = Offset(
+                _stage.width / 2,
+                insertTop + _cardW / 2,
+              );
+              final tapCenter = Offset.lerp(
+                tapOnStage + const Offset(96, -70),
+                tapOnStage + const Offset(26, 6),
+                tapIn,
+              )!;
+
+              Widget card(Offset center, double angle, double opacity) =>
+                  Positioned(
+                    left: center.dx - 100,
+                    top: center.dy - 62,
+                    child: Opacity(
+                      opacity: opacity,
+                      child: Transform.rotate(
+                        angle: angle,
+                        child: Transform.scale(
+                          scale: _cardScale,
+                          child: _CreditCard(scheme: scheme),
+                        ),
+                      ),
+                    ),
+                  );
+
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Soft glow behind the device.
+                  Positioned(
+                    left: 10,
+                    top: 20,
+                    child: Container(
+                      width: 240,
+                      height: 240,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            scheme.primary.withValues(alpha: 0.16),
+                            scheme.primary.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            // Payment terminal (bottom slab).
-            Positioned(
-              bottom: 6,
-              child: _TerminalDevice(scheme: scheme, processing: processing),
-            ),
-            // Floating credit card.
-            Transform.translate(
-              offset: Offset(0, -56 + cardLift),
-              child: Transform.rotate(
-                angle: processing ? 0 : -0.06 + 0.02 * t,
-                child: _CreditCard(scheme: scheme),
-              ),
-            ),
-          ],
-        );
-      },
+                  // Inserted card: behind the device so the part inside the
+                  // slot is hidden.
+                  if (inserting)
+                    card(
+                      insertCenter,
+                      math.pi / 2,
+                      processing ? 1 : (insertIn * 3).clamp(0.0, 1.0),
+                    ),
+                  Positioned(
+                    left: _terminalAt.dx,
+                    top: _terminalAt.dy,
+                    child: CustomPaint(
+                      size: _PaymentTerminalPainter.size,
+                      painter: _PaymentTerminalPainter(
+                        pulse: pulse.value,
+                        processing: processing,
+                        accent: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  // Tapping card: in front of the screen.
+                  if (tapping)
+                    card(
+                      tapCenter,
+                      -0.30 + 0.22 * tapIn,
+                      (tapIn * 3).clamp(0.0, 1.0),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
+}
+
+/// A generic countertop PIN-pad card terminal in the classic PAX style (S300 /
+/// S80 / D210 family), front view: a graphite body with a glossy black glass
+/// panel holding the four EMV contactless status lights and the colour screen,
+/// the black physical keypad (1–9, ✱ 0 #, and the red cancel / yellow clear /
+/// green enter keys) in its recess, and the chip slot on the bottom edge. No vendor logo — it stands for the device class, not a specific
+/// model.
+///
+/// The lights follow the EMV contactless convention: while waiting the first
+/// one blinks; while processing they light in sequence and the screen shows
+/// loading dots under the amount.
+class _PaymentTerminalPainter extends CustomPainter {
+  _PaymentTerminalPainter({
+    required this.pulse,
+    required this.processing,
+    required this.accent,
+  });
+
+  static const size = Size(140, 220);
+
+  /// The chip slot's y on the device (the card's insertion line).
+  static const slotY = 209.0;
+
+  /// The contactless target on the screen.
+  static const tapCenter = Offset(_cx, 66);
+
+  /// 0→1 looping animation value.
+  final double pulse;
+  final bool processing;
+
+  /// Theme accent, used for the payment app on the screen.
+  final Color accent;
+
+  // Two-tone housing: graphite body, glossy black glass panel on top.
+  static const _bodyTop = Color(0xFF55585F);
+  static const _bodyBottom = Color(0xFF34363B);
+  static const _glass = Color(0xFF0C0D0F);
+  static const _keyWell = Color(0xFF2A2C30);
+  static const _lip = Color(0xFF1E1F23);
+  static const _screenBg = Color(0xFFF4F6F8);
+  static const _ledOff = Color(0xFF3A3D42);
+  static const _ledOn = Color(0xFF2ECC71);
+  static const _key = Color(0xFF141518);
+  static const _keyTop = Color(0xFF26282C);
+  static const _keyText = Color(0xFFE8EAED);
+  static const _darkGlyph = Color(0xFF2A2C30);
+  static const _red = Color(0xFFE53935);
+  static const _yellow = Color(0xFFF9C02D);
+  static const _green = Color(0xFF43A047);
+
+  static const _cx = 70.0;
+  static const _ledY = 13.0;
+  static final _screenRect = RRect.fromLTRBR(
+    14,
+    24,
+    126,
+    94,
+    const Radius.circular(6),
+  );
+
+  // Keypad: 4 rows of 3 digit keys + a row of 3 function keys.
+  static const _keysLeft = 16.0;
+  static const _keysTop = 104.0;
+  static const _keyW = 32.0;
+  static const _keyH = 15.0;
+  static const _keyGapX = 6.0;
+  static const _keyGapY = 4.0;
+  static const _digits = [
+    ['1', '2', '3'],
+    ['4', '5', '6'],
+    ['7', '8', '9'],
+    ['*', '0', '#'],
+  ];
+
+  @override
+  void paint(Canvas canvas, Size _) {
+    _paintBody(canvas);
+    _paintLeds(canvas);
+    _paintScreen(canvas);
+    _paintKeypad(canvas);
+    _paintChipSlot(canvas);
+  }
+
+  /// Glossy black panel holding the status lights and the screen.
+  static final _glassRect = RRect.fromLTRBR(
+    7,
+    5,
+    133,
+    99,
+    const Radius.circular(14),
+  );
+
+  /// Recess the keypad sits in.
+  static final _keyWellRect = RRect.fromLTRBR(
+    9,
+    100,
+    131,
+    196,
+    const Radius.circular(10),
+  );
+
+  void _paintBody(Canvas canvas) {
+    final body = RRect.fromLTRBR(
+      0,
+      0,
+      size.width,
+      size.height,
+      const Radius.circular(20),
+    );
+    canvas.drawRRect(
+      body.shift(const Offset(0, 8)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
+    );
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_bodyTop, _bodyBottom],
+        ).createShader(body.outerRect),
+    );
+    canvas.drawRRect(
+      body.deflate(1.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: 0.10),
+    );
+    // Darker front lip along the bottom, around the chip slot.
+    canvas.save();
+    canvas.clipRRect(body);
+    canvas.drawRect(
+      Rect.fromLTRB(0, 198, size.width, size.height),
+      Paint()..color = _lip,
+    );
+    canvas.restore();
+    // Glossy glass panel with a diagonal sheen.
+    canvas.drawRRect(_glassRect, Paint()..color = _glass);
+    canvas.save();
+    canvas.clipRRect(_glassRect);
+    canvas.drawPath(
+      Path()
+        ..moveTo(_glassRect.left, _glassRect.top)
+        ..lineTo(_glassRect.left + 70, _glassRect.top)
+        ..lineTo(_glassRect.left + 30, _glassRect.bottom)
+        ..lineTo(_glassRect.left, _glassRect.bottom)
+        ..close(),
+      Paint()..color = Colors.white.withValues(alpha: 0.04),
+    );
+    canvas.restore();
+    // Keypad recess.
+    canvas.drawRRect(_keyWellRect, Paint()..color = _keyWell);
+    canvas.drawRRect(
+      _keyWellRect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.black.withValues(alpha: 0.35),
+    );
+  }
+
+  void _paintLeds(Canvas canvas) {
+    const count = 4;
+    const gap = 12.0;
+    final lit = processing
+        ? (pulse * (count + 1)).floor().clamp(0, count)
+        : (pulse < 0.5 ? 1 : 0);
+    for (var i = 0; i < count; i++) {
+      final center = Offset(_cx + (i - (count - 1) / 2) * gap, _ledY);
+      final on = i < lit;
+      if (on) {
+        canvas.drawCircle(
+          center,
+          5.5,
+          Paint()
+            ..color = _ledOn.withValues(alpha: 0.35)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+        );
+      }
+      canvas.drawCircle(center, 2.8, Paint()..color = on ? _ledOn : _ledOff);
+    }
+  }
+
+  void _paintScreen(Canvas canvas) {
+    final r = _screenRect;
+    canvas.drawRRect(r, Paint()..color = _screenBg);
+    canvas.save();
+    canvas.clipRRect(r);
+    final faint = Colors.black.withValues(alpha: 0.18);
+
+    // Amount (accent), then a caption line — or loading dots while processing.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(_cx, r.top + 11), width: 60, height: 8),
+        const Radius.circular(4),
+      ),
+      Paint()..color = accent,
+    );
+    if (processing) {
+      for (var i = 0; i < 3; i++) {
+        final on = (pulse * 3).floor() % 3 == i;
+        canvas.drawCircle(
+          Offset(_cx + (i - 1) * 10, r.top + 22),
+          on ? 3 : 2.2,
+          Paint()..color = on ? accent : faint,
+        );
+      }
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(_cx, r.top + 22),
+            width: 40,
+            height: 3.5,
+          ),
+          const Radius.circular(2),
+        ),
+        Paint()..color = faint,
+      );
+    }
+
+    // Contactless target, with pulse rings while waiting.
+    if (!processing) {
+      for (var i = 0; i < 2; i++) {
+        final p = (pulse + i / 2) % 1;
+        canvas.drawCircle(
+          tapCenter,
+          15 + p * 16,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.8
+            ..color = accent.withValues(alpha: (1 - p) * 0.30),
+        );
+      }
+    }
+    canvas.drawCircle(
+      tapCenter,
+      15,
+      Paint()..color = accent.withValues(alpha: 0.08),
+    );
+    _paintContactlessMark(canvas, tapCenter.translate(-6, 0), 10, accent, 2);
+    canvas.restore();
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Colors.black.withValues(alpha: 0.6),
+    );
+  }
+
+  void _paintKeypad(Canvas canvas) {
+    Rect keyRect(int row, int col) => Rect.fromLTWH(
+      _keysLeft + col * (_keyW + _keyGapX),
+      _keysTop + row * (_keyH + _keyGapY),
+      _keyW,
+      _keyH,
+    );
+    final keyShadow = Paint()..color = Colors.black.withValues(alpha: 0.6);
+
+    // A key cap: drop shadow, a vertical gradient from a lit top edge to
+    // [color], and a faint highlight along the top.
+    void key(Rect rect, Color color) {
+      final rr = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+      canvas.drawRRect(rr.shift(const Offset(0, 1.8)), keyShadow);
+      final top = color == _key
+          ? _keyTop
+          : Color.lerp(color, Colors.white, 0.18)!;
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, color],
+          ).createShader(rect),
+      );
+      canvas.drawLine(
+        Offset(rect.left + 4, rect.top + 0.8),
+        Offset(rect.right - 4, rect.top + 0.8),
+        Paint()
+          ..strokeWidth = 0.8
+          ..color = Colors.white.withValues(alpha: 0.18),
+      );
+    }
+
+    for (var row = 0; row < _digits.length; row++) {
+      for (var col = 0; col < 3; col++) {
+        final rect = keyRect(row, col);
+        key(rect, _key);
+        final label = TextPainter(
+          text: TextSpan(
+            text: _digits[row][col],
+            style: const TextStyle(
+              color: _keyText,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              height: 1,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        label.paint(
+          canvas,
+          rect.center - Offset(label.width / 2, label.height / 2),
+        );
+        label.dispose();
+      }
+    }
+
+    // Function row: cancel (red ✕), clear (yellow ‹), enter (green ✓).
+    final glyph = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = Colors.white;
+    final cancel = keyRect(4, 0);
+    key(cancel, _red);
+    final c = cancel.center;
+    canvas
+      ..drawLine(c.translate(-3.5, -3.5), c.translate(3.5, 3.5), glyph)
+      ..drawLine(c.translate(3.5, -3.5), c.translate(-3.5, 3.5), glyph);
+    final clear = keyRect(4, 1);
+    key(clear, _yellow);
+    final k = clear.center;
+    canvas.drawPath(
+      Path()
+        ..moveTo(k.dx + 2, k.dy - 4)
+        ..lineTo(k.dx - 2.5, k.dy)
+        ..lineTo(k.dx + 2, k.dy + 4),
+      glyph..color = _darkGlyph,
+    );
+    final enter = keyRect(4, 2);
+    key(enter, _green);
+    final e = enter.center;
+    canvas.drawPath(
+      Path()
+        ..moveTo(e.dx - 4, e.dy)
+        ..lineTo(e.dx - 1, e.dy + 3)
+        ..lineTo(e.dx + 4.5, e.dy - 3.5),
+      glyph..color = Colors.white,
+    );
+  }
+
+  void _paintChipSlot(Canvas canvas) {
+    final slot = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: const Offset(_cx, slotY), width: 84, height: 6),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(slot, Paint()..color = Colors.black);
+    canvas.drawRRect(
+      slot.inflate(2),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = Colors.white.withValues(alpha: 0.14),
+    );
+  }
+
+  /// The contactless symbol: four concentric arcs opening to the right,
+  /// starting at [origin], the largest of radius [radius].
+  static void _paintContactlessMark(
+    Canvas canvas,
+    Offset origin,
+    double radius,
+    Color color,
+    double stroke,
+  ) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    for (var i = 1; i <= 4; i++) {
+      final r = radius * i / 4;
+      canvas.drawArc(
+        Rect.fromCircle(center: origin.translate(r * 0.15, 0), radius: r),
+        -math.pi / 4,
+        math.pi / 2,
+        false,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PaymentTerminalPainter old) =>
+      old.pulse != pulse ||
+      old.processing != processing ||
+      old.accent != accent;
 }
 
 class _CreditCard extends StatelessWidget {
@@ -829,6 +1311,12 @@ class _CreditCard extends StatelessWidget {
           ],
         ),
         borderRadius: BorderRadius.circular(16),
+        // A light edge keeps a dark (e.g. black-accent) card distinct from
+        // the dark terminal it's tapped on / inserted into.
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.35),
+          width: 2,
+        ),
         boxShadow: [
           BoxShadow(
             color: scheme.primary.withValues(alpha: 0.45),
@@ -917,67 +1405,6 @@ class _CreditCard extends StatelessWidget {
   }
 }
 
-class _TerminalDevice extends StatelessWidget {
-  const _TerminalDevice({required this.scheme, required this.processing});
-
-  final ColorScheme scheme;
-  final bool processing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 140,
-      height: 48,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(14),
-          bottom: Radius.circular(6),
-        ),
-        border: Border.all(color: scheme.outlineVariant, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.10),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 88,
-            height: 6,
-            decoration: BoxDecoration(
-              color: processing
-                  ? scheme.primary
-                  : scheme.primary.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(
-              5,
-              (i) => Container(
-                width: 6,
-                height: 6,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                decoration: BoxDecoration(
-                  color: scheme.outline.withValues(alpha: 0.5),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _DashedProgress extends StatelessWidget {
   const _DashedProgress({
     required this.progress,
@@ -1034,41 +1461,6 @@ class _DashedProgress extends StatelessWidget {
       },
     );
   }
-}
-
-class _NfcArc extends StatelessWidget {
-  const _NfcArc({required this.color, required this.width});
-
-  final Color color;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(width, width * 0.55),
-      painter: _NfcArcPainter(color: color),
-    );
-  }
-}
-
-class _NfcArcPainter extends CustomPainter {
-  _NfcArcPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height * 2);
-    canvas.drawArc(rect, math.pi * 1.15, math.pi * 0.7, false, paint);
-  }
-
-  @override
-  bool shouldRepaint(_NfcArcPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _SuccessStage extends StatefulWidget {
@@ -1357,11 +1749,25 @@ class _ExchangeSlipCheckbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return SizedBox(
+    final radius = BorderRadius.circular(KioskTokens.radiusLarge);
+    // Checked: a light card outlined in the accent colour, so the choice
+    // reads clearly and stays legible (a filled accent-tinted row made the
+    // label hard to read). Unchecked: the plain grey row.
+    return AnimatedContainer(
+      duration: KioskTokens.motionFast,
+      curve: Curves.easeOut,
       height: KioskTokens.touchTargetLarge + KioskTokens.spaceS,
+      decoration: BoxDecoration(
+        color: value ? scheme.surface : scheme.surfaceContainerHigh,
+        borderRadius: radius,
+        border: Border.all(
+          color: value ? scheme.primary : Colors.transparent,
+          width: 2.5,
+        ),
+      ),
       child: Material(
-        color: value ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        type: MaterialType.transparency,
+        borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           // Tapping anywhere on the row toggles the checkbox.
@@ -1379,6 +1785,9 @@ class _ExchangeSlipCheckbox extends StatelessWidget {
                     child: Checkbox(
                       value: value,
                       onChanged: (v) => onChanged(v ?? false),
+                      activeColor: scheme.primary,
+                      checkColor: scheme.onPrimary,
+                      side: BorderSide(color: scheme.outline, width: 2),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(
                           KioskTokens.radiusSmall,
@@ -1392,9 +1801,9 @@ class _ExchangeSlipCheckbox extends StatelessWidget {
                   child: Text(
                     label,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      color: scheme.onSurface,
+                      color: value ? scheme.onSurface : scheme.onSurfaceVariant,
                       fontSize: 24,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: value ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                 ),
