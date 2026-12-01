@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/logout_confirm_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/data/auth_controller.dart';
+import '../../auth/domain/auth_user.dart';
 import '../../device_info/presentation/device_info_sheet.dart';
 import '../../kiosk/data/kiosk_controller.dart';
 import '../../kiosk/domain/kiosk.dart';
@@ -36,9 +37,7 @@ class KioskMenuScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final kiosk = ref.watch(kioskControllerProvider.select((s) => s.kiosk));
-    final userName = ref.watch(
-      authControllerProvider.select((s) => s.user?.displayName),
-    );
+    final user = ref.watch(authControllerProvider.select((s) => s.user));
 
     final operations = [
       _MenuItem(
@@ -114,7 +113,7 @@ class KioskMenuScreen extends ConsumerWidget {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _KioskHero(kiosk: kiosk, userName: userName),
+                            _KioskHero(kiosk: kiosk, user: user),
                             const SizedBox(height: KioskTokens.spaceXL),
                             _SectionLabel(label: l10n.menuSectionOperations),
                             const SizedBox(height: KioskTokens.spaceS),
@@ -177,12 +176,12 @@ class _TopRow extends StatelessWidget {
 }
 
 /// The kiosk's identity: overline, the kiosk name as the big title, its
-/// location and description, then group / id / signed-in user as facts.
+/// location and description, then the group / id / signed-in user panel.
 class _KioskHero extends StatelessWidget {
-  const _KioskHero({required this.kiosk, required this.userName});
+  const _KioskHero({required this.kiosk, required this.user});
 
   final Kiosk? kiosk;
-  final String? userName;
+  final AuthUser? user;
 
   static String _locationText(KioskLocation? location, AppLocalizations l10n) {
     if (location == null) return l10n.menuNoLocation;
@@ -191,13 +190,6 @@ class _KioskHero extends StatelessWidget {
     if (label.isEmpty || label == name) return name;
     if (name.isEmpty) return label;
     return '$name · $label';
-  }
-
-  static String _idText(Kiosk kiosk) {
-    final slug = kiosk.slug.trim();
-    return slug.isEmpty || slug == kiosk.name
-        ? '#${kiosk.id}'
-        : '#${kiosk.id} · $slug';
   }
 
   @override
@@ -302,31 +294,190 @@ class _KioskHero extends StatelessWidget {
             ),
           ],
           const SizedBox(height: KioskTokens.spaceM),
-          Wrap(
-            spacing: KioskTokens.spaceS,
-            runSpacing: KioskTokens.spaceS,
-            children: [
-              _Fact(
-                icon: Icons.groups_rounded,
-                label: l10n.menuKioskGroup,
-                value: kiosk?.group?.name.trim().isNotEmpty ?? false
-                    ? kiosk!.group!.name
-                    : l10n.menuNotAssigned,
+          _IdentityPanel(kiosk: kiosk, user: user),
+        ],
+      ),
+    );
+  }
+}
+
+/// The hero's subcard: group, kiosk id and signed-in user as three equal
+/// segments on one panel — side by side when there's room, stacked otherwise.
+class _IdentityPanel extends StatelessWidget {
+  const _IdentityPanel({required this.kiosk, required this.user});
+
+  final Kiosk? kiosk;
+  final AuthUser? user;
+
+  /// Below this width the three segments stack instead of sitting in a row.
+  static const double _rowBreakpoint = 640;
+
+  static String? _distinct(String detail, String value) {
+    final trimmed = detail.trim();
+    return trimmed.isEmpty || trimmed == value.trim() ? null : trimmed;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final kiosk = this.kiosk;
+    final group = kiosk?.group;
+    final user = this.user;
+    final hasGroup = group != null && group.name.trim().isNotEmpty;
+
+    final segments = <Widget>[
+      _IdentitySegment(
+        leading: const _SegmentIcon(icon: Icons.groups_rounded),
+        label: l10n.menuKioskGroup,
+        value: hasGroup ? group.name.trim() : l10n.menuNotAssigned,
+        detail: hasGroup ? _distinct(group.slug, group.name) : null,
+        muted: !hasGroup,
+      ),
+      if (kiosk != null)
+        _IdentitySegment(
+          leading: const _SegmentIcon(icon: Icons.tag_rounded),
+          label: l10n.menuKioskId,
+          value: '#${kiosk.id}',
+          detail: _distinct(kiosk.slug, kiosk.name),
+          ltr: true,
+        ),
+      if (user != null && user.displayName.trim().isNotEmpty)
+        _IdentitySegment(
+          leading: _UserAvatar(name: user.displayName),
+          label: l10n.menuSignedInAs,
+          value: user.displayName.trim(),
+          detail: _distinct(user.username, user.displayName),
+          detailLtr: true,
+        ),
+    ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final divider = scheme.outlineVariant.withValues(alpha: 0.7);
+          if (constraints.maxWidth >= _rowBreakpoint) {
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < segments.length; i++) ...[
+                    if (i > 0)
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        indent: KioskTokens.spaceS,
+                        endIndent: KioskTokens.spaceS,
+                        color: divider,
+                      ),
+                    Expanded(child: segments[i]),
+                  ],
+                ],
               ),
-              if (kiosk != null)
-                _Fact(
-                  icon: Icons.tag_rounded,
-                  label: l10n.menuKioskId,
-                  value: _idText(kiosk),
-                  ltr: true,
-                ),
-              if (userName != null && userName!.isNotEmpty)
-                _Fact(
-                  icon: Icons.badge_rounded,
-                  label: l10n.menuSignedInAs,
-                  value: userName!,
-                ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < segments.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: KioskTokens.spaceS,
+                    endIndent: KioskTokens.spaceS,
+                    color: divider,
+                  ),
+                segments[i],
+              ],
             ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One identity fact: a leading badge, a small-caps label, the value, and an
+/// optional secondary detail (slug / username) under it.
+class _IdentitySegment extends StatelessWidget {
+  const _IdentitySegment({
+    required this.leading,
+    required this.label,
+    required this.value,
+    this.detail,
+    this.ltr = false,
+    this.detailLtr = false,
+    this.muted = false,
+  });
+
+  final Widget leading;
+  final String label;
+  final String value;
+  final String? detail;
+
+  /// Codes and ids stay left-to-right so an RTL UI can't reorder them.
+  final bool ltr;
+  final bool detailLtr;
+
+  /// De-emphasise placeholder values such as "Not assigned".
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final detail = this.detail;
+    return Padding(
+      padding: const EdgeInsets.all(KioskTokens.spaceS),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: KioskTokens.spaceS),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: ltr ? TextDirection.ltr : null,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: muted ? scheme.onSurfaceVariant : scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                    fontStyle: muted ? FontStyle.italic : null,
+                  ),
+                ),
+                if (detail != null)
+                  Text(
+                    detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: ltr || detailLtr ? TextDirection.ltr : null,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -334,62 +485,59 @@ class _KioskHero extends StatelessWidget {
   }
 }
 
-/// A label/value chip on the hero card.
-class _Fact extends StatelessWidget {
-  const _Fact({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.ltr = false,
-  });
+class _SegmentIcon extends StatelessWidget {
+  const _SegmentIcon({required this.icon});
 
   final IconData icon;
-  final String label;
-  final String value;
 
-  /// Codes and ids stay left-to-right so an RTL UI can't reorder them.
-  final bool ltr;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 52,
+      height: 52,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(KioskTokens.radiusSmall + 4),
+      ),
+      child: Icon(icon, size: 28, color: scheme.onPrimaryContainer),
+    );
+  }
+}
+
+/// The signed-in user's initials in a solid circle, so the user segment
+/// reads as a person rather than another fact.
+class _UserAvatar extends StatelessWidget {
+  const _UserAvatar({required this.name});
+
+  final String name;
+
+  static String initials(String name) {
+    final words = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return '?';
+    final first = words.first.characters.first;
+    final last = words.length > 1 ? words.last.characters.first : '';
+    return (first + last).toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KioskTokens.spaceS,
-        vertical: KioskTokens.spaceXS + 4,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surface.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 24, color: scheme.primary),
-          const SizedBox(width: KioskTokens.spaceXS),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label.toUpperCase(),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              Text(
-                value,
-                textDirection: ltr ? TextDirection.ltr : null,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ],
+    return CircleAvatar(
+      radius: 26,
+      backgroundColor: scheme.primary,
+      foregroundColor: scheme.onPrimary,
+      child: Text(
+        initials(name),
+        style: theme.textTheme.titleMedium?.copyWith(
+          color: scheme.onPrimary,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

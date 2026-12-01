@@ -45,8 +45,9 @@ Future<void> _pump(
   WidgetTester tester,
   Kiosk kiosk, {
   Locale locale = const Locale('en'),
+  Size size = const Size(800, 1280),
 }) async {
-  tester.view.physicalSize = const Size(800, 1280);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -85,8 +86,22 @@ void main() {
     expect(find.text('Downtown Store · DT-01'), findsOneWidget);
     expect(find.text('Front-entrance self-checkout kiosk'), findsOneWidget);
     expect(find.text('Retail West'), findsOneWidget);
-    expect(find.text('#3 · front-kiosk'), findsOneWidget);
+    expect(find.text('retail-west'), findsOneWidget);
+    expect(find.text('#3'), findsOneWidget);
+    expect(find.text('front-kiosk'), findsOneWidget);
     expect(find.text('Dana Levi'), findsOneWidget);
+    expect(find.text('staff'), findsOneWidget);
+    expect(find.text('DL'), findsOneWidget);
+  });
+
+  testWidgets('stacks the identity panel on a narrow screen', (tester) async {
+    await _pump(tester, _kiosk(), size: const Size(480, 1280));
+    expect(tester.takeException(), isNull);
+    final group = tester.getTopLeft(find.text('Retail West'));
+    final id = tester.getTopLeft(find.text('#3'));
+    final user = tester.getTopLeft(find.text('Dana Levi'));
+    expect(id.dy, greaterThan(group.dy));
+    expect(user.dy, greaterThan(id.dy));
   });
 
   testWidgets('lists every menu destination and sign-out', (tester) async {
