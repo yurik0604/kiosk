@@ -582,5 +582,23 @@
   "menuReaderSettingsHint": "RFID reader, antennas and power",
   "menuPrinterSettingsHint": "Receipt printer connection",
   "menuPreferencesHint": "Language and appearance",
-  "menuDeviceInfoHint": "Hardware, screen and graphics"
+  "menuDeviceInfoHint": "Hardware, screen and graphics",
+  "paymentVerifyingTitle": "Checking your payment",
+  "paymentVerifyingBody": "The card terminal didn't confirm the payment. We're checking with it now — please wait and don't pay again.",
+  "paymentNeedsAttentionTitle": "We couldn't confirm your payment",
+  "paymentNeedsAttentionBody": "Please don't pay again. A staff member will check the card terminal and help you finish.",
+  "paymentNeedsAttentionReference": "Reference: {reference}",
+  "@paymentNeedsAttentionReference": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentNeedsAttentionDismiss": "OK, I'll ask a staff member",
+  "paymentUnavailableTitle": "Payment is unavailable at this kiosk",
+  "@paymentUnavailableTitle": {
+    "description": "Checkout: no tender can be offered (no payment terminal configured and no other tender)."
+  },
+  "paymentUnavailableBody": "Please ask a staff member for help."
 }

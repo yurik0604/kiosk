@@ -515,5 +515,13 @@
   "menuReaderSettingsHint": "قارئ RFID والهوائيات والطاقة",
   "menuPrinterSettingsHint": "اتصال طابعة الإيصالات",
   "menuPreferencesHint": "اللغة والمظهر",
-  "menuDeviceInfoHint": "العتاد والشاشة والرسومات"
+  "menuDeviceInfoHint": "العتاد والشاشة والرسومات",
+  "paymentVerifyingTitle": "نتحقق من الدفع",
+  "paymentVerifyingBody": "لم يؤكد جهاز الدفع العملية. نتحقق منه الآن — يرجى الانتظار وعدم الدفع مرة أخرى.",
+  "paymentNeedsAttentionTitle": "تعذّر تأكيد الدفع",
+  "paymentNeedsAttentionBody": "يرجى عدم الدفع مرة أخرى. سيتحقق أحد الموظفين من جهاز الدفع ويساعدك على الإتمام.",
+  "paymentNeedsAttentionReference": "المرجع: {reference}",
+  "paymentNeedsAttentionDismiss": "حسنًا، سأطلب أحد الموظفين",
+  "paymentUnavailableTitle": "الدفع غير متاح في هذا الكشك",
+  "paymentUnavailableBody": "يرجى طلب المساعدة من أحد الموظفين."
 }

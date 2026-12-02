@@ -1,144 +1,20 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
-import '../domain/payment_transaction.dart';
 import '../../erp/data/erp_providers.dart';
 import '../../printer/data/receipt_printer.dart';
+import '../../transaction/data/sale_sync_providers.dart';
+import '../domain/payment_terminal.dart';
+import '../domain/payment_transaction.dart';
+import 'payment_recovery_service.dart';
 import 'receipt_delivery_service.dart';
+import 'payment_terminal_registry.dart';
 
 final Logger _log = Logger(
   printer: SimplePrinter(printTime: true, colors: false),
 );
-
-abstract class PaymentTerminal {
-  Stream<PaymentTransaction> charge(double amount);
-  Future<void> cancel();
-}
-
-class SimulatedPaymentTerminal implements PaymentTerminal {
-  SimulatedPaymentTerminal({Random? random}) : _random = random ?? Random();
-
-  final Random _random;
-  StreamController<PaymentTransaction>? _controller;
-  Timer? _scheduled;
-
-  @override
-  Stream<PaymentTransaction> charge(double amount) {
-    _controller?.close();
-    _scheduled?.cancel();
-
-    final controller = StreamController<PaymentTransaction>();
-    _controller = controller;
-
-    final txnId =
-        'SIM-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
-
-    void emit(PaymentTransaction txn) {
-      if (!controller.isClosed) controller.add(txn);
-    }
-
-    void schedule(Duration delay, void Function() body) {
-      _scheduled = Timer(delay, body);
-    }
-
-    emit(
-      PaymentTransaction(
-        status: PaymentTransactionStatus.waitingForCard,
-        transactionId: txnId,
-        amount: amount,
-      ),
-    );
-
-    schedule(const Duration(seconds: 3), () {
-      emit(
-        PaymentTransaction(
-          status: PaymentTransactionStatus.processing,
-          transactionId: txnId,
-          amount: amount,
-        ),
-      );
-
-      schedule(const Duration(seconds: 2), () {
-        // Stop at "approved": the post-payment receipt chain (exchange slip →
-        // print/SMS delivery) is user-driven from here, orchestrated by the
-        // controller, not auto-advanced by the terminal.
-        emit(
-          PaymentTransaction(
-            status: PaymentTransactionStatus.approved,
-            transactionId: txnId,
-            amount: amount,
-            terminalResponse: _simulatedApproval(txnId),
-          ),
-        );
-        controller.close();
-      });
-    });
-
-    return controller.stream;
-  }
-
-  /// A fake approval in the `CardApproval` canonical keys, so the ERP tender
-  /// mapping runs end-to-end in development. Clearly marked as simulated.
-  Map<String, dynamic> _simulatedApproval(String txnId) {
-    final now = DateTime.now();
-    return {
-      'simulated': true,
-      'transaction_id': txnId,
-      'approval_number': (1000000 + _random.nextInt(8999999)).toString(),
-      'voucher_number': 1 + _random.nextInt(99999),
-      'masked_pan': '458000******0000',
-      'issuer_code': '2',
-      'acquirer_code': '2',
-      'brand_name': 'VISA (SIMULATED)',
-      'credit_type': '1',
-      'installments': 1,
-      'terminal_number': 'SIM-TERMINAL',
-      'terminal_name': 'Simulated terminal',
-      'approved_at': now.toIso8601String(),
-    };
-  }
-
-  @override
-  Future<void> cancel() async {
-    _scheduled?.cancel();
-    _scheduled = null;
-    final controller = _controller;
-    if (controller != null && !controller.isClosed) {
-      controller.add(
-        const PaymentTransaction(
-          status: PaymentTransactionStatus.error,
-          message: 'cancelled',
-        ),
-      );
-      await controller.close();
-    }
-    _controller = null;
-  }
-
-  // ignore: unused_element
-  void _maybeFail(StreamController<PaymentTransaction> c, String txnId) {
-    // Hook for future random-decline simulation.
-    if (_random.nextDouble() < 0) {
-      c.add(
-        PaymentTransaction(
-          status: PaymentTransactionStatus.declined,
-          transactionId: txnId,
-          message: 'Card declined',
-        ),
-      );
-      c.close();
-    }
-  }
-}
-
-final paymentTerminalProvider = Provider<PaymentTerminal>((ref) {
-  final terminal = SimulatedPaymentTerminal();
-  ref.onDispose(terminal.cancel);
-  return terminal;
-});
 
 class PaymentProcessController extends Notifier<PaymentTransaction> {
   StreamSubscription<PaymentTransaction>? _sub;
@@ -149,60 +25,128 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
     return const PaymentTransaction();
   }
 
-  Future<void> chargeCard(double amount) async {
+  /// Charges [amount] on the terminal under the merchant [reference] (the
+  /// transaction record's uuid), so the outcome can be looked up — and the
+  /// charge voided — if the kiosk loses track of it.
+  ///
+  /// An `outcomeUnknown` status, a stream error, or a stream that ends without
+  /// a final result all mean "we don't know if the card was charged": the
+  /// controller then asks the terminal ([_verify]) instead of guessing.
+  Future<void> chargeCard(double amount, {required String reference}) async {
     if (state.status != PaymentTransactionStatus.idle &&
         !state.isCompleted &&
         !state.isFailed) {
       return;
     }
     await _sub?.cancel();
+    // Never talk to the terminal while startup recovery is using it.
+    await ref.read(paymentRecoveryServiceProvider).whenIdle();
     final terminal = ref.read(paymentTerminalProvider);
-    _log.i('Payment simulation: starting for $amount');
+    _log.i('Payment: charging $amount (ref $reference)');
+
+    var settled = false;
+    void unknown(String why) {
+      if (settled) return;
+      settled = true;
+      _log.w('Payment: outcome unknown for $reference ($why) — verifying');
+      unawaited(_verify(reference, amount));
+    }
+
     _sub = terminal
-        .charge(amount)
+        .charge(amount, reference: reference)
         .listen(
           (txn) {
+            if (settled) return;
+            if (txn.status == PaymentTransactionStatus.outcomeUnknown) {
+              state = txn;
+              unknown(txn.message ?? 'terminal reported unknown outcome');
+              return;
+            }
             state = txn;
-            _log.d('Payment simulation: ${txn.status}');
+            if (txn.isApproved || txn.isFailed) settled = true;
+            _log.d('Payment: ${txn.status}');
           },
           onError: (Object e, StackTrace s) {
-            _log.e('Payment simulation error', error: e, stackTrace: s);
-            state = state.copyWith(
-              status: PaymentTransactionStatus.error,
-              message: e.toString(),
-            );
+            _log.e('Payment: terminal stream error', error: e, stackTrace: s);
+            unknown('stream error: $e');
+          },
+          onDone: () {
+            if (!settled) unknown('terminal stream ended without a result');
           },
         );
   }
 
-  /// Records the approved sale in the ERP before the receipt step, so the
-  /// official invoice number can be printed / sent. Shows the
-  /// `registeringSale` stage while posting; whatever the outcome, the shopper
-  /// moves on to the receipt choice — they have paid. A sale the ERP couldn't
-  /// take now stays queued in the outbox and is retried in the background.
+  /// Asks the terminal what happened to the charge with [reference]:
+  /// charged → continue as approved; not charged → declined (the shopper may
+  /// retry); still unknown → `needsAttention` (the shopper must not pay again;
+  /// staff resolve it).
+  Future<void> _verify(String reference, double amount) async {
+    state = PaymentTransaction(
+      status: PaymentTransactionStatus.verifyingPayment,
+      transactionId: state.transactionId,
+      amount: amount,
+    );
+    final result = await ref
+        .read(paymentRecoveryServiceProvider)
+        .verify(reference);
+    if (!state.isVerifying) return; // reset while awaiting
+    _log.i('Payment: verification of $reference → ${result.status.name}');
+    switch (result.status) {
+      case TerminalLookupStatus.approved:
+        state = PaymentTransaction(
+          status: PaymentTransactionStatus.approved,
+          transactionId: state.transactionId,
+          amount: amount,
+          terminalResponse: result.terminalResponse,
+        );
+      case TerminalLookupStatus.declined:
+      case TerminalLookupStatus.notFound:
+        state = PaymentTransaction(
+          status: PaymentTransactionStatus.declined,
+          transactionId: state.transactionId,
+          amount: amount,
+        );
+      case TerminalLookupStatus.unavailable:
+        state = PaymentTransaction(
+          status: PaymentTransactionStatus.needsAttention,
+          transactionId: state.transactionId,
+          amount: amount,
+          message: result.message ?? 'payment outcome could not be verified',
+        );
+    }
+  }
+
+  /// Reports the approved sale to the backend right away (the report was
+  /// queued atomically with the approval, so this only speeds delivery up).
   ///
-  /// No-op unless the payment is approved and the kiosk has an ERP.
+  /// When the group has an ERP, the shopper sees the `registeringSale` stage
+  /// while the kiosk waits briefly for the invoice number the backend gets from
+  /// it, so it can be printed. Whatever the outcome, the shopper moves on to the
+  /// receipt choice — they have paid; an undelivered report stays queued, and the
+  /// worker keeps asking for an invoice number that came too late.
+  ///
+  /// No-op unless the payment is approved.
   Future<void> registerSale(String txnUuid) async {
     if (!state.isApproved) return;
-    if (!ref.read(erpConnectorProvider).isEnabled) return;
+    final sync = ref.read(saleSyncServiceProvider);
+    if (!ref.read(saleSettingsProvider).erp) {
+      unawaited(sync.syncNow(txnUuid));
+      return;
+    }
 
     state = state.copyWith(status: PaymentTransactionStatus.registeringSale);
-    final outcome = await ref
-        .read(erpSyncServiceProvider)
-        .syncTransaction(txnUuid);
+    final outcome = await sync.syncAndAwaitInvoice(txnUuid);
     // Cancelled / reset while awaiting.
     if (!state.isRegisteringSale) return;
-    if (!outcome.isPosted) {
+    if (outcome.invoiceNumber == null) {
       _log.w(
-        'ERP: sale $txnUuid not posted at checkout '
-        '(${outcome.error ?? outcome.skipped}); queued for retry',
+        'Sale $txnUuid: no ERP invoice number at checkout '
+        '(${outcome.error ?? outcome.skipped ?? outcome.state?.erpStatus.name})',
       );
     }
     state = state.copyWith(
       status: PaymentTransactionStatus.choosingReceipt,
-      invoiceNumber: outcome.documentNumber?.isNotEmpty == true
-          ? outcome.documentNumber
-          : null,
+      invoiceNumber: outcome.invoiceNumber,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../checkout/domain/payment_method.dart';
+import '../../erp/data/erp_catalog_source.dart';
+import '../../erp/data/erp_item_code_resolver.dart';
 import '../../erp/data/erp_providers.dart';
 import '../../group/data/group_controller.dart';
 import '../../group/domain/display_currency.dart';
@@ -14,6 +17,7 @@ import '../../session/data/session_controller.dart';
 import '../domain/transaction_enums.dart';
 import '../domain/txn_record.dart';
 import '../domain/txn_snapshot.dart';
+import 'sale_sync_providers.dart';
 import 'transaction_recorder.dart';
 import 'transaction_repository.dart';
 
@@ -82,7 +86,6 @@ class CheckoutTransactionController {
   }) {
     final uuid = _activeUuid;
     if (uuid == null) return;
-    final erp = _ref.read(erpConnectorProvider);
     _recorder.markApproved(
       uuid: uuid,
       now: DateTime.now(),
@@ -96,8 +99,9 @@ class CheckoutTransactionController {
           terminalResponseJson: jsonEncode(terminalResponse),
         ),
       ],
-      // Kiosks with an ERP enqueue the ERP sale atomically with the approval.
-      erpPayload: erp.isEnabled ? erp.buildSalePayload : null,
+      // The sale report is queued for the backend atomically with the
+      // approval; the backend posts it to the group's ERP, if it has one.
+      erpExpected: _ref.read(saleSettingsProvider).erp,
     );
   }
 
@@ -120,6 +124,9 @@ class CheckoutTransactionController {
       ),
     );
     _activeUuid = null;
+    // Deliver the final report now (receipt delivery, SMS phone) rather than
+    // on the worker's next pass.
+    unawaited(_ref.read(saleSyncServiceProvider).syncNow(uuid));
     return record;
   }
 
@@ -128,6 +135,21 @@ class CheckoutTransactionController {
     final uuid = _activeUuid;
     if (uuid == null) return;
     _recorder.markFailed(uuid: uuid, reason: reason, now: DateTime.now());
+    _activeUuid = null;
+  }
+
+  /// The payment outcome couldn't be verified with the terminal: park the
+  /// record for staff (the shopper is told not to pay again) and release the
+  /// active handle.
+  void markReviewRequired(String reason) {
+    final uuid = _activeUuid;
+    if (uuid == null) return;
+    _recorder.markReviewRequired(
+      uuid: uuid,
+      reason: 'Payment outcome unknown during checkout ($reason). Check the '
+          'terminal for reference $uuid before the shopper pays again.',
+      now: DateTime.now(),
+    );
     _activeUuid = null;
   }
 
@@ -179,12 +201,15 @@ class CheckoutTransactionController {
       // explicit prompt).
       piiConsent: phone != null,
       phoneCaptureSource: phoneSource,
-      erpReferencePrefix: _ref.read(erpConnectorProvider).referencePrefix,
     );
   }
 
+  /// Cart lines as snapshots. When the group has an ERP, each line's ERP codes
+  /// are resolved from the catalog here (the pre-flight already proved they
+  /// resolve) and frozen with the line.
   List<TxnLineSnapshot> _buildLines() {
     final session = _ref.read(sessionControllerProvider);
+    final resolver = _ref.read(saleSettingsProvider).resolver;
     return session.items
         .map((cartItem) {
           final item = cartItem.item;
@@ -200,6 +225,7 @@ class CheckoutTransactionController {
             model: item.model,
             variantLabel: variantParts.join(' · '),
             attrsJson: item.attrsJson,
+            erpCodes: _codesFor(resolver, item.toErpSource()),
             quantity: 1,
             unitPrice: item.price,
             lineDiscount: session.memberSavingsFor(cartItem),
@@ -208,6 +234,21 @@ class CheckoutTransactionController {
           );
         })
         .toList(growable: false);
+  }
+
+  static TxnLineErpCodes? _codesFor(
+    ErpItemCodeResolver? resolver,
+    ErpItemSource source,
+  ) {
+    final codes = resolver?.resolve(source).codes;
+    if (codes == null) return null;
+    return TxnLineErpCodes(
+      itemCode: codes.itemCode,
+      colorCode: codes.colorCode,
+      colorDesc: codes.colorDesc,
+      sizeCode: codes.sizeCode,
+      sizeDesc: codes.sizeDesc,
+    );
   }
 
   TxnTotalsSnapshot _buildTotals() {

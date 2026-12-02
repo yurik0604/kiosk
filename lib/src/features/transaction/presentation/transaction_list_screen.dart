@@ -429,6 +429,7 @@ class _StatusDot extends StatelessWidget {
         color = Colors.orange;
       case TxnStatus.declined:
       case TxnStatus.failed:
+      case TxnStatus.reviewRequired:
         color = scheme.error;
       case TxnStatus.voided:
       case TxnStatus.refunded:

@@ -2375,6 +2375,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hardware, screen and graphics'**
   String get menuDeviceInfoHint;
+
+  /// No description provided for @paymentVerifyingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your payment'**
+  String get paymentVerifyingTitle;
+
+  /// No description provided for @paymentVerifyingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The card terminal didn\'t confirm the payment. We\'re checking with it now — please wait and don\'t pay again.'**
+  String get paymentVerifyingBody;
+
+  /// No description provided for @paymentNeedsAttentionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t confirm your payment'**
+  String get paymentNeedsAttentionTitle;
+
+  /// No description provided for @paymentNeedsAttentionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Please don\'t pay again. A staff member will check the card terminal and help you finish.'**
+  String get paymentNeedsAttentionBody;
+
+  /// No description provided for @paymentNeedsAttentionReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference: {reference}'**
+  String paymentNeedsAttentionReference(String reference);
+
+  /// No description provided for @paymentNeedsAttentionDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'OK, I\'ll ask a staff member'**
+  String get paymentNeedsAttentionDismiss;
+
+  /// Checkout: no tender can be offered (no payment terminal configured and no other tender).
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is unavailable at this kiosk'**
+  String get paymentUnavailableTitle;
+
+  /// No description provided for @paymentUnavailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Please ask a staff member for help.'**
+  String get paymentUnavailableBody;
 }
 
 class _AppLocalizationsDelegate

@@ -25,6 +25,18 @@ enum PaymentTransactionStatus {
   receiptFailed,
   completed,
   error,
+
+  /// The terminal couldn't say whether the card was charged (connection lost,
+  /// SDK timeout, stream ended without a final result). Transient: the
+  /// controller immediately moves on to [verifyingPayment].
+  outcomeUnknown,
+
+  /// Asking the terminal what happened to the charge.
+  verifyingPayment,
+
+  /// The outcome is still unknown after checking. The shopper must NOT pay
+  /// again; staff resolve it (the sale is flagged for review).
+  needsAttention,
 }
 
 class PaymentTransaction {
@@ -43,7 +55,9 @@ class PaymentTransaction {
   final String? message;
 
   /// The terminal SDK's response for the approved charge (normalized to the
-  /// `CardApproval` canonical keys by the terminal adapter). Stored verbatim on
+  /// canonical approval keys — approval_number, voucher_number, masked_pan,
+  /// issuer_code, … — by the terminal adapter; see the backend's
+  /// `SalePayment.terminal_response`). Stored verbatim on
   /// the transaction record.
   final Map<String, dynamic>? terminalResponse;
 
@@ -72,6 +86,10 @@ class PaymentTransaction {
   bool get isReceiptFailed => status == PaymentTransactionStatus.receiptFailed;
 
   bool get isCompleted => status == PaymentTransactionStatus.completed;
+
+  bool get isVerifying => status == PaymentTransactionStatus.verifyingPayment;
+
+  bool get needsAttention => status == PaymentTransactionStatus.needsAttention;
 
   bool get isFailed =>
       status == PaymentTransactionStatus.declined ||

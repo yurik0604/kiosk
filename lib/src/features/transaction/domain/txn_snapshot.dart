@@ -28,7 +28,6 @@ class TxnContextSnapshot {
     this.shopperPhone,
     this.piiConsent = false,
     this.phoneCaptureSource = PhoneCaptureSource.none,
-    this.erpReferencePrefix,
   });
 
   final int kioskId;
@@ -51,11 +50,6 @@ class TxnContextSnapshot {
   final bool piiConsent;
   final PhoneCaptureSource phoneCaptureSource;
 
-  /// The kiosk's ERP sale-reference prefix. Non-null only when the kiosk posts
-  /// sales to an ERP; [TransactionRecorder.begin] then issues
-  /// `TxnRecord.erpReference`.
-  final String? erpReferencePrefix;
-
   bool get isAnonymous => memberId == null;
 }
 
@@ -69,6 +63,7 @@ class TxnLineSnapshot {
     this.model = '',
     this.variantLabel = '',
     this.attrsJson = '{}',
+    this.erpCodes,
     this.quantity = 1,
     this.unitPrice = 0,
     this.lineDiscount = 0,
@@ -83,6 +78,9 @@ class TxnLineSnapshot {
   final String model;
   final String variantLabel;
   final String attrsJson;
+
+  /// ERP codes resolved for this line at checkout, or null (no ERP).
+  final TxnLineErpCodes? erpCodes;
   final int quantity;
   final double unitPrice;
   final double lineDiscount;
@@ -145,4 +143,21 @@ class TxnReceiptSnapshot {
   /// been entered at the delivery step (after the record began), so it is
   /// captured here too.
   final String? smsPhone;
+}
+
+/// ERP item / colour / size codes of one line.
+class TxnLineErpCodes {
+  const TxnLineErpCodes({
+    required this.itemCode,
+    required this.colorCode,
+    required this.colorDesc,
+    required this.sizeCode,
+    required this.sizeDesc,
+  });
+
+  final String itemCode;
+  final String colorCode;
+  final String colorDesc;
+  final String sizeCode;
+  final String sizeDesc;
 }

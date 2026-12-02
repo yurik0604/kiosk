@@ -127,7 +127,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(3, 8378877783322114184),
     name: 'TxnLineItem',
-    lastPropertyId: const obx_int.IdUid(14, 3286050100728704186),
+    lastPropertyId: const obx_int.IdUid(19, 233336993568392139),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -217,6 +217,36 @@ final _entities = <obx_int.ModelEntity>[
         flags: 520,
         indexId: const obx_int.IdUid(11, 995785072240683488),
         relationTarget: 'TxnRecord',
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(15, 5494169256631131566),
+        name: 'erpItemCode',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(16, 5549642218942303703),
+        name: 'erpColorCode',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(17, 7914210390287597457),
+        name: 'erpColorDesc',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(18, 6368408838221167636),
+        name: 'erpSizeCode',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(19, 233336993568392139),
+        name: 'erpSizeDesc',
+        type: 9,
+        flags: 0,
       ),
     ],
     relations: <obx_int.ModelRelation>[],
@@ -368,7 +398,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(6, 7339345569225647074),
     name: 'TxnRecord',
-    lastPropertyId: const obx_int.IdUid(46, 3357806119085161579),
+    lastPropertyId: const obx_int.IdUid(48, 7243840253163811355),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -640,14 +670,15 @@ final _entities = <obx_int.ModelEntity>[
         flags: 0,
       ),
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(45, 2676060884915163481),
-        name: 'erpInvoiceSmsSentAt',
-        type: 10,
-        flags: 0,
+        id: const obx_int.IdUid(47, 72346340660730907),
+        name: 'terminalReference',
+        type: 9,
+        flags: 2048,
+        indexId: const obx_int.IdUid(19, 6727120231936426575),
       ),
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(46, 3357806119085161579),
-        name: 'erpInvoiceSmsAttempts',
+        id: const obx_int.IdUid(48, 7243840253163811355),
+        name: 'recoveryAttempts',
         type: 6,
         flags: 0,
       ),
@@ -736,7 +767,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
   final model = obx_int.ModelInfo(
     entities: _entities,
     lastEntityId: const obx_int.IdUid(7, 7456454055335025603),
-    lastIndexId: const obx_int.IdUid(18, 4949174214724678890),
+    lastIndexId: const obx_int.IdUid(19, 6727120231936426575),
     lastRelationId: const obx_int.IdUid(2, 7963742787819337457),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [4540404020969726288],
@@ -765,6 +796,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
       1883370538253063395,
       129232267074258458,
       4065309040729867541,
+      2676060884915163481,
+      3357806119085161579,
     ],
     retiredRelationUids: const [4101772490488206545, 7963742787819337457],
     modelVersion: 5,
@@ -901,7 +934,12 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final modelOffset = fbb.writeString(object.model);
         final variantLabelOffset = fbb.writeString(object.variantLabel);
         final attrsJsonOffset = fbb.writeString(object.attrsJson);
-        fbb.startTable(15);
+        final erpItemCodeOffset = fbb.writeString(object.erpItemCode);
+        final erpColorCodeOffset = fbb.writeString(object.erpColorCode);
+        final erpColorDescOffset = fbb.writeString(object.erpColorDesc);
+        final erpSizeCodeOffset = fbb.writeString(object.erpSizeCode);
+        final erpSizeDescOffset = fbb.writeString(object.erpSizeDesc);
+        fbb.startTable(20);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, epcOffset);
         fbb.addOffset(2, barcodeOffset);
@@ -916,6 +954,11 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addFloat64(11, object.lineTax);
         fbb.addFloat64(12, object.lineTotal);
         fbb.addInt64(13, object.record.targetId);
+        fbb.addOffset(14, erpItemCodeOffset);
+        fbb.addOffset(15, erpColorCodeOffset);
+        fbb.addOffset(16, erpColorDescOffset);
+        fbb.addOffset(17, erpSizeCodeOffset);
+        fbb.addOffset(18, erpSizeDescOffset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -952,6 +995,21 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final attrsJsonParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGet(buffer, rootOffset, 18, '');
+        final erpItemCodeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 32, '');
+        final erpColorCodeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 34, '');
+        final erpColorDescParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 36, '');
+        final erpSizeCodeParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 38, '');
+        final erpSizeDescParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 40, '');
         final quantityParam = const fb.Int64Reader().vTableGet(
           buffer,
           rootOffset,
@@ -991,6 +1049,11 @@ obx_int.ModelDefinition getObjectBoxModel() {
           model: modelParam,
           variantLabel: variantLabelParam,
           attrsJson: attrsJsonParam,
+          erpItemCode: erpItemCodeParam,
+          erpColorCode: erpColorCodeParam,
+          erpColorDesc: erpColorDescParam,
+          erpSizeCode: erpSizeCodeParam,
+          erpSizeDesc: erpSizeDescParam,
           quantity: quantityParam,
           unitPrice: unitPriceParam,
           lineDiscount: lineDiscountParam,
@@ -1263,7 +1326,10 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final erpLastErrorOffset = object.erpLastError == null
             ? null
             : fbb.writeString(object.erpLastError!);
-        fbb.startTable(47);
+        final terminalReferenceOffset = object.terminalReference == null
+            ? null
+            : fbb.writeString(object.terminalReference!);
+        fbb.startTable(49);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, uuidOffset);
         fbb.addOffset(2, receiptNumberOffset);
@@ -1308,8 +1374,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
         fbb.addInt64(41, object.erpStatusIndex);
         fbb.addOffset(42, erpLastErrorOffset);
         fbb.addInt64(43, object.erpPostedAt?.millisecondsSinceEpoch);
-        fbb.addInt64(44, object.erpInvoiceSmsSentAt?.millisecondsSinceEpoch);
-        fbb.addInt64(45, object.erpInvoiceSmsAttempts);
+        fbb.addOffset(46, terminalReferenceOffset);
+        fbb.addInt64(47, object.recoveryAttempts);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -1336,8 +1402,6 @@ obx_int.ModelDefinition getObjectBoxModel() {
           rootOffset,
           90,
         );
-        final erpInvoiceSmsSentAtValue = const fb.Int64Reader()
-            .vTableGetNullable(buffer, rootOffset, 92);
         final idParam = const fb.Int64Reader().vTableGet(
           buffer,
           rootOffset,
@@ -1511,6 +1575,15 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final appVersionParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGetNullable(buffer, rootOffset, 82);
+        final terminalReferenceParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 96);
+        final recoveryAttemptsParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          98,
+          0,
+        );
         final erpReferenceParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGetNullable(buffer, rootOffset, 84);
@@ -1526,15 +1599,6 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final erpPostedAtParam = erpPostedAtValue == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch(erpPostedAtValue);
-        final erpInvoiceSmsSentAtParam = erpInvoiceSmsSentAtValue == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(erpInvoiceSmsSentAtValue);
-        final erpInvoiceSmsAttemptsParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          94,
-          0,
-        );
         final object = TxnRecord(
           id: idParam,
           uuid: uuidParam,
@@ -1576,12 +1640,12 @@ obx_int.ModelDefinition getObjectBoxModel() {
           exchangeSlipPrinted: exchangeSlipPrintedParam,
           schemaVersion: schemaVersionParam,
           appVersion: appVersionParam,
+          terminalReference: terminalReferenceParam,
+          recoveryAttempts: recoveryAttemptsParam,
           erpReference: erpReferenceParam,
           erpStatusIndex: erpStatusIndexParam,
           erpLastError: erpLastErrorParam,
           erpPostedAt: erpPostedAtParam,
-          erpInvoiceSmsSentAt: erpInvoiceSmsSentAtParam,
-          erpInvoiceSmsAttempts: erpInvoiceSmsAttemptsParam,
         );
         obx_int.InternalToManyAccess.setRelInfo<TxnRecord>(
           object.items,
@@ -1796,6 +1860,31 @@ class TxnLineItem_ {
   /// See [TxnLineItem.record].
   static final record = obx.QueryRelationToOne<TxnLineItem, TxnRecord>(
     _entities[1].properties[13],
+  );
+
+  /// See [TxnLineItem.erpItemCode].
+  static final erpItemCode = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[14],
+  );
+
+  /// See [TxnLineItem.erpColorCode].
+  static final erpColorCode = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[15],
+  );
+
+  /// See [TxnLineItem.erpColorDesc].
+  static final erpColorDesc = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[16],
+  );
+
+  /// See [TxnLineItem.erpSizeCode].
+  static final erpSizeCode = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[17],
+  );
+
+  /// See [TxnLineItem.erpSizeDesc].
+  static final erpSizeDesc = obx.QueryStringProperty<TxnLineItem>(
+    _entities[1].properties[18],
   );
 }
 
@@ -2127,13 +2216,13 @@ class TxnRecord_ {
     _entities[4].properties[43],
   );
 
-  /// See [TxnRecord.erpInvoiceSmsSentAt].
-  static final erpInvoiceSmsSentAt = obx.QueryDateProperty<TxnRecord>(
+  /// See [TxnRecord.terminalReference].
+  static final terminalReference = obx.QueryStringProperty<TxnRecord>(
     _entities[4].properties[44],
   );
 
-  /// See [TxnRecord.erpInvoiceSmsAttempts].
-  static final erpInvoiceSmsAttempts = obx.QueryIntegerProperty<TxnRecord>(
+  /// See [TxnRecord.recoveryAttempts].
+  static final recoveryAttempts = obx.QueryIntegerProperty<TxnRecord>(
     _entities[4].properties[45],
   );
 

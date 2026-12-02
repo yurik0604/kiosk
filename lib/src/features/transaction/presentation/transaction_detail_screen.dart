@@ -8,9 +8,11 @@ import 'package:intl/intl.dart';
 import '../../../core/format/currency.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../erp/data/erp_providers.dart';
+import '../../checkout/data/payment_recovery_service.dart';
 import '../../erp/domain/erp_sync_status.dart';
+import '../data/sale_sync_providers.dart';
 import '../data/transaction_repository.dart';
+import '../domain/transaction_enums.dart';
 import '../domain/txn_line_item.dart';
 import '../domain/txn_payment.dart';
 import '../domain/txn_record.dart';
@@ -18,14 +20,26 @@ import '../domain/txn_record.dart';
 /// Full drill-down for a single transaction — the "restore any operation" view.
 /// Shows identity, timing, customer, money, line items (with EPCs), and the
 /// verbatim terminal payment response, so any purchase can be reconstructed.
-class TransactionDetailScreen extends ConsumerWidget {
+class TransactionDetailScreen extends ConsumerStatefulWidget {
   const TransactionDetailScreen({super.key, required this.uuid});
 
   final String uuid;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final record = ref.read(transactionRepositoryProvider).findByUuid(uuid);
+  ConsumerState<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
+}
+
+class _TransactionDetailScreenState
+    extends ConsumerState<TransactionDetailScreen> {
+  /// Re-reads the record (after a staff action changed it).
+  void _refresh() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final record = ref
+        .read(transactionRepositoryProvider)
+        .findByUuid(widget.uuid);
 
     if (record == null) {
       return const Scaffold(
@@ -68,9 +82,19 @@ class TransactionDetailScreen extends ConsumerWidget {
                       _row('UUID', record.uuid),
                     ],
                   ),
-                  if (record.erpReference != null ||
-                      record.erpStatus != ErpSyncStatus.notRequired)
-                    _ErpSection(uuid: record.uuid, dateFmt: dateFmt),
+                  if (record.status == TxnStatus.pending ||
+                      record.status == TxnStatus.reviewRequired)
+                    _PaymentRecoverySection(
+                      record: record,
+                      onChanged: _refresh,
+                    ),
+                  if (record.status == TxnStatus.approved ||
+                      record.status == TxnStatus.completed)
+                    _SaleSyncSection(
+                      uuid: record.uuid,
+                      dateFmt: dateFmt,
+                      onChanged: _refresh,
+                    ),
                   _Section(
                     title: 'Timing',
                     rows: [
@@ -245,53 +269,185 @@ class _RowData {
   final String value;
 }
 
-/// ERP posting state for one sale, with a staff "retry now" for sales that
-/// are queued or were rejected. Re-reads the record after a retry.
-class _ErpSection extends ConsumerStatefulWidget {
-  const _ErpSection({required this.uuid, required this.dateFmt});
+/// Staff tools for a payment whose outcome the kiosk lost track of (pending
+/// from an interrupted run, or parked for review). "Check with terminal" asks
+/// the terminal by the record's merchant reference and applies the recovery
+/// rules: no charge → failed; charged but sale unfinished → voided (or review
+/// if the terminal can't void).
+class _PaymentRecoverySection extends ConsumerStatefulWidget {
+  const _PaymentRecoverySection({required this.record, required this.onChanged});
 
-  final String uuid;
-  final DateFormat dateFmt;
+  final TxnRecord record;
+  final VoidCallback onChanged;
 
   @override
-  ConsumerState<_ErpSection> createState() => _ErpSectionState();
+  ConsumerState<_PaymentRecoverySection> createState() =>
+      _PaymentRecoverySectionState();
 }
 
-class _ErpSectionState extends ConsumerState<_ErpSection> {
+class _PaymentRecoverySectionState
+    extends ConsumerState<_PaymentRecoverySection> {
   bool _busy = false;
 
-  Future<void> _retry() async {
+  static const Map<RecoveryResolution, String> _messages = {
+    RecoveryResolution.notCharged:
+        'The terminal reports no charge. Recorded as failed — the shopper '
+        'may pay again.',
+    RecoveryResolution.voided:
+        'The card was charged but the sale never completed. The charge was '
+        'voided on the terminal.',
+    RecoveryResolution.completed: 'The sale was completed.',
+    RecoveryResolution.reviewRequired:
+        'Still needs action — see the reason below.',
+    RecoveryResolution.retryLater:
+        'The terminal could not be reached. Try again in a moment.',
+    RecoveryResolution.skipped: 'Nothing to do for this transaction.',
+  };
+
+  Future<void> _check() async {
     setState(() => _busy = true);
-    final sync = ref.read(erpSyncServiceProvider);
     final messenger = ScaffoldMessenger.of(context);
-    String message;
-    if (!sync.requeue(widget.uuid)) {
-      final record = ref
-          .read(transactionRepositoryProvider)
-          .findByUuid(widget.uuid);
-      message = record?.erpLastError ?? 'Nothing to retry.';
-    } else {
-      final outcome = await sync.syncTransaction(widget.uuid);
-      message = outcome.isPosted
-          ? 'Posted to ERP as document ${outcome.documentNumber}.'
-          : 'ERP post failed: ${outcome.error?.message ?? outcome.skipped}';
-    }
+    final resolution = await ref
+        .read(paymentRecoveryServiceProvider)
+        .resolve(widget.record.uuid);
     if (!mounted) return;
     setState(() => _busy = false);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    messenger.showSnackBar(
+      SnackBar(content: Text(_messages[resolution] ?? resolution.name)),
+    );
+    widget.onChanged();
   }
 
   @override
   Widget build(BuildContext context) {
-    final record = ref
-        .read(transactionRepositoryProvider)
-        .findByUuid(widget.uuid);
+    final record = widget.record;
+    final canLookup = ref.read(paymentRecoveryServiceProvider).canLookup;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          color: scheme.errorContainer,
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.status == TxnStatus.pending
+                      ? 'Payment interrupted'
+                      : 'Payment needs review',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: scheme.onErrorContainer,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SelectableText(
+                  record.statusReason ??
+                      'The kiosk lost track of this payment. Check the '
+                          'terminal before the shopper pays again.',
+                  style: TextStyle(color: scheme.onErrorContainer),
+                ),
+                if (record.terminalReference != null) ...[
+                  const SizedBox(height: 6),
+                  SelectableText(
+                    'Terminal reference: ${record.terminalReference}',
+                    style: TextStyle(
+                      color: scheme.onErrorContainer,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FilledButton.icon(
+            onPressed: _busy || !canLookup ? null : _check,
+            icon: _busy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.manage_search_rounded),
+            label: Text(
+              canLookup
+                  ? 'Check with terminal'
+                  : 'This terminal cannot report past charges — check its report',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// How the sale reached the backend (the system of record) and, through it,
+/// the ERP: the delivery state of its sale report, and the ERP state the
+/// backend reported back. Staff can resend the report or refresh the ERP
+/// state; an ERP rejection itself is fixed and retried on the backend (the
+/// sale's hook run), where the integration lives.
+class _SaleSyncSection extends ConsumerStatefulWidget {
+  const _SaleSyncSection({
+    required this.uuid,
+    required this.dateFmt,
+    required this.onChanged,
+  });
+
+  final String uuid;
+  final DateFormat dateFmt;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_SaleSyncSection> createState() => _SaleSyncSectionState();
+}
+
+class _SaleSyncSectionState extends ConsumerState<_SaleSyncSection> {
+  bool _busy = false;
+
+  Future<void> _run(Future<String> Function() action) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await action();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+    widget.onChanged();
+  }
+
+  Future<String> _resend() async {
+    final sync = ref.read(saleSyncServiceProvider);
+    if (!sync.requeue(widget.uuid)) return 'This sale cannot be sent.';
+    final outcome = await sync.syncNow(widget.uuid);
+    if (!outcome.isSent) {
+      return 'Not delivered: ${outcome.error ?? outcome.skipped}';
+    }
+    final doc = outcome.invoiceNumber;
+    return doc == null
+        ? 'Delivered to the server (ERP: ${outcome.state!.erpStatus.name}).'
+        : 'Delivered — ERP invoice $doc.';
+  }
+
+  Future<String> _refresh() async {
+    final outcome = await ref
+        .read(saleSyncServiceProvider)
+        .refreshStatus(widget.uuid);
+    if (!outcome.isSent) return 'Server unreachable: ${outcome.error}';
+    return 'ERP status: ${outcome.state!.erpStatus.name}'
+        '${outcome.invoiceNumber == null ? '' : ' — invoice ${outcome.invoiceNumber}'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ref.read(transactionRepositoryProvider);
+    final record = repo.findByUuid(widget.uuid);
     if (record == null) return const SizedBox.shrink();
-    final status = record.erpStatus;
-    final canRetry =
-        record.approvedAt != null &&
-        (status == ErpSyncStatus.pending || status == ErpSyncStatus.failed) &&
-        ref.watch(erpConnectorProvider).isEnabled;
+    final row = repo.outboxFor(widget.uuid, SyncDestination.beServer);
+    final delivered = row?.status == OutboxStatus.synced;
+    final erp = record.erpStatus;
 
     String fmt(DateTime? d) => d == null ? '—' : widget.dateFmt.format(d);
 
@@ -299,34 +455,49 @@ class _ErpSectionState extends ConsumerState<_ErpSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Section(
-          title: 'ERP',
+          title: 'Server & ERP',
           rows: [
-            _RowData('Status', status.name),
+            _RowData('Server', row == null ? 'not queued' : row.status.name),
+            if (row != null) _RowData('Attempts', '${row.attemptCount}'),
+            if (row?.lastError != null) _RowData('Server error', row!.lastError!),
+            if (row?.syncedAt != null) _RowData('Delivered', fmt(row!.syncedAt)),
+            _RowData('ERP', erp.name),
             if (record.erpReference != null)
-              _RowData('Reference', record.erpReference!),
-            if (status == ErpSyncStatus.posted && record.invoiceNumber != null)
-              _RowData('Document #', record.invoiceNumber!),
-            _RowData('Posted', fmt(record.erpPostedAt)),
+              _RowData('ERP reference', record.erpReference!),
+            if (erp == ErpSyncStatus.posted && record.invoiceNumber != null)
+              _RowData('ERP invoice', record.invoiceNumber!),
+            if (record.erpPostedAt != null)
+              _RowData('ERP posted', fmt(record.erpPostedAt)),
             if (record.erpLastError != null)
-              _RowData('Last error', record.erpLastError!),
-            if (record.erpInvoiceSmsSentAt != null)
-              _RowData('Invoice SMS', fmt(record.erpInvoiceSmsSentAt)),
+              _RowData('ERP error', record.erpLastError!),
           ],
         ),
-        if (canRetry)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: FilledButton.icon(
-              onPressed: _busy ? null : _retry,
-              icon: _busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync_rounded),
-              label: const Text('Retry ERP post now'),
-            ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (!delivered)
+                FilledButton.icon(
+                  onPressed: _busy ? null : () => _run(_resend),
+                  icon: const Icon(Icons.cloud_upload_rounded),
+                  label: const Text('Send to server now'),
+                ),
+              if (delivered && erp != ErpSyncStatus.notRequired)
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _run(_refresh),
+                  icon: const Icon(Icons.sync_rounded),
+                  label: const Text('Refresh ERP status'),
+                ),
+              if (_busy)
+                const SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }

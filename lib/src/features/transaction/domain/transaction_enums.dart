@@ -18,7 +18,12 @@ enum TxnStatus {
   declined,
   failed,
   voided,
-  refunded;
+  refunded,
+
+  /// The payment outcome couldn't be determined (or a charge couldn't be
+  /// voided) — staff must check the terminal and resolve it. See
+  /// `TxnRecord.statusReason`.
+  reviewRequired;
 
   static TxnStatus fromIndex(int i) =>
       (i >= 0 && i < values.length) ? values[i] : TxnStatus.pending;
@@ -85,10 +90,15 @@ enum TxnReceiptDelivery {
       (i >= 0 && i < values.length) ? values[i] : TxnReceiptDelivery.none;
 }
 
-/// Outbox destination for a not-yet-synced transaction. Phase 1 only writes
-/// these rows; the Phase 2 drain worker consumes them.
+/// Outbox destination for a not-yet-synced transaction. Persisted by index —
+/// APPEND only.
 enum SyncDestination {
+  /// The backend (system of record for sales); drained by `SaleSyncService`.
   beServer,
+
+  /// LEGACY: the removed direct kiosk→ERP path. No longer written; leftover
+  /// rows are retired into backend reports at startup
+  /// (`SaleSyncService.parkLegacyRows`).
   erp;
 
   static SyncDestination fromIndex(int i) =>

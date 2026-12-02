@@ -1329,4 +1329,32 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get menuDeviceInfoHint => 'חומרה, מסך וגרפיקה';
+
+  @override
+  String get paymentVerifyingTitle => 'בודקים את התשלום';
+
+  @override
+  String get paymentVerifyingBody =>
+      'מסוף האשראי לא אישר את התשלום. אנחנו בודקים מולו עכשיו — נא להמתין ולא לשלם שוב.';
+
+  @override
+  String get paymentNeedsAttentionTitle => 'לא הצלחנו לאמת את התשלום';
+
+  @override
+  String get paymentNeedsAttentionBody =>
+      'נא לא לשלם שוב. איש צוות יבדוק את מסוף האשראי ויעזור לך לסיים.';
+
+  @override
+  String paymentNeedsAttentionReference(String reference) {
+    return 'אסמכתא: $reference';
+  }
+
+  @override
+  String get paymentNeedsAttentionDismiss => 'הבנתי, אפנה לאיש צוות';
+
+  @override
+  String get paymentUnavailableTitle => 'התשלום אינו זמין בעמדה זו';
+
+  @override
+  String get paymentUnavailableBody => 'אנא פנו לאיש צוות לעזרה.';
 }

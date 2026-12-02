@@ -515,5 +515,13 @@
   "menuReaderSettingsHint": "קורא RFID, אנטנות ועוצמה",
   "menuPrinterSettingsHint": "חיבור מדפסת הקבלות",
   "menuPreferencesHint": "שפה ומראה",
-  "menuDeviceInfoHint": "חומרה, מסך וגרפיקה"
+  "menuDeviceInfoHint": "חומרה, מסך וגרפיקה",
+  "paymentVerifyingTitle": "בודקים את התשלום",
+  "paymentVerifyingBody": "מסוף האשראי לא אישר את התשלום. אנחנו בודקים מולו עכשיו — נא להמתין ולא לשלם שוב.",
+  "paymentNeedsAttentionTitle": "לא הצלחנו לאמת את התשלום",
+  "paymentNeedsAttentionBody": "נא לא לשלם שוב. איש צוות יבדוק את מסוף האשראי ויעזור לך לסיים.",
+  "paymentNeedsAttentionReference": "אסמכתא: {reference}",
+  "paymentNeedsAttentionDismiss": "הבנתי, אפנה לאיש צוות",
+  "paymentUnavailableTitle": "התשלום אינו זמין בעמדה זו",
+  "paymentUnavailableBody": "אנא פנו לאיש צוות לעזרה."
 }

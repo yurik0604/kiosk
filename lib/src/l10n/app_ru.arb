@@ -515,5 +515,13 @@
   "menuReaderSettingsHint": "RFID-считыватель, антенны и мощность",
   "menuPrinterSettingsHint": "Подключение чекового принтера",
   "menuPreferencesHint": "Язык и оформление",
-  "menuDeviceInfoHint": "Оборудование, экран и графика"
+  "menuDeviceInfoHint": "Оборудование, экран и графика",
+  "paymentVerifyingTitle": "Проверяем оплату",
+  "paymentVerifyingBody": "Терминал не подтвердил оплату. Сейчас проверяем — пожалуйста, подождите и не оплачивайте повторно.",
+  "paymentNeedsAttentionTitle": "Не удалось подтвердить оплату",
+  "paymentNeedsAttentionBody": "Пожалуйста, не оплачивайте повторно. Сотрудник проверит терминал и поможет завершить покупку.",
+  "paymentNeedsAttentionReference": "Номер: {reference}",
+  "paymentNeedsAttentionDismiss": "Хорошо, обращусь к сотруднику",
+  "paymentUnavailableTitle": "Оплата на этом киоске недоступна",
+  "paymentUnavailableBody": "Пожалуйста, обратитесь к сотруднику."
 }

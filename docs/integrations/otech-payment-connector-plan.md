@@ -42,49 +42,51 @@ Other endpoints we use:
 
 ---
 
-## 2. Decisions (agreed 2026-11-19)
+## 2. Decisions
 
-1. **Payment mode: A.** The kiosk's EMV terminal clears the card; OTECH records the
-   paid sale (`CreditPaid = true`).
-2. **Connector runs inside the kiosk app.** OTECH credentials arrive with the kiosk's
-   `erp_config` from the backend and are cached with the kiosk in secure storage.
-3. **Item codes come from the local catalog**, as it works today (synced on change,
-   no live lookups, no catalog schema change). A configurable `field_map` in
-   `erp_config` says which catalog field holds each code. The defaults are
-   `item_code = model`; color and size come from `color_code` / `size_code`, falling
-   back to the leading code in `color` (`"002 שחור"` → `002`) and to `size` itself.
+1. **Payment mode: A** (2026-11-19). The kiosk's EMV terminal clears the card;
+   OTECH records the paid sale (`CreditPaid = true`).
+2. **The backend is the hub** (2026-11-22, replacing "connector inside the app").
+   Every kiosk sale is reported to the backend (`opp-service`), the system of record
+   for sales. Kiosks hold no ERP credentials.
+3. **No ERP-specific code on the backend** (2026-12-01). The group's **sale hooks**
+   (`pos_settings.hooks`: `approved`, `completed`, `sms_requested`) tell the ERP by
+   running the group's generic **Action** integrations. The whole `SaveSale` document
+   is configuration; see "Kiosk sales and sale hooks" in the backend's `CLAUDE.md`.
+4. **Item codes come from the kiosk's local catalog** (2026-11-19). The field map is
+   `pos_settings.item_code_map`, published to the kiosk in `sale_settings` on
+   `GET /v1/kiosks/me/`. The kiosk resolves codes before charging (pre-flight),
+   freezes them on each line, and sends them with the sale. An empty map: no codes
+   are needed and nothing is checked.
 
-## 3. Target checkout flow (Mode A)
+## 3. Target checkout flow
 
 ```
-cart ready
-  │
-  ├─ (1) PRE-FLIGHT  ── resolve every line → OTECH codes (attrs, else GetItemsByBarcodesList)
-  │                     validate lengths/required fields locally
-  │                     ✗ unresolved → block payment, "please call staff"   ← never charge a cart OTECH will reject
-  │
-  ├─ (2) begin()        write-ahead TxnRecord (pending) + erpReference + code snapshot per line
-  ├─ (3) terminal charge → approved
-  ├─ (4) markApproved() + enqueue ERP outbox row IN THE SAME DB TXN     ← moved from finalize: money taken ⇒ must reach ERP
-  │
-  ├─ (5) NEW stage "registering sale": drain that one outbox row now (SaveSale, ~10 s timeout)
-  │        ✓ → invoiceNumber = SucceededMessage
-  │        ✗ retryable (network/timeout/5xx) → row stays pending, the worker retries later
-  │        ✗ permanent (validation/auth) → row → failed, admin alert; the shopper still leaves (they paid)
-  │
-  ├─ (6) receipt: print shows the OTECH invoice no. when available
-  │              SMS → SendInvoiceToEmail(type=sms) when the doc no. exists, else the existing path
-  └─ (7) finalize() → completed (BE outbox row as today)
+kiosk                                   backend (opp-service)                    OTECH
+  │ pre-flight: codes from local catalog (block, not charged, if any fail)
+  │ begin() → pending record
+  │ terminal charge → approved
+  │ markApproved() + sale report queued (same DB txn)
+  │── POST /v1/kiosks/me/sales/ ───────────▶ upsert Sale (idempotent on uuid)
+  │◀──────── erp.status = pending ─────────│ approved hook (Celery) ── SaveSale ──▶ invoice-receipt
+  │── GET /v1/kiosks/me/sales/<uuid>/ ─────▶                                    │
+  │◀──────── erp.invoice_number ───────────│◀──────────────── 201000410 ────────┘
+  │ receipt (invoice no. printed) / SMS: re-report at finalize → sms_requested hook
+  │ finalize() → report re-queued with final state
 ```
 
-Idempotency: every SaveSale carries our `doc_asm` with **`UniqueDocAsm = true`**, so
-retries after an unknown outcome cannot create a duplicate invoice. If OTECH reports a
-duplicate, confirm with `GetInvoiceList` filtered on `doc_asm`, store that doc no., and
-mark the row synced.
-
----
+- The kiosk asks once a second, for at most 10 s. Then the shopper continues and the
+  background worker keeps asking (7 days).
+- No network: the report stays in the kiosk's outbox and is resent with a backoff
+  (30 s doubling to 30 min) until delivered. The backend ignores repeats (sale uuid).
+- A report is only sent by the kiosk and tenant that made the sale.
+- Sales left by app versions before 2026-12-03 are parked: they could only be charged
+  on the simulated terminal. Staff can send one from the transaction viewer.
 
 ## 4. Data mapping: `TxnRecord` → `SaveSale`
+
+What the ERP needs. The `erp_config.*` values below are now set in the group's action
+integration and sale hook on the backend.
 
 All money math runs in **integer agorot** inside the mapper and is converted to decimal only
 at serialization. Dart `double` accumulation would break OTECH's total checks, which reject
@@ -151,53 +153,45 @@ appendix only demands it when `CreditPaid = false`; verify in the sandbox.
 
 ---
 
-## 5. Code changes (as built)
+## 5. Code (kiosk)
 
-New module `lib/src/features/erp/`:
+- `SalePayload` (agorot math) builds the report; `SaleSyncService` / `HttpSaleApi`
+  deliver it from the outbox (`beServer`) and read the ERP outcome.
+- `SaleSettings` is `sale_settings` from the backend. The direct OTECH client,
+  mapper and `erp_config` were removed.
+- The transaction viewer has a "Server & ERP" section (send now, refresh).
 
-```
-erp/
-  domain/
-    erp_config.dart            ErpConfig / ErpFieldMap parsed from kiosk `erp_config`; toString redacts credentials
-    erp_connector.dart         ErpConnector interface + NoopErpConnector (no ERP = old behavior)
-    erp_failure.dart           ErpException(kind: transient | config | data | duplicate)
-    erp_sync_status.dart       notRequired | pending | posted | failed (persisted, append-only)
-    card_approval.dart         normalized terminal approval (canonical keys, never full PAN/CVV)
-  data/
-    erp_item_code_resolver.dart  local catalog → item/color/size codes via field_map (pure)
-    erp_catalog_source.dart      CatalogItem → resolver input
-    erp_sync_service.dart        outbox drain: claim, post, backoff+jitter, park, requeue, invoice SMS
-    erp_providers.dart           erpConfig / erpConnector / erpSyncService / erpSyncWorker providers
-    otech/
-      otech_api_client.dart    HTTP + envelope + error classification; credentials injected, never logged
-      otech_sale_mapper.dart   TxnRecord → SaveSale command (agorot math, VAT split, offset dates)
-      otech_connector.dart     ErpConnector for OTECH (+ duplicate-reference reconciliation)
-```
+### 5.1 Payment terminal selection
 
-Changes to existing code:
+The payment software is set on the group (`pos_settings.payment`) and may be
+overridden per kiosk; the backend publishes the result as `effective_payment_config`
+= `{enabled, vendor, config, missing, …}`, secrets included, to the kiosk itself only.
 
-| Area | Change |
-|---|---|
-| `Kiosk` | parses `erp_config` |
-| `TxnRecord` | appended `erpReference`, `erpStatusIndex`, `erpLastError`, `erpPostedAt`, `erpInvoiceSmsSentAt`, `erpInvoiceSmsAttempts`. The OTECH doc no. goes in `invoiceNumber` |
-| `ReceiptNumberService` | `reserve()` returns the sequence too; `erpReference()` builds the 15-char reference |
-| `TransactionRecorder` | `begin` issues `erpReference`; `markApproved(erpPayload:)` enqueues the ERP row in the same transaction (or parks it as failed if it can't be built); `finalize` enqueues the BE row only and records the SMS phone |
-| `TransactionRepository` | `outboxFor`, `dueOutbox`, `inflightOutbox`, `invoiceSmsOwed` |
-| Checkout | pre-flight dialog before charging; gift-card tile hidden when OTECH is the ERP; new `registeringSale` stage; retry after a decline now starts a fresh record |
-| Receipt | prints `Invoice/Receipt: <OTECH doc no.>` and the kiosk receipt no. |
-| SMS | `ErpInvoiceSmsDeliveryService` sends OTECH's invoice SMS, deferred to the worker if the sale isn't posted yet |
-| Session | member discount rounded per line to whole agorot |
-| Admin | transaction detail ERP section with "Retry ERP post now" |
-| `main.dart` | starts the ERP sync worker (every 1 min, on reconnect, on kiosk load) |
+In the app, `PaymentTerminalSelection` (`checkout/data/payment_terminal_registry.dart`)
+maps the vendor to an adapter. It **fails closed**:
 
-Item codes are **not** stored as new line columns. They're resolved from each line's
-catalog snapshot (`TxnLineItem.attrsJson` / `model`) when the card is approved, and frozen
-in the outbox payload, so later catalog changes can't alter a paid sale.
+- Turned off, a required setting missing, an unknown vendor, or the simulator in a
+  `prod` build → an
+  `UnavailablePaymentTerminal`. The checkout then hides the card tender, or shows
+  "ask a staff member" if no tender is left.
+- `--dart-define=ALLOW_SIMULATED_PAYMENTS=true` allows the simulator in a demo build.
+- Startup payment recovery waits until the kiosk's config has loaded, so it asks the
+  configured terminal.
+
+**Adding a terminal vendor:**
+1. Write a `PaymentTerminal` adapter over the vendor's SDK.
+2. Make it pass `test/features/checkout/payment_terminal_conformance.dart`, which checks:
+   - final statuses and the money-safety rules;
+   - that the declared capabilities are real;
+   - that approvals carry the canonical keys and no card data.
+3. Register it in `paymentTerminalAdapters` and add a conformance run in
+   `payment_terminal_adapters_test.dart`.
+4. Add the same value and its settings to the backend's `PAYMENT_VENDORS`.
 
 ## 6. Phases
 
-**Status (2026-11-19):** phases 1–3 are implemented in the kiosk app (`lib/src/features/erp/`)
-and unit-tested (48 new tests). Phase 0 (OTECH sandbox credentials and codes) is
+**Status (2026-12-03):** the backend is the hub (see §2). Unit-tested; nothing has run against the
+live OTECH API yet. Phase 0 (OTECH sandbox credentials and codes) is
 needed to run the contract test against the real API. Phase 4 waits on the terminal
 choice; until then the simulator emits sample approval data.
 
@@ -208,7 +202,7 @@ choice; until then the simulator emits sample approval data.
 | **1** | Connector core: config, API client, DTOs, mapper, resolver, error classifier. No UI | unit tests green; contract test posts a real sale to the sandbox |
 | **2** | Checkout integration: pre-flight, approved→outbox, `registeringSale`, invoice no. on receipt, OTECH SMS | end-to-end on device with the simulated terminal → invoice visible in OTECH |
 | **3** | Reliability and ops: outbox worker, boot recovery, unknown-outcome reconciliation via `GetInvoiceList`, admin ERP status / retry | kill-network and kill-app tests produce exactly one invoice per sale |
-| **4** | Real terminal adapter: map the chosen EMV terminal's response → `AshraiLst` | blocked on terminal vendor choice |
+| **4** | Real terminal adapter: map the chosen EMV terminal's response → `AshraiLst` | selection and conformance suite done (§5.1); the adapter itself is blocked on the terminal vendor choice |
 | **5** *(optional)* | `CalculateDeals` promotions before charge; OTECH club members (`Lak`, points); refunds | separate plan |
 
 ### Tests

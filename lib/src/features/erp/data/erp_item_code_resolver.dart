@@ -1,4 +1,4 @@
-import '../domain/erp_config.dart';
+import '../domain/sale_settings.dart';
 
 /// The local-catalog view of one sellable item that ERP codes are resolved
 /// from. Built from a live `CatalogItem` (pre-flight) or from a persisted

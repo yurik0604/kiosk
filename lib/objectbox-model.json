@@ -96,7 +96,7 @@
     },
     {
       "id": "3:8378877783322114184",
-      "lastPropertyId": "14:3286050100728704186",
+      "lastPropertyId": "19:233336993568392139",
       "name": "TxnLineItem",
       "properties": [
         {
@@ -176,6 +176,31 @@
           "type": 11,
           "flags": 520,
           "relationTarget": "TxnRecord"
+        },
+        {
+          "id": "15:5494169256631131566",
+          "name": "erpItemCode",
+          "type": 9
+        },
+        {
+          "id": "16:5549642218942303703",
+          "name": "erpColorCode",
+          "type": 9
+        },
+        {
+          "id": "17:7914210390287597457",
+          "name": "erpColorDesc",
+          "type": 9
+        },
+        {
+          "id": "18:6368408838221167636",
+          "name": "erpSizeCode",
+          "type": 9
+        },
+        {
+          "id": "19:233336993568392139",
+          "name": "erpSizeDesc",
+          "type": 9
         }
       ],
       "relations": []
@@ -305,7 +330,7 @@
     },
     {
       "id": "6:7339345569225647074",
-      "lastPropertyId": "46:3357806119085161579",
+      "lastPropertyId": "48:7243840253163811355",
       "name": "TxnRecord",
       "properties": [
         {
@@ -538,13 +563,15 @@
           "type": 10
         },
         {
-          "id": "45:2676060884915163481",
-          "name": "erpInvoiceSmsSentAt",
-          "type": 10
+          "id": "47:72346340660730907",
+          "name": "terminalReference",
+          "indexId": "19:6727120231936426575",
+          "type": 9,
+          "flags": 2048
         },
         {
-          "id": "46:3357806119085161579",
-          "name": "erpInvoiceSmsAttempts",
+          "id": "48:7243840253163811355",
+          "name": "recoveryAttempts",
           "type": 6
         }
       ],
@@ -578,7 +605,7 @@
     }
   ],
   "lastEntityId": "7:7456454055335025603",
-  "lastIndexId": "18:4949174214724678890",
+  "lastIndexId": "19:6727120231936426575",
   "lastRelationId": "2:7963742787819337457",
   "lastSequenceId": "0:0",
   "modelVersion": 5,
@@ -610,7 +637,9 @@
     1607701590784636450,
     1883370538253063395,
     129232267074258458,
-    4065309040729867541
+    4065309040729867541,
+    2676060884915163481,
+    3357806119085161579
   ],
   "retiredRelationUids": [
     4101772490488206545,

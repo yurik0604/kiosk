@@ -1350,4 +1350,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get menuDeviceInfoHint => 'العتاد والشاشة والرسومات';
+
+  @override
+  String get paymentVerifyingTitle => 'نتحقق من الدفع';
+
+  @override
+  String get paymentVerifyingBody =>
+      'لم يؤكد جهاز الدفع العملية. نتحقق منه الآن — يرجى الانتظار وعدم الدفع مرة أخرى.';
+
+  @override
+  String get paymentNeedsAttentionTitle => 'تعذّر تأكيد الدفع';
+
+  @override
+  String get paymentNeedsAttentionBody =>
+      'يرجى عدم الدفع مرة أخرى. سيتحقق أحد الموظفين من جهاز الدفع ويساعدك على الإتمام.';
+
+  @override
+  String paymentNeedsAttentionReference(String reference) {
+    return 'المرجع: $reference';
+  }
+
+  @override
+  String get paymentNeedsAttentionDismiss => 'حسنًا، سأطلب أحد الموظفين';
+
+  @override
+  String get paymentUnavailableTitle => 'الدفع غير متاح في هذا الكشك';
+
+  @override
+  String get paymentUnavailableBody => 'يرجى طلب المساعدة من أحد الموظفين.';
 }

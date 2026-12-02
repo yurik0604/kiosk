@@ -22,6 +22,7 @@ import '../session/domain/cart_item.dart';
 import 'data/deactivation_controller.dart';
 import 'data/payment_controller.dart';
 import 'data/payment_process_controller.dart';
+import 'data/payment_terminal_registry.dart';
 import 'domain/payment_method.dart';
 import 'domain/payment_transaction.dart';
 import 'presentation/erp_preflight_dialog.dart';
@@ -79,9 +80,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
     // Only offer tenders the store's ERP can record (OTECH: card only), so a
     // shopper can't pay with something that would be rejected after charging.
-    final erp = ref.watch(erpConnectorProvider);
+    final erp = ref.watch(saleSettingsProvider);
+    // No card tile without a usable terminal (payment off, unknown vendor).
+    final cardAvailable = ref.watch(cardPaymentAvailableProvider);
     final methods = PaymentMethod.values
         .where((m) => erp.supportsTender(m.txnMethod))
+        .where((m) => m != PaymentMethod.creditCard || cardAvailable)
         .toList(growable: false);
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
@@ -146,27 +150,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ),
                   const SizedBox(height: KioskTokens.spaceM),
                   Expanded(
-                    child: GridView.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        // Up to three methods per row; with fewer, each
-                        // card is wider and its content grows with it.
-                        crossAxisCount: methods.length.clamp(2, 3),
-                        mainAxisSpacing: KioskTokens.spaceM,
-                        crossAxisSpacing: KioskTokens.spaceM,
-                        childAspectRatio: 1.05,
-                      ),
-                      itemCount: methods.length,
-                      itemBuilder: (_, index) {
-                        final method = methods[index];
-                        return _PaymentMethodTile(
-                          method: method,
-                          amount: payment.amountFor(method),
-                          total: session.total,
-                          fmt: fmt,
-                          l10n: l10n,
-                        );
-                      },
-                    ),
+                    child: methods.isEmpty
+                        ? _PaymentUnavailable(l10n: l10n)
+                        : GridView.builder(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  // Up to three methods per row; with fewer,
+                                  // each card is wider and its content grows
+                                  // with it.
+                                  crossAxisCount: methods.length.clamp(2, 3),
+                                  mainAxisSpacing: KioskTokens.spaceM,
+                                  crossAxisSpacing: KioskTokens.spaceM,
+                                  childAspectRatio: 1.05,
+                                ),
+                            itemCount: methods.length,
+                            itemBuilder: (_, index) {
+                              final method = methods[index];
+                              return _PaymentMethodTile(
+                                method: method,
+                                amount: payment.amountFor(method),
+                                total: session.total,
+                                fmt: fmt,
+                                l10n: l10n,
+                              );
+                            },
+                          ),
                   ),
                   const SizedBox(height: KioskTokens.spaceM),
                   _Footer(l10n: l10n),
@@ -854,8 +862,8 @@ Future<void> runPaymentFlow({
   // ERP pre-flight, BEFORE the card is charged: every line must map to ERP
   // item / color / size codes from the local catalog, or the paid sale could
   // be rejected by the ERP. On failure, stop and send the shopper to staff.
-  final erp = ref.read(erpConnectorProvider);
-  if (erp.isEnabled) {
+  final erp = ref.read(saleSettingsProvider);
+  if (erp.erp) {
     final issues = erp.preflight(
       ref
           .read(sessionControllerProvider)
@@ -896,8 +904,8 @@ Future<void> runPaymentFlow({
   deactivation.reset();
   detach.reset();
 
-  // On a successful sale (payment done + tags deactivated + detached), thank
-  // the shopper and return to home for the next customer. The thank-you dialog auto-closes.
+  // On a successful sale (payment done + tags deactivated + detached), thank the shopper
+  // and return to home for the next customer. The thank-you dialog auto-closes.
   if (!success) return;
   final navContext = rootNavigator.context;
   if (!navContext.mounted) return;
@@ -906,4 +914,37 @@ Future<void> runPaymentFlow({
   // The router is app-shell-scoped (not a widget BuildContext), so it's safe to
   // use across the await above; navigate home for the next customer.
   router.go(AppRoutes.home);
+}
+
+/// Shown instead of the tender grid when no tender can be offered (e.g. the
+/// store's ERP takes card only and this kiosk has no usable terminal).
+class _PaymentUnavailable extends StatelessWidget {
+  const _PaymentUnavailable({required this.l10n});
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.support_agent_rounded, size: 96, color: scheme.primary),
+          const SizedBox(height: KioskTokens.spaceM),
+          Text(
+            l10n.paymentUnavailableTitle,
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: KioskTokens.spaceS),
+          Text(
+            l10n.paymentUnavailableBody,
+            textAlign: TextAlign.center,
+            style: text.titleLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
 }

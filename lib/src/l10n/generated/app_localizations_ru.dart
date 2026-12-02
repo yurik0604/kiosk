@@ -1348,4 +1348,32 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get menuDeviceInfoHint => 'Оборудование, экран и графика';
+
+  @override
+  String get paymentVerifyingTitle => 'Проверяем оплату';
+
+  @override
+  String get paymentVerifyingBody =>
+      'Терминал не подтвердил оплату. Сейчас проверяем — пожалуйста, подождите и не оплачивайте повторно.';
+
+  @override
+  String get paymentNeedsAttentionTitle => 'Не удалось подтвердить оплату';
+
+  @override
+  String get paymentNeedsAttentionBody =>
+      'Пожалуйста, не оплачивайте повторно. Сотрудник проверит терминал и поможет завершить покупку.';
+
+  @override
+  String paymentNeedsAttentionReference(String reference) {
+    return 'Номер: $reference';
+  }
+
+  @override
+  String get paymentNeedsAttentionDismiss => 'Хорошо, обращусь к сотруднику';
+
+  @override
+  String get paymentUnavailableTitle => 'Оплата на этом киоске недоступна';
+
+  @override
+  String get paymentUnavailableBody => 'Пожалуйста, обратитесь к сотруднику.';
 }

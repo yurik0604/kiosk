@@ -290,6 +290,24 @@ class TransactionRepository {
 
   int putOutbox(TxnOutbox row) => _box.txnOutbox.put(row);
 
+  /// Records left mid-payment by a previous run: [status] (pending = charge
+  /// possibly in flight; approved = paid but never finished), created before
+  /// [before] (so a sale started in this run is never touched). Oldest first.
+  List<TxnRecord> interruptedPayments(TxnStatus status, DateTime before) {
+    final q = _box.txnRecords
+        .query(
+          TxnRecord_.statusIndex.equals(status.index) &
+              TxnRecord_.createdAt.lessThanDate(before),
+        )
+        .order(TxnRecord_.createdAt)
+        .build();
+    try {
+      return q.find();
+    } finally {
+      q.close();
+    }
+  }
+
   TxnOutbox? outboxById(int id) => _box.txnOutbox.get(id);
 
   /// The outbox row syncing [txnUuid] to [destination], if any.
@@ -330,22 +348,19 @@ class TransactionRepository {
     }
   }
 
-  /// Completed sales posted to the ERP whose invoice SMS is still owed:
-  /// delivery was SMS, a phone is on file, not yet sent, and fewer than
-  /// [maxAttempts] failed tries.
-  List<TxnRecord> invoiceSmsOwed({required int maxAttempts}) {
+  /// Sales whose ERP outcome the backend hasn't reported yet (the report was
+  /// delivered, the ERP post is still pending), newest first, created after
+  /// [since] — the kiosk asks the backend for their status now and then, so a
+  /// reprint can carry the invoice number.
+  List<TxnRecord> awaitingErp({required DateTime since, int limit = 20}) {
     final q = _box.txnRecords
         .query(
-          TxnRecord_.statusIndex.equals(TxnStatus.completed.index) &
-              TxnRecord_.erpStatusIndex.equals(ErpSyncStatus.posted.index) &
-              TxnRecord_.receiptDeliveryIndex.equals(
-                TxnReceiptDelivery.sms.index,
-              ) &
-              TxnRecord_.erpInvoiceSmsSentAt.isNull() &
-              TxnRecord_.erpInvoiceSmsAttempts.lessThan(maxAttempts) &
-              TxnRecord_.shopperPhone.notNull(),
+          TxnRecord_.erpStatusIndex.equals(ErpSyncStatus.pending.index) &
+              TxnRecord_.createdAt.greaterThanDate(since),
         )
+        .order(TxnRecord_.createdAt, flags: Order.descending)
         .build();
+    q.limit = limit;
     try {
       return q.find();
     } finally {

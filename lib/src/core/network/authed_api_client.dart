@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,6 +106,39 @@ class AuthedApiClient {
 
     return _client
         .get(uri, headers: await _headers(tokenOverride: refreshed.accessToken))
+        .timeout(effectiveTimeout);
+  }
+
+  /// Authenticated JSON POST with the same transparent refresh-on-401 as [get].
+  /// [body] is JSON-encoded.
+  Future<http.Response> post(
+    String path, {
+    required Object body,
+    String? tenantSlug,
+    Duration? timeout,
+  }) async {
+    final base = path.startsWith('http') ? path : AppConfig.apiUrl(path);
+    final uri = Uri.parse(buildTenantUrl(base, tenantSlug));
+    final effectiveTimeout = timeout ?? AppConfig.apiTimeout;
+    final encoded = jsonEncode(body);
+
+    _log.d('POST ${uri.path}');
+    final response = await _client
+        .post(uri, headers: await _headers(), body: encoded)
+        .timeout(effectiveTimeout);
+
+    if (response.statusCode != 401) return response;
+
+    _log.i('POST ${uri.path} → 401; attempting token refresh + retry');
+    final refreshed = await _authService.refreshAccessToken();
+    if (refreshed == null) return response;
+
+    return _client
+        .post(
+          uri,
+          headers: await _headers(tokenOverride: refreshed.accessToken),
+          body: encoded,
+        )
         .timeout(effectiveTimeout);
   }
 

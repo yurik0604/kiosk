@@ -33,6 +33,15 @@ class TxnLineItem {
   /// Free-form product attributes at time of sale (JSON), snapshotted.
   String attrsJson;
 
+  // ERP codes resolved from the catalog at checkout (with the field map the
+  // backend publishes in `sale_settings`) and frozen with the line, so every
+  // report of the sale carries the same codes. Empty when the group has no ERP.
+  String erpItemCode;
+  String erpColorCode;
+  String erpColorDesc;
+  String erpSizeCode;
+  String erpSizeDesc;
+
   int quantity;
   double unitPrice;
   double lineDiscount;
@@ -50,6 +59,11 @@ class TxnLineItem {
     this.model = '',
     this.variantLabel = '',
     this.attrsJson = '{}',
+    this.erpItemCode = '',
+    this.erpColorCode = '',
+    this.erpColorDesc = '',
+    this.erpSizeCode = '',
+    this.erpSizeDesc = '',
     this.quantity = 1,
     this.unitPrice = 0,
     this.lineDiscount = 0,

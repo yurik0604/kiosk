@@ -4,10 +4,21 @@ class AppConfig {
   AppConfig._();
 
   /// Build flavor: `local` or `prod`. Selected via `--dart-define=ENV=...`.
-  static const String env =
-      String.fromEnvironment('ENV', defaultValue: 'local');
+  static const String env = String.fromEnvironment(
+    'ENV',
+    defaultValue: 'local',
+  );
 
   static String get envFile => '.env.$env';
+
+  /// Whether a kiosk configured with the `simulator` payment terminal may use
+  /// it. The simulator approves charges without moving money, so a `prod`
+  /// build refuses it (card payment is then unavailable) unless explicitly
+  /// allowed with `--dart-define=ALLOW_SIMULATED_PAYMENTS=true` (demos).
+  static const bool allowSimulatedPayments = bool.fromEnvironment(
+    'ALLOW_SIMULATED_PAYMENTS',
+    defaultValue: env != 'prod',
+  );
 
   static String get baseUrl =>
       dotenv.maybeGet('BASE_URL') ?? 'http://localhost:8000';
@@ -32,6 +43,14 @@ class AppConfig {
   /// no kiosk. The tenant slug is injected into the path by [AuthedApiClient].
   static const String kioskMeEndpoint = 'v1/kiosks/me/';
 
+  /// The kiosk reports its sales here (`POST`, idempotent on the sale uuid).
+  /// The tenant slug is injected into the path by [AuthedApiClient].
+  static const String kioskSalesEndpoint = 'v1/kiosks/me/sales/';
+
+  /// Status of one reported sale (the ERP invoice number, once known).
+  static String kioskSaleStatusEndpoint(String uuid) =>
+      'v1/kiosks/me/sales/$uuid/';
+
   /// Catalog endpoints are built per-group:
   ///   GET v1/groups/{id}/catalog/            → catalog metadata
   ///   GET v1/groups/{id}/catalog/download-url/ → presigned download info
@@ -54,9 +73,8 @@ class AppConfig {
   static const String appearanceAccentStorageKey = 'kiosk_appearance_accent';
 
   static Duration get apiTimeout => Duration(
-        seconds:
-            int.tryParse(dotenv.maybeGet('API_TIMEOUT_SECONDS') ?? '') ?? 15,
-      );
+    seconds: int.tryParse(dotenv.maybeGet('API_TIMEOUT_SECONDS') ?? '') ?? 15,
+  );
 
   static String apiUrl(String path) {
     final base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';

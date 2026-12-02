@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
 import '../../../../objectbox.g.dart';
-import '../../erp/domain/erp_failure.dart';
 import '../../erp/domain/erp_sync_status.dart';
 import '../domain/transaction_enums.dart';
 import '../domain/txn_line_item.dart';
@@ -13,6 +12,7 @@ import '../domain/txn_payment.dart';
 import '../domain/txn_record.dart';
 import '../domain/txn_snapshot.dart';
 import 'receipt_number_service.dart';
+import 'sale_payload.dart';
 import 'transaction_repository.dart';
 import 'uuid_generator.dart';
 
@@ -42,12 +42,13 @@ final transactionRecorderProvider = Provider<TransactionRecorder>((ref) {
 ///   1. [begin] — the instant payment starts, persist a `pending` record
 ///      (write-ahead). A crash/power-loss after this leaves a recoverable row.
 ///   2. [markApproved] — on a successful terminal result, attach the payment
-///      tender(s) and move to `approved`.
+///      tender(s), move to `approved` and — in the SAME transaction — queue
+///      the sale report for the backend (the system of record, which posts it
+///      to the group's ERP). This atomicity is the whole point of the
+///      transactional-outbox pattern: the intent to report a paid sale can
+///      never be lost relative to the persisted sale.
 ///   3. [finalize] — after receipt delivery, run the balance-equation check,
-///      set `completed`, and — in the SAME transaction — enqueue the outbox
-///      rows for the BE server and ERP. This atomicity is the whole point of
-///      the transactional-outbox pattern: the intent to sync can never be lost
-///      relative to the persisted sale.
+///      set `completed`, and re-queue the report with the final state.
 ///   4. [markFailed] — declined/errored attempts are recorded too (for audit).
 ///
 /// The recorder takes plain snapshots (not Riverpod reads) so it is
@@ -78,23 +79,17 @@ class TransactionRecorder {
     required DateTime now,
   }) {
     final uuid = _uuid.v4();
-    final reserved = _receiptNumbers.reserve(
+    final receiptNumber = _receiptNumbers.next(
       kioskSlug: context.kioskSlug,
       now: now,
     );
-    final receiptNumber = reserved.number;
-    final erpPrefix = context.erpReferencePrefix;
 
     final record = TxnRecord(
       uuid: uuid,
       receiptNumber: receiptNumber,
-      erpReference: erpPrefix == null
-          ? null
-          : ReceiptNumberService.erpReference(
-              prefix: erpPrefix,
-              now: now,
-              seq: reserved.seq,
-            ),
+      // The charge is sent to the terminal with this reference, so an
+      // interrupted charge can be looked up / voided later.
+      terminalReference: uuid,
       invoiceNumber: null,
       kioskId: context.kioskId,
       kioskSlug: context.kioskSlug,
@@ -138,21 +133,20 @@ class TransactionRecorder {
     return uuid;
   }
 
-  /// Attaches the terminal result(s) and advances to `approved`. No-op with a
-  /// warning if the record can't be found or isn't `pending`.
+  /// Attaches the terminal result(s), advances to `approved` and — in the SAME
+  /// write transaction — enqueues the sale report for the backend.
   ///
-  /// When [erpPayload] is given (the kiosk posts to an ERP), the ERP outbox row
-  /// is enqueued IN THE SAME write transaction: the money has been taken, so
-  /// the intent to record the sale in the ERP must be durable from this exact
-  /// moment — a crash before receipt delivery can't lose it. The payload is
-  /// built from the persisted record and snapshotted into the row. If it can't
-  /// be built (e.g. an item the ERP can't map), the row is still written, as
-  /// `failed`, so the paid sale surfaces for staff instead of vanishing.
+  /// The money has been taken at this point, so the intent to report the sale
+  /// must be durable from this exact moment: a crash before the receipt step
+  /// can't lose it. The backend is the system of record for sales and posts
+  /// them to the group's ERP; [erpExpected] (the group has a sale integration)
+  /// marks the record as awaiting the ERP until the backend reports otherwise.
+  /// No-op with a warning if the record can't be found.
   void markApproved({
     required String uuid,
     required List<TxnPaymentSnapshot> payments,
     required DateTime now,
-    Map<String, dynamic> Function(TxnRecord record)? erpPayload,
+    bool erpExpected = false,
   }) {
     final record = _repo.findByUuid(uuid);
     if (record == null) {
@@ -171,50 +165,45 @@ class TransactionRecorder {
     record.status = TxnStatus.approved;
     record.approvedAt = now;
     record.updatedAt = now;
-
-    if (erpPayload == null) {
-      _repo.put(record);
-      _log.i('Txn $uuid: approved — tendered ${record.amountTendered}');
-      return;
-    }
+    if (erpExpected) record.erpStatus = ErpSyncStatus.pending;
 
     _repo.box.store.runInTransaction(TxMode.write, () {
-      record.erpStatus = ErpSyncStatus.pending;
       _repo.put(record);
-
-      var payloadJson = '{}';
-      var rowStatus = OutboxStatus.pending;
-      String? error;
-      try {
-        payloadJson = jsonEncode(erpPayload(record));
-      } catch (e) {
-        error = e is ErpException ? e.message : e.toString();
-        rowStatus = OutboxStatus.failed;
-        record.erpStatus = ErpSyncStatus.failed;
-        record.erpLastError = error;
-        _repo.put(record);
-      }
-      _repo.putOutbox(
-        TxnOutbox(
-          txnUuid: record.uuid,
-          destinationIndex: SyncDestination.erp.index,
-          statusIndex: rowStatus.index,
-          payloadJson: payloadJson,
-          lastError: error,
-          createdAt: now,
-        ),
-      );
+      _armSaleReport(record, now);
     });
     _log.i(
       'Txn $uuid: approved — tendered ${record.amountTendered}; '
-      'ERP ${record.erpStatus.name}'
-      '${record.erpLastError == null ? '' : ' (${record.erpLastError})'}',
+      'sale report queued${erpExpected ? ' (ERP expected)' : ''}',
     );
   }
 
-  /// Finalizes: validates the balance equation, marks `completed`, and enqueues
-  /// outbox rows for BE + ERP in the same transaction. Returns the completed
-  /// record, or null if it couldn't be found.
+  /// Puts the record's latest sale report in its backend outbox row (creating
+  /// the row on first use) and makes it due now. One row per sale: a later
+  /// report replaces an unsent earlier one, and the backend upserts by uuid.
+  ///
+  /// A sale begun by an earlier app version (no terminal reference) is parked
+  /// for staff instead: see [SalePayload.legacyNote].
+  void _armSaleReport(TxnRecord record, DateTime now) {
+    final payload = jsonEncode(SalePayload.build(record));
+    final row =
+        _repo.outboxFor(record.uuid, SyncDestination.beServer) ??
+        TxnOutbox(
+          txnUuid: record.uuid,
+          destinationIndex: SyncDestination.beServer.index,
+          createdAt: now,
+        );
+    final legacy = record.terminalReference == null;
+    row
+      ..payloadJson = payload
+      ..status = legacy ? OutboxStatus.failed : OutboxStatus.pending
+      ..nextAttemptAt = null
+      ..lastError = legacy ? SalePayload.legacyNote : null;
+    _repo.putOutbox(row);
+  }
+
+  /// Finalizes: validates the balance equation, marks `completed`, and
+  /// re-queues the sale report with the final state in the same transaction.
+  /// Returns the completed record, or null if it couldn't be found.
   TxnRecord? finalize({
     required String uuid,
     required TxnReceiptSnapshot receipt,
@@ -252,26 +241,16 @@ class TransactionRecorder {
 
     _validateBalance(record);
 
-    // Atomic: persist the completed record AND its BE outbox row together, so
-    // the sync intent is never lost relative to the sale. (The ERP row, when
-    // the kiosk has an ERP, was already enqueued at approval — see
-    // [markApproved].)
+    // Atomic with the completed record: the updated report (status, receipt
+    // delivery, SMS phone) replaces the queued one, so the backend learns how
+    // the sale ended — e.g. to send the ERP invoice SMS.
     _repo.box.store.runInTransaction(TxMode.write, () {
       _repo.put(record);
-      _repo.putOutbox(
-        TxnOutbox(
-          txnUuid: record.uuid,
-          destinationIndex: SyncDestination.beServer.index,
-          statusIndex: OutboxStatus.pending.index,
-          payloadJson: jsonEncode(buildSyncPayload(record)),
-          createdAt: now,
-        ),
-      );
+      _armSaleReport(record, now);
     });
 
     _log.i(
-      'Txn $uuid (${record.receiptNumber}): completed — BE outbox '
-      'enqueued',
+      'Txn $uuid (${record.receiptNumber}): completed — sale report re-queued',
     );
     return record;
   }
@@ -301,6 +280,69 @@ class TransactionRecorder {
     _log.i('Txn $uuid: failed — $reason');
   }
 
+  /// The payment outcome couldn't be resolved (or an unwanted charge couldn't
+  /// be voided): park the record for staff with [reason]. Any terminal data
+  /// learned so far is attached as [payments].
+  void markReviewRequired({
+    required String uuid,
+    required String reason,
+    required DateTime now,
+    List<TxnPaymentSnapshot> payments = const [],
+  }) {
+    final record = _repo.findByUuid(uuid);
+    if (record == null) {
+      _log.w('Txn $uuid: markReviewRequired — record not found');
+      return;
+    }
+    if (payments.isNotEmpty) {
+      record.payments.clear();
+      record.payments.addAll(payments.map((p) => _paymentFromSnapshot(p, now)));
+    }
+    record.status = TxnStatus.reviewRequired;
+    record.statusReason = reason;
+    record.sessionEndedAt ??= now;
+    record.updatedAt = now;
+    _repo.put(record);
+    _log.w('Txn $uuid: REVIEW REQUIRED — $reason');
+  }
+
+  /// An approved charge whose sale never completed was reversed on the
+  /// terminal. [payments] carries the (reversed) charge for the audit trail.
+  void markVoided({
+    required String uuid,
+    required String reason,
+    required DateTime now,
+    List<TxnPaymentSnapshot> payments = const [],
+  }) {
+    final record = _repo.findByUuid(uuid);
+    if (record == null) {
+      _log.w('Txn $uuid: markVoided — record not found');
+      return;
+    }
+    if (payments.isNotEmpty) {
+      record.payments.clear();
+      record.payments.addAll(payments.map((p) => _paymentFromSnapshot(p, now)));
+    }
+    record.status = TxnStatus.voided;
+    record.statusReason = reason;
+    record.amountTendered = 0;
+    record.sessionEndedAt ??= now;
+    record.updatedAt = now;
+    _repo.put(record);
+    _log.w('Txn $uuid: voided — $reason');
+  }
+
+  /// Counts a recovery attempt that couldn't reach the terminal; returns the
+  /// new count.
+  int noteRecoveryAttempt(String uuid, DateTime now) {
+    final record = _repo.findByUuid(uuid);
+    if (record == null) return 0;
+    record.recoveryAttempts += 1;
+    record.updatedAt = now;
+    _repo.put(record);
+    return record.recoveryAttempts;
+  }
+
   // --- Balance-equation reconciliation --------------------------------------
 
   /// POS reconciliation invariant (cf. Oracle ReSA): the sum of approved
@@ -318,103 +360,6 @@ class TransactionRecorder {
     }
   }
 
-  // --- Sync payload ---------------------------------------------------------
-
-  /// Serializable snapshot pushed to the BE/ERP in Phase 2. Kept here (not on
-  /// the entity) so the entity stays a pure ObjectBox model. Contains no
-  /// prohibited card data — payment data is whatever the terminal returned,
-  /// carried verbatim in [TxnPayment.terminalResponseJson].
-  Map<String, dynamic> buildSyncPayload(TxnRecord r) {
-    return {
-      'schema_version': r.schemaVersion,
-      'uuid': r.uuid,
-      'receipt_number': r.receiptNumber,
-      'invoice_number': r.invoiceNumber,
-      // Store/kiosk context, flattened onto the root (no nested "kiosk" object).
-      'kiosk_id': r.kioskId,
-      'kiosk_name': r.kioskName,
-      'location_id': r.storeLocationId,
-      'location_label': r.storeLocationLabel,
-      'group_id': r.groupId,
-      'timing': {
-        'session_started_at': r.sessionStartedAt.toUtc().toIso8601String(),
-        'session_ended_at': r.sessionEndedAt?.toUtc().toIso8601String(),
-        'approved_at': r.approvedAt?.toUtc().toIso8601String(),
-        'completed_at': r.completedAt?.toUtc().toIso8601String(),
-        'session_duration_ms': r.sessionDurationMs,
-      },
-      'customer': {
-        'is_anonymous': r.isAnonymous,
-        'member_id': r.memberId,
-        'member_tier': r.memberTier,
-        'member_discount_pct': r.memberDiscountPct,
-        'phone': r.shopperPhone,
-        'pii_consent': r.piiConsent,
-        'phone_capture_source': r.phoneCaptureSource.name,
-      },
-      'money': {
-        'currency': r.currencyCode,
-        'subtotal': r.subtotal,
-        'member_discount_amount': r.memberDiscountAmount,
-        'tax_total': r.taxTotal,
-        'grand_total': r.grandTotal,
-        'amount_tendered': r.amountTendered,
-      },
-      'status': r.status.name,
-      'status_reason': r.statusReason,
-      'receipt': {
-        'delivery': r.receiptDelivery.name,
-        'exchange_slip_printed': r.exchangeSlipPrinted,
-      },
-      'erp': {
-        'reference': r.erpReference,
-        'status': r.erpStatus.name,
-        'document_number': r.erpStatus == ErpSyncStatus.posted
-            ? r.invoiceNumber
-            : null,
-      },
-      'items': r.items
-          .map(
-            (i) => {
-              'epc': i.epc,
-              'barcode': i.barcode,
-              'catalog_id': i.catalogId,
-              'name': i.productName,
-              'model': i.model,
-              'variant': i.variantLabel,
-              'quantity': i.quantity,
-              'unit_price': i.unitPrice,
-              'line_discount': i.lineDiscount,
-              'line_tax': i.lineTax,
-              'line_total': i.lineTotal,
-            },
-          )
-          .toList(),
-      'payments': r.payments
-          .map(
-            (p) => {
-              'method': p.method.name,
-              'amount': p.amount,
-              'currency': p.currencyCode,
-              'approved': p.approved,
-              'result_reason': p.resultReason,
-              'sequence': p.paymentSequence,
-              // Verbatim terminal response — safe fields only, as returned.
-              'terminal_response': _decodeJsonOrRaw(p.terminalResponseJson),
-            },
-          )
-          .toList(),
-    };
-  }
-
-  static dynamic _decodeJsonOrRaw(String s) {
-    try {
-      return jsonDecode(s);
-    } catch (_) {
-      return s;
-    }
-  }
-
   // --- Mappers --------------------------------------------------------------
 
   TxnLineItem _lineFromSnapshot(TxnLineSnapshot s) => TxnLineItem(
@@ -425,6 +370,11 @@ class TransactionRecorder {
     model: s.model,
     variantLabel: s.variantLabel,
     attrsJson: s.attrsJson,
+    erpItemCode: s.erpCodes?.itemCode ?? '',
+    erpColorCode: s.erpCodes?.colorCode ?? '',
+    erpColorDesc: s.erpCodes?.colorDesc ?? '',
+    erpSizeCode: s.erpCodes?.sizeCode ?? '',
+    erpSizeDesc: s.erpCodes?.sizeDesc ?? '',
     quantity: s.quantity,
     unitPrice: s.unitPrice,
     lineDiscount: s.lineDiscount,

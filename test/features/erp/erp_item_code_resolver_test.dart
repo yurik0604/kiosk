@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiosk/src/features/erp/data/erp_item_code_resolver.dart';
-import 'package:kiosk/src/features/erp/domain/erp_config.dart';
+import 'package:kiosk/src/features/erp/domain/sale_settings.dart';
 
 void main() {
   ErpItemSource item({

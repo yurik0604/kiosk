@@ -1,0 +1,102 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/logging/app_logger.dart';
+import '../../../core/network/authed_api_client.dart';
+import '../../../core/network/connectivity_controller.dart';
+import '../../auth/data/auth_controller.dart';
+import '../../kiosk/data/kiosk_controller.dart';
+import 'sale_api.dart';
+import 'sale_sync_service.dart';
+import 'transaction_repository.dart';
+
+final _log = AppLogger.instance;
+
+final saleApiProvider = Provider<SaleApi>((ref) {
+  return HttpSaleApi(
+    client: ref.watch(authedApiClientProvider),
+    // Read per call: the tenant is known only after login.
+    tenantSlug: () => ref.read(authControllerProvider).user?.tenantSlug,
+  );
+});
+
+final saleSyncServiceProvider = Provider<SaleSyncService>((ref) {
+  return SaleSyncService(
+    repository: ref.watch(transactionRepositoryProvider),
+    api: () => ref.read(saleApiProvider),
+    belongsHere: (record) {
+      final kiosk = ref.read(kioskControllerProvider).kiosk;
+      final tenant = ref.read(authControllerProvider).user?.tenantSlug;
+      return kiosk != null &&
+          record.kioskId == kiosk.id &&
+          (record.tenantSlug == null || record.tenantSlug == tenant);
+    },
+  );
+});
+
+/// Background delivery of sale reports to the backend: once at start (after
+/// re-queuing reports a crash left in flight), every [SaleSyncWorker.interval],
+/// whenever the network comes back, and when the kiosk finishes loading.
+final saleSyncWorkerProvider = Provider<SaleSyncWorker>((ref) {
+  final worker = SaleSyncWorker(ref);
+  ref.onDispose(worker.stop);
+  ref.listen<ConnectivityStatus>(
+    connectivityControllerProvider.select((s) => s.status),
+    (prev, next) {
+      if (prev != ConnectivityStatus.online && next.isOnline) {
+        unawaited(worker.drain());
+      }
+    },
+  );
+  ref.listen<int?>(kioskControllerProvider.select((s) => s.kiosk?.id), (
+    prev,
+    next,
+  ) {
+    if (next != null) unawaited(worker.drain());
+  });
+  return worker;
+});
+
+class SaleSyncWorker {
+  SaleSyncWorker(this._ref);
+
+  final Ref _ref;
+
+  static const Duration interval = Duration(minutes: 1);
+
+  Timer? _timer;
+  bool _draining = false;
+  bool _started = false;
+
+  void start() {
+    if (_started) return;
+    _started = true;
+    final service = _ref.read(saleSyncServiceProvider);
+    service.recoverInflight();
+    service.parkLegacyRows();
+    _timer = Timer.periodic(interval, (_) => unawaited(drain()));
+    unawaited(drain());
+  }
+
+  /// One pass; overlapping triggers are coalesced. No-op before [start] or
+  /// while nobody is signed in (the API needs a token and a tenant).
+  Future<void> drain() async {
+    if (!_started || _draining) return;
+    if (_ref.read(authControllerProvider).user == null) return;
+    _draining = true;
+    try {
+      final sent = await _ref.read(saleSyncServiceProvider).drainDue();
+      if (sent > 0) _log.i('Sale sync worker: delivered $sent report(s)');
+    } catch (e, st) {
+      _log.e('Sale sync worker: drain failed', error: e, stackTrace: st);
+    } finally {
+      _draining = false;
+    }
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}

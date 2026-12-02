@@ -124,31 +124,36 @@ class TxnRecord {
   int schemaVersion;
   String? appVersion;
 
-  // --- ERP ------------------------------------------------------------------
-  //
-  // The ERP document number itself is stored in [invoiceNumber].
+  // --- Payment recovery -----------------------------------------------------
 
-  /// Compact sale reference sent to the ERP (OTECH `doc_asm`, ≤ 15 chars):
-  /// `<kiosk prefix><yyMMdd><seq>`. The ERP's idempotency key — a retried post
-  /// can never create a second invoice. Null when the kiosk has no ERP.
+  /// Merchant reference sent to the payment terminal with the charge (the
+  /// record's [uuid]). Lets the outcome of an interrupted charge be looked up —
+  /// and the charge voided — on the terminal. Null for records created before
+  /// recovery existed.
+  @Index()
+  String? terminalReference;
+
+  /// How many times recovery couldn't reach the terminal for this record
+  /// (bounded; then the record goes to staff review).
+  int recoveryAttempts;
+
+  // --- ERP (as reported by the backend) -------------------------------------
+  //
+  // The backend posts the sale to the group's ERP; these mirror what it reports
+  // back. The ERP document (invoice) number itself is stored in [invoiceNumber].
+
+  /// Reference the backend sent to the ERP (e.g. Otech `doc_asm`).
   @Index()
   String? erpReference;
 
   /// Backing int for [erpStatus].
   int erpStatusIndex;
 
-  /// Last ERP error (for the admin viewer); cleared once posted.
+  /// The ERP's rejection reason, when the backend reports one.
   String? erpLastError;
 
   @Property(type: PropertyType.date)
   DateTime? erpPostedAt;
-
-  /// When the ERP's invoice SMS was sent to [shopperPhone]; null = not sent.
-  @Property(type: PropertyType.date)
-  DateTime? erpInvoiceSmsSentAt;
-
-  /// Failed attempts at sending the ERP invoice SMS (bounded retry).
-  int erpInvoiceSmsAttempts;
 
   // --- Relations ------------------------------------------------------------
   //
@@ -204,12 +209,12 @@ class TxnRecord {
     this.exchangeSlipPrinted = false,
     this.schemaVersion = 1,
     this.appVersion,
+    this.terminalReference,
+    this.recoveryAttempts = 0,
     this.erpReference,
     this.erpStatusIndex = 0,
     this.erpLastError,
     this.erpPostedAt,
-    this.erpInvoiceSmsSentAt,
-    this.erpInvoiceSmsAttempts = 0,
   });
 
   // --- Typed enum accessors -------------------------------------------------

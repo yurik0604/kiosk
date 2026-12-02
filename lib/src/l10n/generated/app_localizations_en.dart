@@ -1335,4 +1335,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuDeviceInfoHint => 'Hardware, screen and graphics';
+
+  @override
+  String get paymentVerifyingTitle => 'Checking your payment';
+
+  @override
+  String get paymentVerifyingBody =>
+      'The card terminal didn\'t confirm the payment. We\'re checking with it now — please wait and don\'t pay again.';
+
+  @override
+  String get paymentNeedsAttentionTitle => 'We couldn\'t confirm your payment';
+
+  @override
+  String get paymentNeedsAttentionBody =>
+      'Please don\'t pay again. A staff member will check the card terminal and help you finish.';
+
+  @override
+  String paymentNeedsAttentionReference(String reference) {
+    return 'Reference: $reference';
+  }
+
+  @override
+  String get paymentNeedsAttentionDismiss => 'OK, I\'ll ask a staff member';
+
+  @override
+  String get paymentUnavailableTitle => 'Payment is unavailable at this kiosk';
+
+  @override
+  String get paymentUnavailableBody => 'Please ask a staff member for help.';
 }

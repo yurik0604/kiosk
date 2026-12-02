@@ -105,23 +105,25 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         _started = true;
         // Write-ahead: persist a pending transaction the instant payment starts,
         // so a crash mid-payment leaves a recoverable record.
-        _beginAttempt();
+        final reference = _beginAttempt();
         ref
             .read(paymentProcessControllerProvider.notifier)
-            .chargeCard(widget.amount);
+            .chargeCard(widget.amount, reference: reference);
       }
     });
   }
 
-  /// Kiosk receipt number of the current attempt — the detach session's
-  /// reference.
-  String? _saleReference;
+  /// Kiosk receipt number of the current attempt — shown to the shopper (and
+  /// staff) when the payment outcome needs attention.
+  String? _reviewReference;
 
-  /// Write-ahead a pending record for a new charge attempt.
-  void _beginAttempt() {
+  /// Write-ahead a pending record for a new charge attempt; returns the
+  /// terminal merchant reference for it.
+  String _beginAttempt() {
     final checkoutTxn = ref.read(checkoutTransactionControllerProvider);
-    checkoutTxn.begin();
-    _saleReference = checkoutTxn.activeReceiptNumber;
+    final reference = checkoutTxn.begin();
+    _reviewReference = checkoutTxn.activeReceiptNumber;
+    return reference;
   }
 
   @override
@@ -175,6 +177,15 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         ref
             .read(checkoutTransactionControllerProvider)
             .markFailed(next.message ?? next.status.name);
+      }
+      // The terminal couldn't confirm the outcome: park the record for staff.
+      // The shopper is told not to pay again (no retry is offered).
+      if (prev?.status != next.status &&
+          next.status == PaymentTransactionStatus.needsAttention) {
+        HapticFeedback.heavyImpact();
+        ref
+            .read(checkoutTransactionControllerProvider)
+            .markReviewRequired(next.message ?? 'unverified');
       }
       // Once the receipt has been delivered, the sale is done. Before closing,
       // run the post-payment tag-deactivation step (if this kiosk deactivates
@@ -265,6 +276,24 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           l10n: l10n,
           processing: txn.status == PaymentTransactionStatus.processing,
         );
+      case PaymentTransactionStatus.outcomeUnknown:
+      case PaymentTransactionStatus.verifyingPayment:
+        return _DeliveryStage(
+          key: const ValueKey('verifying-payment'),
+          title: l10n.paymentVerifyingTitle,
+          body: l10n.paymentVerifyingBody,
+          kind: _DeliveryKind.verify,
+        );
+      case PaymentTransactionStatus.needsAttention:
+        return _NeedsAttentionStage(
+          key: const ValueKey('needs-attention'),
+          l10n: l10n,
+          reference: _reviewReference,
+          onDone: () {
+            ref.read(paymentProcessControllerProvider.notifier).reset();
+            Navigator.of(context).pop(false);
+          },
+        );
       case PaymentTransactionStatus.registeringSale:
         return _DeliveryStage(
           key: const ValueKey('registering-sale'),
@@ -313,10 +342,10 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             // retry is a new attempt: write-ahead a fresh pending record, or a
             // successful retry would never be recorded (nor posted to the ERP).
             _approvedRecorded = false;
-            _beginAttempt();
+            final reference = _beginAttempt();
             ref
                 .read(paymentProcessControllerProvider.notifier)
-                .chargeCard(widget.amount);
+                .chargeCard(widget.amount, reference: reference);
           },
           onCancel: () {
             ref.read(paymentProcessControllerProvider.notifier).reset();
@@ -388,7 +417,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       _detaching = true;
     });
     // Fire-and-forget: the stage watches the controller for progress.
-    detach.start(reference: _saleReference ?? 'kiosk-sale');
+    detach.start(reference: _reviewReference ?? 'kiosk-sale');
   }
 
   /// Close the payment modal, signalling success to the caller. Anything
@@ -1852,7 +1881,7 @@ class _DeliveryButton extends StatelessWidget {
   }
 }
 
-enum _DeliveryKind { print, sms, register }
+enum _DeliveryKind { print, sms, register, verify }
 
 /// In-flight delivery animation: a printer emitting a receipt (print) or an
 /// envelope flying to a phone (SMS). Pure animation — it auto-completes when the
@@ -1917,6 +1946,11 @@ class _DeliveryStageState extends State<_DeliveryStage>
                     t: t,
                     scheme: scheme,
                   ),
+                  _DeliveryKind.verify => _RegisterSaleAnimation(
+                    t: t,
+                    scheme: scheme,
+                    icon: Icons.manage_search_rounded,
+                  ),
                 };
               },
             ),
@@ -1945,10 +1979,15 @@ class _DeliveryStageState extends State<_DeliveryStage>
 
 /// A gently pulsing invoice document — the sale being recorded in the ERP.
 class _RegisterSaleAnimation extends StatelessWidget {
-  const _RegisterSaleAnimation({required this.t, required this.scheme});
+  const _RegisterSaleAnimation({
+    required this.t,
+    required this.scheme,
+    this.icon = Icons.receipt_long_rounded,
+  });
 
   final double t;
   final ColorScheme scheme;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1963,11 +2002,7 @@ class _RegisterSaleAnimation extends StatelessWidget {
             color: scheme.primaryContainer,
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            Icons.receipt_long_rounded,
-            size: 80,
-            color: scheme.onPrimaryContainer,
-          ),
+          child: Icon(icon, size: 80, color: scheme.onPrimaryContainer),
         ),
       ),
     );
@@ -2332,6 +2367,82 @@ class _ReceiptFailedStageState extends State<_ReceiptFailedStage> {
               color: scheme.onSurfaceVariant,
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The payment outcome couldn't be confirmed with the terminal. The shopper is
+/// told NOT to pay again (no retry button — a blind retry could charge twice)
+/// and given the receipt reference for staff, who resolve it from the admin
+/// transaction screen ("Check with terminal").
+class _NeedsAttentionStage extends StatelessWidget {
+  const _NeedsAttentionStage({
+    super.key,
+    required this.l10n,
+    required this.reference,
+    required this.onDone,
+  });
+
+  final AppLocalizations l10n;
+  final String? reference;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 132,
+          height: 132,
+          decoration: BoxDecoration(
+            color: scheme.errorContainer,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.support_agent_rounded,
+            size: 72,
+            color: scheme.onErrorContainer,
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceL),
+        Text(
+          l10n.paymentNeedsAttentionTitle,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineMedium?.copyWith(
+            color: scheme.error,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceS),
+        Text(
+          l10n.paymentNeedsAttentionBody,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        if (reference != null) ...[
+          const SizedBox(height: KioskTokens.spaceM),
+          SelectableText(
+            l10n.paymentNeedsAttentionReference(reference!),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+        const SizedBox(height: KioskTokens.spaceL),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            onPressed: onDone,
+            child: Text(l10n.paymentNeedsAttentionDismiss),
+          ),
+        ),
       ],
     );
   }

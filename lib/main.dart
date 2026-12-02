@@ -15,12 +15,15 @@ import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/core/theme/appearance_controller.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
+import 'src/features/checkout/data/payment_recovery_service.dart';
 import 'src/features/device_info/data/device_info_service.dart';
-import 'src/features/erp/data/erp_providers.dart';
+import 'src/features/transaction/data/sale_sync_providers.dart';
 import 'src/l10n/generated/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Anything older than this was left by a previous run (payment recovery).
+  final bootTime = DateTime.now();
 
   await dotenv.load(fileName: AppConfig.envFile);
   AppLogger.instance.i(
@@ -48,9 +51,18 @@ Future<void> main() async {
   // Fire-and-forget: start watching OS network status for the indicator.
   unawaited(container.read(connectivityControllerProvider.notifier).start());
 
-  // Background drain of the ERP outbox (paid sales not yet in the ERP). A
-  // no-op until a kiosk with an `erp_config` is loaded.
-  container.read(erpSyncWorkerProvider).start();
+  // Background delivery of sale reports to the backend (the system of record,
+  // which posts them to the group's ERP).
+  container.read(saleSyncWorkerProvider).start();
+
+  // Resolve card payments a previous run left mid-charge (crash, power loss):
+  // ask the terminal what happened, void charges whose sale never completed,
+  // and flag anything unresolvable for staff. New charges wait for this.
+  unawaited(
+    container
+        .read(paymentRecoveryServiceProvider)
+        .recoverInterrupted(before: bootTime),
+  );
 
   runApp(
     UncontrolledProviderScope(container: container, child: const KioskApp()),

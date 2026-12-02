@@ -1,0 +1,86 @@
+import 'payment_transaction.dart';
+
+/// What a payment-terminal SDK can do beyond charging. These are fixed facts
+/// about the terminal model / SDK, declared by its adapter — not a store
+/// setting — and they decide how an unknown payment outcome is resolved.
+class TerminalCapabilities {
+  const TerminalCapabilities({this.canLookup = false, this.canVoid = false});
+
+  /// A charge with no recovery features: unknown outcomes always go to staff.
+  static const TerminalCapabilities none = TerminalCapabilities();
+
+  /// The terminal can report the outcome of a past charge by its merchant
+  /// reference (e.g. a "last transaction" / "transaction status" query).
+  final bool canLookup;
+
+  /// The terminal can void (reverse) an approved charge by its reference.
+  final bool canVoid;
+}
+
+/// Outcome of asking the terminal what happened to a charge.
+enum TerminalLookupStatus {
+  /// The card was charged. [TerminalLookupResult.terminalResponse] holds the
+  /// approval data.
+  approved,
+
+  /// The charge was declined or cancelled — no money moved.
+  declined,
+
+  /// The terminal has no charge with this reference — no money moved.
+  notFound,
+
+  /// The terminal couldn't be asked (offline, busy, error). Outcome still
+  /// unknown.
+  unavailable,
+}
+
+class TerminalLookupResult {
+  const TerminalLookupResult(
+    this.status, {
+    this.terminalResponse,
+    this.message,
+  });
+
+  const TerminalLookupResult.unavailable([String? message])
+    : this(TerminalLookupStatus.unavailable, message: message);
+
+  final TerminalLookupStatus status;
+
+  /// The approval data (same canonical keys as a live approval) when
+  /// [status] is approved.
+  final Map<String, dynamic>? terminalResponse;
+
+  final String? message;
+
+  /// True when the result is definitive (we know whether money moved).
+  bool get isKnown => status != TerminalLookupStatus.unavailable;
+}
+
+/// Seam over an external EMV payment terminal SDK.
+///
+/// Every charge carries a merchant [reference] (the kiosk transaction id) so
+/// the outcome can be looked up — and the charge voided — if the kiosk loses
+/// track of it (crash, dropped connection). Adapters that can't do that report
+/// it in [capabilities]; the kiosk then sends those cases to staff instead of
+/// guessing.
+///
+/// Status contract for [charge]: emit `declined` or `error` ONLY when certain
+/// no money moved. When the result can't be known (connection lost after the
+/// card was presented, SDK timeout, …) emit `outcomeUnknown`; a stream that
+/// errors or ends without a final status is treated the same way.
+abstract interface class PaymentTerminal {
+  TerminalCapabilities get capabilities;
+
+  Stream<PaymentTransaction> charge(double amount, {required String reference});
+
+  Future<void> cancel();
+
+  /// The outcome of the charge with [reference]. Only call when
+  /// [TerminalCapabilities.canLookup]; otherwise throws [UnsupportedError].
+  Future<TerminalLookupResult> lookup(String reference);
+
+  /// Voids the approved charge with [reference]; true when the terminal
+  /// confirms the reversal. Only call when [TerminalCapabilities.canVoid];
+  /// otherwise throws [UnsupportedError].
+  Future<bool> voidCharge(String reference);
+}

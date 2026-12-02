@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiosk/src/features/catalog/data/catalog_repository.dart';
-import 'package:kiosk/src/features/erp/domain/erp_failure.dart';
 import 'package:kiosk/src/features/erp/domain/erp_sync_status.dart';
 import 'package:kiosk/src/features/transaction/data/receipt_number_service.dart';
+import 'package:kiosk/src/features/transaction/data/sale_payload.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_recorder.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_repository.dart';
 import 'package:kiosk/src/features/transaction/domain/transaction_enums.dart';
@@ -189,7 +189,7 @@ void main() {
       ],
     );
     final rec = repo.findByUuid(uuid)!;
-    final json = jsonEncode(recorder.buildSyncPayload(rec)).toLowerCase();
+    final json = jsonEncode(SalePayload.build(rec)).toLowerCase();
 
     // PCI: prohibited elements must never appear anywhere in the payload.
     for (final banned in ['cvv', 'cvc', 'track', 'pin_block', 'fullpan']) {
@@ -288,23 +288,20 @@ void main() {
   });
 
   group('unsynced badge count — pendingTransactionCount()', () {
-    test('counts distinct transactions, not per-destination outbox rows', () {
+    test('one sale is one report row, re-armed rather than duplicated', () {
       final uuid = beginTxn(phone: '0543383969');
       recorder.markApproved(
         uuid: uuid,
         now: t0,
         payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
-        erpPayload: (_) => {'sale': true},
       );
+      expect(repo.pendingOutboxCount(), 1);
       recorder.finalize(
         uuid: uuid,
         now: t0,
         receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
       );
-
-      // One sale on an ERP kiosk → one row PER destination in the raw count …
-      expect(repo.pendingOutboxCount(), SyncDestination.values.length);
-      // … but the badge counts the single distinct transaction.
+      expect(repo.pendingOutboxCount(), 1);
       expect(repo.pendingTransactionCount(), 1);
     });
 
@@ -315,7 +312,6 @@ void main() {
           uuid: uuid,
           now: t0,
           payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
-          erpPayload: (_) => {'sale': true},
         );
         recorder.finalize(
           uuid: uuid,
@@ -323,7 +319,7 @@ void main() {
           receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
         );
       }
-      expect(repo.pendingOutboxCount(), 2 * SyncDestination.values.length);
+      expect(repo.pendingOutboxCount(), 2);
       expect(repo.pendingTransactionCount(), 2);
     });
   });
@@ -352,89 +348,133 @@ void main() {
     });
   });
 
-  group('ERP outbox', () {
-    String beginErpTxn() => recorder.begin(
-          context: TxnContextSnapshot(
-            kioskId: 3,
-            kioskSlug: 'kiosk5',
-            currencyCode: 'ILS',
-            erpReferencePrefix: 'K05',
+  group('sale report', () {
+    String beginWithCodes() => recorder.begin(
+      context: const TxnContextSnapshot(
+        kioskId: 3,
+        kioskSlug: 'kiosk5',
+        currencyCode: 'ILS',
+        memberDiscountPct: 5,
+      ),
+      lines: const [
+        TxnLineSnapshot(
+          epc: 'EPC-1',
+          barcode: '7290001064610',
+          productName: 'Leggings',
+          model: '3610232',
+          attrsJson: '{"color":"002 Black","size":"6-12M"}',
+          erpCodes: TxnLineErpCodes(
+            itemCode: '3610232',
+            colorCode: '002',
+            colorDesc: 'Black',
+            sizeCode: '6-12M',
+            sizeDesc: '6-12M',
           ),
-          lines: twoLines(),
-          totals: const TxnTotalsSnapshot(subtotal: 100, grandTotal: 100),
-          sessionStartedAt: t0,
-          now: t0,
-        );
+          unitPrice: 89.9,
+          lineDiscount: 4.5,
+          lineTotal: 85.4,
+        ),
+      ],
+      totals: const TxnTotalsSnapshot(
+        subtotal: 89.9,
+        memberDiscountAmount: 4.5,
+        grandTotal: 85.4,
+      ),
+      sessionStartedAt: t0,
+      now: t0,
+    );
 
-    test('begin issues a compact ERP reference from the receipt counter', () {
-      final first = repo.findByUuid(beginErpTxn())!;
-      final second = repo.findByUuid(beginErpTxn())!;
-      expect(first.erpReference, 'K05260802000001');
-      expect(second.erpReference, 'K05260802000002');
-      expect(first.erpReference!.length, lessThanOrEqualTo(15));
-      // No prefix → no ERP reference.
-      expect(repo.findByUuid(beginTxn())!.erpReference, isNull);
-    });
-
-    test('markApproved enqueues the ERP row atomically with the approval, '
-        'built from the persisted record', () {
-      final uuid = beginErpTxn();
+    test('markApproved queues the report atomically with the approval', () {
+      final uuid = beginWithCodes();
       recorder.markApproved(
         uuid: uuid,
         now: t0,
-        payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
-        erpPayload: (r) => {
-          'ref': r.erpReference,
-          'lines': r.items.length,
-          'tendered': r.amountTendered,
-        },
+        payments: const [
+          TxnPaymentSnapshot(
+            method: TxnPaymentMethod.creditCard,
+            amount: 85.4,
+            approved: true,
+            terminalResponseJson: '{"approval_number":"0123456"}',
+          ),
+        ],
+        erpExpected: true,
       );
 
       final rec = repo.findByUuid(uuid)!;
       expect(rec.status, TxnStatus.approved);
       expect(rec.erpStatus, ErpSyncStatus.pending);
-      final row = repo.outboxFor(uuid, SyncDestination.erp)!;
+      final row = repo.outboxFor(uuid, SyncDestination.beServer)!;
       expect(row.status, OutboxStatus.pending);
-      expect(jsonDecode(row.payloadJson), {
-        'ref': 'K05260802000001',
-        'lines': 2,
-        'tendered': 100,
+      final payload = jsonDecode(row.payloadJson) as Map<String, dynamic>;
+      expect(payload['uuid'], uuid);
+      expect(payload['status'], 'approved');
+      expect(payload['grand_total'], '85.40');
+      expect(payload['subtotal'], '89.90');
+      expect(payload['discount_total'], '4.50');
+      final line = (payload['lines'] as List).single as Map<String, dynamic>;
+      expect(line['line_total'], '85.40');
+      expect(line['discount_pct'], '5.00');
+      expect(line['erp_codes'], {
+        'item_code': '3610232',
+        'color_code': '002',
+        'color_desc': 'Black',
+        'size_code': '6-12M',
+        'size_desc': '6-12M',
       });
-      // finalize adds only the BE row — the ERP row isn't duplicated.
-      recorder.finalize(
-        uuid: uuid,
-        now: t0,
-        receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
-      );
-      expect(repo.pendingOutboxCount(), 2);
+      final payment = (payload['payments'] as List).single as Map;
+      expect(payment['method'], 'credit_card');
+      expect(payment['amount'], '85.40');
+      expect(payment['terminal_response'], {'approval_number': '0123456'});
+      expect(repo.outboxFor(uuid, SyncDestination.erp), isNull);
     });
 
-    test('an unbuildable ERP payload still records the paid sale, parked as '
-        'failed for staff', () {
-      final uuid = beginErpTxn();
+    test('without an ERP the sale is still reported, ERP not required', () {
+      final uuid = beginTxn();
       recorder.markApproved(
         uuid: uuid,
         now: t0,
         payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
-        erpPayload: (_) => throw const ErpException(
-            ErpFailureKind.data, 'item not mappable'),
+      );
+      expect(repo.findByUuid(uuid)!.erpStatus, ErpSyncStatus.notRequired);
+      expect(repo.outboxFor(uuid, SyncDestination.beServer), isNotNull);
+    });
+
+    test('finalize re-arms the same row with the final state', () {
+      final uuid = beginWithCodes();
+      recorder.markApproved(
+        uuid: uuid,
+        now: t0,
+        payments: const [TxnPaymentSnapshot(amount: 85.4, approved: true)],
+      );
+      final row = repo.outboxFor(uuid, SyncDestination.beServer)!
+        ..status = OutboxStatus.synced;
+      repo.putOutbox(row);
+
+      recorder.finalize(
+        uuid: uuid,
+        now: t0.add(const Duration(minutes: 1)),
+        receipt: const TxnReceiptSnapshot(
+          delivery: TxnReceiptDelivery.sms,
+          smsPhone: '0521234567',
+        ),
       );
 
-      final rec = repo.findByUuid(uuid)!;
-      expect(rec.status, TxnStatus.approved, reason: 'the payment stands');
-      expect(rec.erpStatus, ErpSyncStatus.failed);
-      expect(rec.erpLastError, 'item not mappable');
-      final row = repo.outboxFor(uuid, SyncDestination.erp)!;
-      expect(row.status, OutboxStatus.failed);
-      expect(row.lastError, 'item not mappable');
+      final rearmed = repo.outboxFor(uuid, SyncDestination.beServer)!;
+      expect(rearmed.id, row.id);
+      expect(rearmed.status, OutboxStatus.pending);
+      final payload = jsonDecode(rearmed.payloadJson) as Map<String, dynamic>;
+      expect(payload['status'], 'completed');
+      expect(payload['receipt_delivery'], 'sms');
+      expect(payload['sms_phone'], '0521234567');
+      expect(payload['completed_at'], isNotNull);
     });
 
     test('finalize records the SMS phone entered at the delivery step', () {
-      final uuid = beginErpTxn();
+      final uuid = beginWithCodes();
       recorder.markApproved(
         uuid: uuid,
         now: t0,
-        payments: const [TxnPaymentSnapshot(amount: 100, approved: true)],
+        payments: const [TxnPaymentSnapshot(amount: 85.4, approved: true)],
       );
       recorder.finalize(
         uuid: uuid,

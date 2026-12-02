@@ -1,6 +1,7 @@
-import '../../erp/domain/erp_config.dart';
+import '../../erp/domain/sale_settings.dart';
 import 'kiosk_group_ref.dart';
 import 'kiosk_location.dart';
+import 'kiosk_payment_config.dart';
 import 'kiosk_preferences.dart';
 import 'kiosk_printer_config.dart';
 import 'kiosk_rfid_config.dart';
@@ -29,6 +30,13 @@ import 'kiosk_rfid_config.dart';
 ///     "power": [18, 18, 18, 18],
 ///     "mask": ""
 ///   },
+///   "effective_payment_config": {
+///     "enabled": true, "vendor": "simulator", "config": {}, "missing": []
+///   },
+///   "sale_settings": {
+///     "erp": true, "invoice_sms": false, "tenders": ["credit_card"],
+///     "item_code_map": {}
+///   },
 ///   "preferences": {"default_language": "he"},
 ///   "created_at": "2026-07-26T12:34:56Z"
 /// }
@@ -45,8 +53,9 @@ class Kiosk {
     required this.catalogConfig,
     required this.rfidConfig,
     this.printerConfig = const KioskPrinterConfig(),
+    this.paymentConfig = const KioskPaymentConfig(),
     this.preferences = const KioskPreferences(),
-    this.erpConfig = const ErpConfig(),
+    this.saleSettings = SaleSettings.none,
     this.createdAt,
   });
 
@@ -83,13 +92,17 @@ class Kiosk {
   /// receipt delivery.
   final KioskPrinterConfig printerConfig;
 
+  /// The payment software this kiosk uses (`effective_payment_config`): which
+  /// terminal adapter drives its EMV terminal, and that vendor's settings.
+  final KioskPaymentConfig paymentConfig;
+
   /// Device-level preferences (`preferences`), e.g. the default UI language.
   /// Defaults to app defaults when the backend omits the blob.
   final KioskPreferences preferences;
 
-  /// Customer-ERP integration (`erp_config`), e.g. OTECH. Defaults to no ERP,
-  /// in which case sales stay local + BE only.
-  final ErpConfig erpConfig;
+  /// The group's sales settings as published by the backend (`sale_settings`,
+  /// read-only, no credentials). The backend tells the ERP about the sales.
+  final SaleSettings saleSettings;
 
   /// Server-side creation timestamp (read-only).
   final DateTime? createdAt;
@@ -120,11 +133,14 @@ class Kiosk {
       printerConfig: KioskPrinterConfig.fromJson(
         json['printer_config'] as Map<String, dynamic>? ?? const {},
       ),
+      paymentConfig: KioskPaymentConfig.fromJson(
+        json['effective_payment_config'] as Map<String, dynamic>? ?? const {},
+      ),
       preferences: KioskPreferences.fromJson(
         json['preferences'] as Map<String, dynamic>? ?? const {},
       ),
-      erpConfig: ErpConfig.fromJson(
-        json['erp_config'] as Map<String, dynamic>? ?? const {},
+      saleSettings: SaleSettings.fromJson(
+        json['sale_settings'] as Map<String, dynamic>? ?? const {},
       ),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
@@ -142,8 +158,9 @@ class Kiosk {
       'catalog_config': catalogConfig,
       'rfid_config': rfidConfig.toJson(),
       'printer_config': printerConfig.toJson(),
+      'effective_payment_config': paymentConfig.toJson(),
       'preferences': preferences.toJson(),
-      'erp_config': erpConfig.toJson(),
+      'sale_settings': saleSettings.toJson(),
       'created_at': createdAt?.toIso8601String(),
     };
   }
@@ -159,8 +176,9 @@ class Kiosk {
     Map<String, dynamic>? catalogConfig,
     KioskRfidConfig? rfidConfig,
     KioskPrinterConfig? printerConfig,
+    KioskPaymentConfig? paymentConfig,
     KioskPreferences? preferences,
-    ErpConfig? erpConfig,
+    SaleSettings? saleSettings,
     DateTime? createdAt,
   }) {
     return Kiosk(
@@ -174,8 +192,9 @@ class Kiosk {
       catalogConfig: catalogConfig ?? this.catalogConfig,
       rfidConfig: rfidConfig ?? this.rfidConfig,
       printerConfig: printerConfig ?? this.printerConfig,
+      paymentConfig: paymentConfig ?? this.paymentConfig,
       preferences: preferences ?? this.preferences,
-      erpConfig: erpConfig ?? this.erpConfig,
+      saleSettings: saleSettings ?? this.saleSettings,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -198,8 +217,9 @@ class Kiosk {
         other.accessCode == accessCode &&
         other.rfidConfig == rfidConfig &&
         other.printerConfig == printerConfig &&
+        other.paymentConfig == paymentConfig &&
         other.preferences == preferences &&
-        other.erpConfig == erpConfig &&
+        other.saleSettings == saleSettings &&
         other.createdAt == createdAt;
   }
 
@@ -214,8 +234,9 @@ class Kiosk {
     accessCode,
     rfidConfig,
     printerConfig,
+    paymentConfig,
     preferences,
-    erpConfig,
+    saleSettings,
     createdAt,
   );
 }

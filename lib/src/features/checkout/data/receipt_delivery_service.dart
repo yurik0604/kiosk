@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
 import '../../erp/data/erp_providers.dart';
-import '../../erp/data/erp_sync_service.dart';
-import '../../erp/domain/erp_connector.dart';
 import '../../printer/data/printer_controller.dart';
 import '../../printer/data/receipt_printer.dart';
 import '../../printer/domain/receipt_document.dart';
@@ -127,38 +125,26 @@ class SimulatedReceiptDeliveryService implements ReceiptDeliveryService {
   }
 }
 
-/// Sends SMS receipts as the ERP's own invoice SMS (official document + PDF
-/// link) on kiosks with an ERP; printing is delegated unchanged.
-///
-/// If the sale isn't in the ERP yet (it couldn't be posted at checkout), nothing
-/// is sent now: finalize records SMS delivery and the phone, and the ERP sync
-/// worker sends the invoice SMS as soon as the sale is posted. A failed send is
-/// likewise retried by the worker (bounded).
-class ErpInvoiceSmsDeliveryService implements ReceiptDeliveryService {
-  ErpInvoiceSmsDeliveryService({
+/// On kiosks whose group's ERP sends its own invoice SMS, an SMS receipt is
+/// sent by the ERP — through the backend — not by the kiosk: the sale report
+/// re-queued at finalize carries the SMS delivery and phone, and the backend
+/// sends the ERP's invoice (official document + PDF link) once the sale is
+/// posted, retrying as needed. Printing is delegated unchanged.
+class BackendInvoiceSmsDeliveryService implements ReceiptDeliveryService {
+  const BackendInvoiceSmsDeliveryService({
     required ReceiptDeliveryService inner,
-    required ErpSyncService erpSync,
-  }) : _inner = inner,
-       _erpSync = erpSync;
+  }) : _inner = inner;
 
   final ReceiptDeliveryService _inner;
-  final ErpSyncService _erpSync;
 
   @override
   Future<void> printDocuments(ReceiptJob job) => _inner.printDocuments(job);
 
   @override
   Future<void> sendSms(ReceiptJob job) async {
-    final uuid = job.txnUuid;
-    final phone = job.phone;
-    if (uuid == null || phone == null || phone.isEmpty) {
-      return _inner.sendSms(job);
-    }
-    final sent = await _erpSync.sendInvoiceSms(uuid, phone: phone);
     _log.i(
-      sent
-          ? 'Receipt: ERP invoice SMS sent for $uuid'
-          : 'Receipt: ERP invoice SMS for $uuid deferred to the sync worker',
+      'Receipt: the invoice SMS for ${job.txnUuid} will be sent by the ERP via '
+      'the backend',
     );
   }
 }
@@ -181,10 +167,7 @@ final receiptDeliveryServiceProvider = Provider<ReceiptDeliveryService>((ref) {
     base = NetworkReceiptDeliveryService(printer);
   }
 
-  final ErpConnector erp = ref.watch(erpConnectorProvider);
-  if (!erp.isEnabled || !erp.canSendInvoiceSms) return base;
-  return ErpInvoiceSmsDeliveryService(
-    inner: base,
-    erpSync: ref.read(erpSyncServiceProvider),
-  );
+  final settings = ref.watch(saleSettingsProvider);
+  if (!settings.invoiceSms) return base;
+  return BackendInvoiceSmsDeliveryService(inner: base);
 });
