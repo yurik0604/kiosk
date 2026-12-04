@@ -19,6 +19,10 @@ const double _kImageWidth = 160;
 /// headlineMedium (which also sets the price), so it reads first.
 const double _kNameScale = 1.15;
 
+/// The final price is what the shopper looks for: scaled above the theme's
+/// headlineMedium, so it reads larger than the name.
+const double _kPriceScale = 1.3;
+
 /// The barcode is reference detail, kept small so it doesn't compete with the
 /// name or price.
 const double _kBarcodeFontSize = 13;
@@ -301,7 +305,9 @@ class _DetailsPriceGrid extends ConsumerWidget {
     final effectivePrice = session.effectivePriceFor(item);
     final hasMemberDiscount = memberSaves > 0.005;
 
-    final priceTextStyle = Theme.of(context).textTheme.headlineMedium?.copyWith(
+    final priceBase = Theme.of(context).textTheme.headlineMedium;
+    final priceTextStyle = priceBase?.copyWith(
+      fontSize: (priceBase.fontSize ?? 28) * _kPriceScale,
       color: scheme.primary,
       fontWeight: FontWeight.w800,
       height: 1.0,
