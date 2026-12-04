@@ -51,6 +51,12 @@ class AppConfig {
   static String kioskSaleStatusEndpoint(String uuid) =>
       'v1/kiosks/me/sales/$uuid/';
 
+  /// The sales list (`GET`): a kiosk's login sees only its own kiosk's sales.
+  static const String salesEndpoint = 'v1/sales/';
+
+  /// One sale with its items and payments.
+  static String saleEndpoint(int id) => 'v1/sales/$id/';
+
   /// Catalog endpoints are built per-group:
   ///   GET v1/groups/{id}/catalog/            → catalog metadata
   ///   GET v1/groups/{id}/catalog/download-url/ → presigned download info

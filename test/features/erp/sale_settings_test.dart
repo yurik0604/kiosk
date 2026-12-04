@@ -74,4 +74,19 @@ void main() {
       SaleSettings.none,
     );
   });
+
+  test('Kiosk parses last_receipt_seq (0 when absent)', () {
+    final kiosk = Kiosk.fromJson({
+      'id': 3,
+      'name': 'k',
+      'slug': 'k',
+      'last_receipt_seq': 41,
+    });
+    expect(kiosk.lastReceiptSeq, 41);
+    expect(Kiosk.fromJson(kiosk.toJson()).lastReceiptSeq, 41);
+    expect(
+      Kiosk.fromJson({'id': 3, 'name': 'k', 'slug': 'k'}).lastReceiptSeq,
+      0,
+    );
+  });
 }

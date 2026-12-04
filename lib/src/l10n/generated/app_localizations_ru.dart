@@ -1289,12 +1289,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bagLargeDescription => 'Просторный пакет с усиленными ручками.';
 
   @override
-  String get paymentRegisteringSaleTitle => 'Оплата подтверждена';
-
-  @override
-  String get paymentRegisteringSaleBody => 'Оформляем ваш счёт — одну минуту…';
-
-  @override
   String get erpPreflightTitle => 'Позовём сотрудника';
 
   @override

@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kiosk payment process</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 16mm 15mm; }
+  :root {
+    --ink: #1f2937; --muted: #5b6472; --line: #9aa3af; --rule: #e3e6ea;
+    --blue: #2457c5; --blue-bg: #eaf0fc; --green: #157a3c; --green-bg: #e6f4ea;
+    --amber: #a35a00; --amber-bg: #fdf1df; --red: #b42318; --red-bg: #fdecea;
+    --violet: #5b3aa6; --violet-bg: #efe9fb;
+    --box: #f6f7f9; --code-bg: #f4f5f7;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: var(--ink); font: 10.2pt/1.45 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 4pt; letter-spacing: -0.01em; }
+  h2 { font-size: 14.5pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 1.5px solid var(--ink); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 5pt; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 2.5pt; }
+  code, pre, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  code { font-size: 8.8pt; background: var(--code-bg); padding: 0 3px; border-radius: 3px; }
+  pre { font-size: 7.9pt; line-height: 1.38; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: 8pt 10pt; margin: 0 0 8pt; white-space: pre-wrap; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 9pt; font-size: 9pt; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 3.5pt 6pt; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 650; background: var(--box); border-bottom: 1px solid var(--line); }
+  tr { break-inside: avoid; }
+  td code { font-size: 8.3pt; }
+  td.n { width: 18pt; color: var(--muted); font-weight: 650; }
+  section { margin-bottom: 14pt; }
+  .page { break-before: page; }
+  .keep { break-inside: avoid; }
+  figure { margin: 6pt 0 12pt; break-inside: avoid; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 4pt; }
+  .lede { font-size: 11pt; color: var(--muted); margin-bottom: 12pt; }
+  .meta { font-size: 9pt; color: var(--muted); margin-bottom: 16pt; }
+  .callout { border-left: 3px solid var(--blue); background: var(--blue-bg); padding: 7pt 10pt; border-radius: 0 6px 6px 0; margin: 0 0 10pt; break-inside: avoid; }
+  .callout.warn { border-color: var(--amber); background: var(--amber-bg); }
+  .callout.ok { border-color: var(--green); background: var(--green-bg); }
+  .callout.bad { border-color: var(--red); background: var(--red-bg); }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; margin: 0 0 12pt; }
+  .fact { background: var(--box); border: 1px solid var(--rule); border-radius: 6px; padding: 7pt 9pt; }
+  .fact b { display: block; font-size: 8.3pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; margin-bottom: 2pt; }
+  .tag { display: inline-block; font-size: 7.8pt; font-weight: 650; padding: 0 5px; border-radius: 3px; white-space: nowrap; }
+  .t-ok { background: var(--green-bg); color: var(--green); }
+  .t-retry { background: var(--blue-bg); color: var(--blue); }
+  .t-staff { background: var(--amber-bg); color: var(--amber); }
+  .t-stop { background: var(--red-bg); color: var(--red); }
+  .t-new { background: var(--violet-bg); color: var(--violet); }
+  .toc { columns: 3; column-gap: 14pt; font-size: 9pt; padding-left: 14pt; margin-bottom: 0; }
+  /* SVG */
+  svg text { font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; fill: #1f2937; }
+  svg .s { font-size: 10px; }
+  svg .xs { font-size: 8.6px; fill: #5b6472; }
+  svg .b { font-weight: 650; }
+  svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 3.2px; stroke-linejoin: round; }
+  svg .lifeline { stroke: #9aa3af; stroke-width: 1; stroke-dasharray: 3 3; }
+  svg .msg { stroke: #1f2937; stroke-width: 1.2; fill: none; }
+  svg .ret { stroke: #1f2937; stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+  svg .edge { stroke: #4b5563; stroke-width: 1.3; fill: none; }
+  svg .dash { stroke-dasharray: 4 3; }
+  svg .bx { fill: #f6f7f9; stroke: #9aa3af; }
+  svg .in { fill: #ffffff; stroke: #c7ccd3; }
+  svg .bx-blue { fill: #eaf0fc; stroke: #2457c5; }
+  svg .bx-green { fill: #e6f4ea; stroke: #157a3c; }
+  svg .bx-amber { fill: #fdf1df; stroke: #a35a00; }
+  svg .bx-red { fill: #fdecea; stroke: #b42318; }
+  svg .bx-violet { fill: #efe9fb; stroke: #5b3aa6; }
+  svg .note { fill: #ffffff; stroke: #9aa3af; }
+  svg .act { fill: #eaf0fc; stroke: #2457c5; stroke-width: 0.8; }
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads for every diagram -->
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
+    <marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2457c5"/></marker>
+    <marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#157a3c"/></marker>
+    <marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b42318"/></marker>
+    <marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a35a00"/></marker>
+  </defs>
+</svg>
+
+<!-- ======================================================= COVER / SUMMARY -->
+<section>
+  <h1>The kiosk payment process</h1>
+  <p class="lede">How a self-checkout sale is paid, numbered, printed, saved and invoiced — for any card terminal and any ERP. Terminal- and ERP-specific details live in their own documents.</p>
+  <p class="meta">Version 1 · 4 December 2026 · reflects uncommitted changes on top of kiosk <code>e2a3edd</code> / backend <code>abee085</code><br>
+  For the OTECH ERP specifics (field mapping, requests, replies) see <code>docs/integrations/otech-payment-flow.html</code>.</p>
+
+  <div class="facts">
+    <div class="fact"><b>Who takes the money</b>The card terminal next to the kiosk. Card numbers never reach our software.</div>
+    <div class="fact"><b>Who keeps the sale</b>The backend. The kiosk keeps a sale only until the backend has it.</div>
+    <div class="fact"><b>Who makes the invoice</b>The group’s ERP, told by the backend. The kiosk never talks to the ERP.</div>
+    <div class="fact"><b>Receipt number</b>The kiosk’s own till series, e.g. <code>K12-0000042</code>, issued when the card is approved.</div>
+    <div class="fact"><b>No waiting</b>The receipt prints right after payment. The ERP invoice follows in the background.</div>
+    <div class="fact"><b>Nothing lost, nothing twice</b>The sale is queued in the same save as the payment, and every resend carries the same id.</div>
+  </div>
+
+  <h3>Contents</h3>
+  <ol class="toc">
+    <li>The parts and who owns what</li>
+    <li>One sale from start to end</li>
+    <li>What the shopper sees</li>
+    <li>Numbers and ids</li>
+    <li>How sales are stored</li>
+    <li>Plugging in terminals and ERPs</li>
+    <li>Delivery, retries and duplicates</li>
+    <li>When the payment result is unclear</li>
+    <li>What happens when things fail</li>
+    <li>Staff tools</li>
+    <li>Adding a terminal or an ERP</li>
+    <li>Security and card data</li>
+    <li>Open points</li>
+  </ol>
+</section>
+
+<!-- ======================================================= 1. PARTS -->
+<section>
+  <h2>1. The parts and who owns what</h2>
+  <figure>
+    <svg viewBox="0 0 680 310" role="img" aria-label="Kiosk app, card terminal, backend, dashboard and ERP, with the messages between them">
+      <text x="10" y="16" class="xs">Solid arrows: requests. Dashed arrows: replies. There is no line from the kiosk to the ERP.</text>
+      <!-- Kiosk -->
+      <rect x="10" y="30" width="190" height="190" rx="8" class="bx-blue"/>
+      <text x="105" y="50" text-anchor="middle" class="s b">Kiosk app</text>
+      <rect x="20" y="62" width="170" height="24" rx="4" class="in"/><text x="105" y="78" text-anchor="middle" class="s">Checkout screens</text>
+      <rect x="20" y="92" width="170" height="24" rx="4" class="in"/><text x="105" y="108" text-anchor="middle" class="s">Terminal adapter</text>
+      <rect x="20" y="122" width="170" height="24" rx="4" class="in"/><text x="105" y="138" text-anchor="middle" class="s">Receipt-number counter</text>
+      <rect x="20" y="152" width="170" height="24" rx="4" class="in"/><text x="105" y="168" text-anchor="middle" class="s">Unsent sales + send queue</text>
+      <rect x="20" y="182" width="170" height="24" rx="4" class="in"/><text x="105" y="198" text-anchor="middle" class="s">Receipt printer</text>
+
+      <!-- Terminal -->
+      <rect x="10" y="252" width="190" height="52" rx="8" class="bx-amber"/>
+      <text x="105" y="273" text-anchor="middle" class="s b">Card terminal</text>
+      <text x="105" y="290" text-anchor="middle" class="xs">any vendor · a simulator for tests</text>
+      <line x1="105" y1="222" x2="105" y2="250" class="edge" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <text x="112" y="240" class="xs">charge · look up · void</text>
+
+      <!-- Backend -->
+      <rect x="270" y="30" width="190" height="190" rx="8" class="bx-green"/>
+      <text x="365" y="50" text-anchor="middle" class="s b">Backend</text>
+      <rect x="280" y="62" width="170" height="24" rx="4" class="in"/><text x="365" y="78" text-anchor="middle" class="s">Sales API</text>
+      <rect x="280" y="92" width="170" height="24" rx="4" class="in"/><text x="365" y="108" text-anchor="middle" class="s">Sales tables (by month)</text>
+      <rect x="280" y="122" width="170" height="24" rx="4" class="in"/><text x="365" y="138" text-anchor="middle" class="s">Sale hooks + worker</text>
+      <rect x="280" y="152" width="170" height="24" rx="4" class="in"/><text x="365" y="168" text-anchor="middle" class="s">Action integrations</text>
+      <rect x="280" y="182" width="170" height="24" rx="4" class="in"/><text x="365" y="198" text-anchor="middle" class="s">Hook run log</text>
+
+      <!-- Dashboard -->
+      <rect x="270" y="252" width="190" height="52" rx="8" class="bx"/>
+      <text x="365" y="273" text-anchor="middle" class="s b">Dashboard</text>
+      <text x="365" y="290" text-anchor="middle" class="xs">settings · hooks · integrations</text>
+      <line x1="365" y1="250" x2="365" y2="222" class="edge" marker-end="url(#ah)"/>
+      <text x="372" y="240" class="xs">sets up</text>
+
+      <!-- ERP -->
+      <rect x="515" y="30" width="155" height="190" rx="8" class="bx-violet"/>
+      <text x="592" y="50" text-anchor="middle" class="s b">ERP</text>
+      <rect x="525" y="62" width="135" height="40" rx="4" class="in"/>
+      <text x="592" y="78" text-anchor="middle" class="s">Records the sale</text>
+      <text x="592" y="93" text-anchor="middle" class="xs">already paid</text>
+      <rect x="525" y="110" width="135" height="40" rx="4" class="in"/>
+      <text x="592" y="126" text-anchor="middle" class="s">Issues the invoice</text>
+      <text x="592" y="141" text-anchor="middle" class="xs">returns its number</text>
+      <rect x="525" y="158" width="135" height="40" rx="4" class="in" stroke-dasharray="3 3"/>
+      <text x="592" y="174" text-anchor="middle" class="s">Sends it by SMS</text>
+      <text x="592" y="189" text-anchor="middle" class="xs">if set up</text>
+
+      <!-- kiosk <-> backend -->
+      <line x1="200" y1="90" x2="268" y2="90" class="msg" marker-end="url(#ah)"/>
+      <text x="235" y="83" text-anchor="middle" class="xs">sale report</text>
+      <line x1="270" y1="130" x2="202" y2="130" class="ret" marker-end="url(#ah)"/>
+      <text x="235" y="123" text-anchor="middle" class="xs">saved</text>
+      <line x1="270" y1="172" x2="202" y2="172" class="ret" marker-end="url(#ah)"/>
+      <text x="235" y="160" text-anchor="middle" class="xs">settings,</text>
+      <text x="235" y="168" text-anchor="middle" class="xs">sales list</text>
+
+      <!-- backend <-> ERP -->
+      <line x1="460" y1="90" x2="513" y2="90" class="msg" marker-end="url(#ah)"/>
+      <text x="487" y="83" text-anchor="middle" class="xs">requests</text>
+      <line x1="515" y1="128" x2="462" y2="128" class="ret" marker-end="url(#ah)"/>
+      <text x="487" y="121" text-anchor="middle" class="xs">replies</text>
+    </svg>
+    <figcaption>Figure 1. The kiosk talks only to its terminal and to the backend. Only the backend talks to the ERP.</figcaption>
+  </figure>
+
+  <table class="keep">
+    <thead><tr><th style="width:24%">Who</th><th style="width:28%">Owns</th><th>What that means</th></tr></thead><tbody>
+    <tr><td><b>Card terminal</b></td><td>The money</td><td>Reads the card and charges it. It answers <i>approved</i>, <i>declined</i> or <i>unclear</i>, with approval details (approval number, masked card) but never the full card number.</td></tr>
+    <tr><td><b>Kiosk app</b> (Flutter, Android)</td><td>The receipt number and the paper receipt</td><td>Runs the checkout, numbers the sale from its own till series, prints the receipt at once, and sends the sale to the backend until it arrives. Then it deletes its copy.</td></tr>
+    <tr><td><b>Backend</b> (Django)</td><td>The sale record (the “system of record”)</td><td>Keeps every kiosk sale for years, whether or not the group has an ERP. It starts the group’s sale hooks, which tell the ERP.</td></tr>
+    <tr><td><b>ERP</b> (e.g. OTECH)</td><td>The official invoice</td><td>Records the already-paid sale and issues the tax invoice with its own number. It may also text the invoice to the shopper.</td></tr>
+    <tr><td><b>Dashboard</b> (Angular)</td><td>The setup</td><td>Where staff choose the payment software, the sales settings, the sale hooks and the ERP integrations.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ======================================================= 2. SEQUENCE -->
+<section>
+  <h2>2. One sale from start to end</h2>
+  <p>A shopper pays for two items by card and picks a printed receipt. The numbered steps in the figure are explained in the table under it.</p>
+  <figure>
+    <svg viewBox="0 0 680 506" role="img" aria-label="Sequence of messages between kiosk, terminal, backend, worker and ERP for one sale">
+      <rect x="15" y="6" width="110" height="34" rx="6" class="bx-blue"/><text x="70" y="27" text-anchor="middle" class="s b">Kiosk app</text>
+      <rect x="145" y="6" width="110" height="34" rx="6" class="bx-amber"/><text x="200" y="27" text-anchor="middle" class="s b">Terminal</text>
+      <rect x="285" y="6" width="110" height="34" rx="6" class="bx-green"/><text x="340" y="27" text-anchor="middle" class="s b">Backend API</text>
+      <rect x="415" y="6" width="110" height="34" rx="6" class="bx-green"/><text x="470" y="27" text-anchor="middle" class="s b">Hook worker</text>
+      <rect x="555" y="6" width="110" height="34" rx="6" class="bx-violet"/><text x="610" y="27" text-anchor="middle" class="s b">ERP</text>
+      <line x1="70" y1="40" x2="70" y2="500" class="lifeline"/>
+      <line x1="200" y1="40" x2="200" y2="500" class="lifeline"/>
+      <line x1="340" y1="40" x2="340" y2="500" class="lifeline"/>
+      <line x1="470" y1="40" x2="470" y2="500" class="lifeline"/>
+      <line x1="610" y1="40" x2="610" y2="500" class="lifeline"/>
+
+      <rect x="78" y="56" width="190" height="18" rx="3" class="note"/>
+      <text x="84" y="69" class="s">1  Check item codes (if needed)</text>
+      <rect x="78" y="84" width="190" height="18" rx="3" class="note"/>
+      <text x="84" y="97" class="s">2  Save the sale as “pending”</text>
+      <line x1="70" y1="124" x2="198" y2="124" class="msg" marker-end="url(#ah)"/>
+      <text x="135" y="119" text-anchor="middle" class="s halo">3  charge (ref = uuid)</text>
+      <line x1="200" y1="152" x2="72" y2="152" class="ret" marker-end="url(#ah)"/>
+      <text x="135" y="147" text-anchor="middle" class="s halo">4  approved + details</text>
+      <rect x="78" y="166" width="268" height="18" rx="3" class="note"/>
+      <text x="84" y="179" class="s">5  Paid + receipt no. + queue report (one save)</text>
+      <line x1="72" y1="206" x2="338" y2="206" class="msg" marker-end="url(#ah)"/>
+      <text x="206" y="201" text-anchor="middle" class="s halo">6  POST sale (status: approved)</text>
+      <line x1="340" y1="232" x2="72" y2="232" class="ret" marker-end="url(#ah)"/>
+      <text x="206" y="227" text-anchor="middle" class="s halo">7  saved</text>
+      <rect x="78" y="246" width="220" height="18" rx="3" class="note"/>
+      <text x="84" y="259" class="s">8  Receipt printed: K12-0000042</text>
+
+      <line x1="340" y1="286" x2="468" y2="286" class="msg" marker-end="url(#ah)"/>
+      <text x="405" y="281" text-anchor="middle" class="s halo">9  “approved” hook</text>
+      <line x1="470" y1="314" x2="608" y2="314" class="msg" marker-end="url(#ah)"/>
+      <text x="540" y="309" text-anchor="middle" class="s halo">10  record the sale</text>
+      <line x1="610" y1="342" x2="472" y2="342" class="ret" marker-end="url(#ah)"/>
+      <text x="540" y="337" text-anchor="middle" class="s halo">11  invoice no.</text>
+      <rect x="476" y="356" width="130" height="18" rx="3" class="note"/>
+      <text x="482" y="369" class="s">12  Store it on the sale</text>
+
+      <line x1="72" y1="398" x2="338" y2="398" class="msg" marker-end="url(#ah)"/>
+      <text x="206" y="393" text-anchor="middle" class="s halo">13  POST sale again (completed)</text>
+      <line x1="340" y1="424" x2="72" y2="424" class="ret" marker-end="url(#ah)"/>
+      <text x="206" y="419" text-anchor="middle" class="s halo">14  saved</text>
+      <rect x="78" y="440" width="200" height="18" rx="3" class="note"/>
+      <text x="84" y="453" class="s">15  Delete the kiosk’s copy</text>
+      <rect x="78" y="468" width="250" height="18" rx="3" class="note"/>
+      <text x="84" y="481" class="s">16  Deactivate tags → detacher → thank you</text>
+    </svg>
+    <figcaption>Figure 2. Solid arrows: requests. Dashed arrows: replies. Steps 9–12 run in the background on the backend; the kiosk never waits for them.</figcaption>
+  </figure>
+
+  <table>
+    <thead><tr><th class="n">#</th><th>What happens</th></tr></thead><tbody>
+    <tr><td class="n">1</td><td><b>Item code check.</b> If the group’s ERP needs its own item codes, each item must have them in the kiosk’s local catalog. If one is missing, the payment stops <b>before</b> the card is charged.</td></tr>
+    <tr><td class="n">2</td><td><b>Write-ahead record.</b> The sale is saved on the device as “pending” before the terminal is touched. If the app crashes during payment, this record is what gets checked later (section 8).</td></tr>
+    <tr><td class="n">3–4</td><td><b>Charge.</b> The kiosk asks the terminal to charge the total, tagged with the sale’s id (its uuid, section 4). The terminal answers <i>approved</i>, <i>declined</i> or <i>unclear</i>.</td></tr>
+    <tr><td class="n">5</td><td><b>One save.</b> Marking the sale paid, taking the next receipt number, and putting the sale report in the send queue all happen in one database save. A paid sale can’t be lost or left without a number, even if the app dies a second later.</td></tr>
+    <tr><td class="n">6–7</td><td><b>Report.</b> The kiosk sends the sale to the backend straight away, without waiting for the answer. The backend saves it and starts the group’s <code>approved</code> hook.</td></tr>
+    <tr><td class="n">8</td><td><b>Receipt.</b> The shopper chooses print or SMS and gets the receipt right away, with the kiosk’s receipt number. There is no wait for the ERP.</td></tr>
+    <tr><td class="n">9–12</td><td><b>Invoice, in the background.</b> The backend’s worker sends the sale to the ERP and stores the invoice number the ERP returns on the sale. If the ERP is slow or down, it retries (section 7).</td></tr>
+    <tr><td class="n">13–14</td><td><b>Final report.</b> When the receipt step ends, the kiosk sends the sale again as <i>completed</i>, with how the receipt went out and the phone number for SMS.</td></tr>
+    <tr><td class="n">15</td><td><b>Clean up.</b> Once the backend confirms the final report, the kiosk deletes the sale, its items, payments and queue entry, in one save.</td></tr>
+    <tr><td class="n">16</td><td><b>After the sale.</b> If the kiosk has them, security tags are marked sold and the detacher removes hard tags. Then the thank-you screen.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">
+    <p><b>No ERP set up?</b> Steps 9–12 don’t happen. Everything else is the same: the sale is numbered, printed and kept on the backend.</p>
+  </div>
+</section>
+
+<!-- ======================================================= 3. SCREENS -->
+<section>
+  <h2>3. What the shopper sees</h2>
+  <table>
+    <thead><tr><th style="width:22%">Stage</th><th style="width:40%">The shopper sees</th><th>Behind the scenes</th></tr></thead><tbody>
+    <tr><td>Waiting / processing</td><td>“Follow the instructions on the terminal”, then “Processing payment — please don’t remove your card.”</td><td>The pending record is saved; the terminal charges.</td></tr>
+    <tr><td>Declined</td><td>“Payment declined … please try again.”</td><td>Shown only when the terminal is <b>sure</b> no money moved. The failed try stays on the kiosk; a new try is a new record.</td></tr>
+    <tr><td>Checking with the terminal</td><td>“Checking your payment … please wait and don’t pay again.”</td><td>The result was unclear. The kiosk asks the terminal what happened to this sale id (section 8).</td></tr>
+    <tr><td>Needs staff</td><td>“We couldn’t confirm your payment. Please don’t pay again.” plus a short reference, e.g. <code>6F1C2E0A</code>.</td><td>The sale is flagged <b>review required</b>. No retry is offered, so the shopper can’t be charged twice.</td></tr>
+    <tr><td>Approved → receipt choice</td><td>Print or SMS, with an optional exchange slip.</td><td>The receipt number is already issued; the sale is already on its way to the backend.</td></tr>
+    <tr><td>Printing / sending SMS</td><td>A short animation.</td><td>A print that fails or takes over 20 seconds goes to “Receipt failed”.</td></tr>
+    <tr><td>Receipt failed</td><td>“Your payment went through. Try again, get your receipt another way, or continue without it.”</td><td>Skipping finishes the sale with “no receipt”. The money is taken and the sale reported either way.</td></tr>
+    <tr><td>Tags, detacher, thank you</td><td>Tag and detacher screens, then “Thank you”.</td><td>The kiosk never resets by itself while paid items still carry active tags.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ======================================================= 4. NUMBERS -->
+<section>
+  <h2>4. Numbers and ids</h2>
+  <p>One sale carries several numbers. Each is made by a different part, at a different moment, for a different job.</p>
+  <table>
+    <thead><tr><th style="width:19%">Number</th><th style="width:17%">Example</th><th style="width:18%">Made by, when</th><th>Used for</th></tr></thead><tbody>
+    <tr><td><b>Sale id</b> (uuid)</td><td><code>6f1c2e0a-…</code></td><td>Kiosk, when payment starts</td><td>The sale’s identity everywhere. Sent to the terminal as the <b>merchant reference</b>, so the kiosk can later ask “what happened to this payment?”. The backend uses it to spot a resent report.</td></tr>
+    <tr><td><b>Short reference</b></td><td><code>6F1C2E0A</code></td><td>The first 8 characters of the uuid</td><td>Shown for a payment attempt that has no receipt number (never approved), e.g. on the “Needs staff” screen. Staff can search for it.</td></tr>
+    <tr><td><b>Receipt number</b></td><td><code>K12-0000042</code></td><td>Kiosk, when the card is approved</td><td>Printed on the receipt. Staff look sales up by it. It is sent to the ERP so the receipt and the invoice can be matched.</td></tr>
+    <tr><td><b>Approval number</b></td><td><code>0123456</code></td><td>The card issuer, via the terminal</td><td>Proves the card was charged. The ERP records it with the payment; needed for card disputes.</td></tr>
+    <tr><td><b>Backend sale id</b></td><td><code>501</code></td><td>Backend, on the first report</td><td>Internal key. Some ERPs get a reference built from it (OTECH: <code>K501</code>), which lets the ERP refuse a second copy.</td></tr>
+    <tr><td><b>Invoice number</b></td><td><code>201000410</code></td><td>ERP, after the backend sends the sale</td><td>The official tax invoice. Visible in the sales list on the backend and in the ERP; can be texted to the shopper.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>4.1 The receipt number in detail</h3>
+  <ul>
+    <li><b>Format:</b> <code>K</code> + the kiosk’s backend id + a dash + a 7-digit count. The kiosk id never changes (unlike the kiosk’s name). There is no date in it: the receipt prints the date separately. It is at most 15 characters for kiosk ids up to 6 digits, so it fits an ERP reference field.</li>
+    <li><b>One unbroken series per kiosk, like a shop till.</b> The count goes up by one per sale and never restarts.</li>
+    <li><b>Issued at card approval,</b> in the same save that marks the sale paid. A declined or cancelled attempt never takes a number, so the series has no gaps.</li>
+    <li><b>Works offline.</b> The counter is stored on the device.</li>
+    <li><b>Survives a reinstall.</b> The kiosk’s settings (<code>GET /v1/kiosks/me/</code>) include <code>last_receipt_seq</code>: the highest count the backend already holds for this kiosk. When the kiosk loads its settings, before any sale, it raises its counter to at least that. It never lowers it.</li>
+  </ul>
+  <div class="callout warn">
+    <p><b>Legal point to confirm.</b> In Israel the shopper must get a numbered document at the time of sale, from one unbroken series kept by registered bookkeeping software. The open questions — whether each kiosk may have its own series, and whether the ERP accepts numbers the kiosk issues — are for the customer’s accountant and the ERP vendor.</p>
+  </div>
+</section>
+
+<!-- ======================================================= 5. STORAGE -->
+<section>
+  <h2>5. How sales are stored</h2>
+
+  <h3>5.1 On the kiosk: only what the backend doesn’t have yet</h3>
+  <table class="keep">
+    <thead><tr><th style="width:34%">Record on the kiosk</th><th>How long it stays</th></tr></thead><tbody>
+    <tr><td>Approved sale, receipt step not finished</td><td>Until it is completed and the backend confirms the final report.</td></tr>
+    <tr><td>Completed sale</td><td>Until the backend confirms it — usually about a second. Then it is deleted with its items, payments and queue entry.</td></tr>
+    <tr><td>Payment result unclear (review required)</td><td>Until staff resolve it with the terminal.</td></tr>
+    <tr><td>Declined, cancelled or voided attempt</td><td>Stays on the kiosk; these are never sent to the backend (open point, section 13).</td></tr>
+    </tbody>
+  </table>
+  <p>At startup the kiosk also deletes finished sales that older app versions kept after sending them.</p>
+
+  <h3>5.2 On the backend: three tables</h3>
+  <p>A sale is stored like a paper receipt: one header, a list of items, and one or more payments. Each list has its own table.</p>
+<pre>sales          id=501  K12-0000042  total 150.00  ILS  approved 4 Dec 09:15  phone 050…
+sale_lines     sale 501  line 0  Leggings  EPC E280…01   85.40
+sale_lines     sale 501  line 1  Shirt     EPC E280…02   64.60
+sale_payments  sale 501  #0  gift card     50.00  approved
+sale_payments  sale 501  #1  credit card  100.00  approved  {approval 0123456, card 4580…3303}</pre>
+  <table class="keep">
+    <thead><tr><th style="width:20%">Table</th><th style="width:30%">One row per</th><th>Holds</th></tr></thead><tbody>
+    <tr><td><code>sales</code></td><td>purchase</td><td>Receipt number, kiosk, store, group, totals, phone, member, receipt delivery, times, the ERP’s reply (e.g. invoice number), and the kiosk’s original report kept as-is for audit.</td></tr>
+    <tr><td><code>sale_lines</code></td><td>item sold</td><td>Tag code (EPC), barcode, name, size and color, price, discount, line total, the ERP’s item codes.</td></tr>
+    <tr><td><code>sale_payments</code></td><td>payment</td><td>Method (card, gift card), amount, approved or not, and the terminal’s approval details in standard fields (section 6.2).</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li><b>Why separate tables:</b> a sale has many items and may have more than one payment. Separate tables let the backend find a sale by an item’s tag code, report by payment method, and hand the ERP line-by-line data.</li>
+    <li><b>The link:</b> a line or payment stores its sale’s id <i>and</i> its sale’s approval time (<code>sale_id</code> + <code>sale_approved_at</code>).</li>
+    <li><b>Money must add up, to the agora:</b> the lines add up to the total, and the approved payments add up to the same total. Otherwise the backend refuses the whole report.</li>
+  </ul>
+
+  <h3>5.3 Monthly partitions</h3>
+  <p>The target is hundreds of stores per group, each with hundreds of sales a day, kept for about 7 years (Israeli bookkeeping rules). That is tens of millions of sales and around a hundred million item rows a year. So each of the three tables is <b>split into one partition per month</b> — a separate physical table per month that the database treats as one.</p>
+  <ul>
+    <li><b>Split by the card approval time</b> (<code>approved_at</code>). A sale’s items and payments land in the same month as the sale.</li>
+    <li><b>A catch-all (default) partition</b> takes any sale whose month has no partition yet, so a sale is never refused.</li>
+    <li><b>No duplicates:</b> the database refuses a second sale with the same uuid and approval time. The kiosk always resends the same approval time, so a resend can’t make a second sale.</li>
+    <li><b>Clock check:</b> a sale dated more than one day in the future is refused, so a kiosk with a wrong clock can’t file a sale years ahead.</li>
+    <li><b>Upkeep:</b> a monthly job creates the partitions three months ahead. Nothing is ever dropped automatically.</li>
+    <li><b>Why it helps:</b> recent months stay small and fast, database maintenance works one month at a time, and old months can be archived or dropped cheaply when retention allows.</li>
+  </ul>
+
+  <h3>5.4 Reading sales: <code>GET /v1/sales/</code></h3>
+  <p>One API for both the dashboard and the kiosks.</p>
+  <table class="keep">
+    <thead><tr><th style="width:26%">Rule</th><th>Detail</th></tr></thead><tbody>
+    <tr><td>Who sees what</td><td>Managers and admins: the sales of their groups. A kiosk’s own login: only that kiosk’s sales. Anyone else: refused.</td></tr>
+    <tr><td>Period</td><td>By approval time (<code>approved_at_gte</code>, <code>approved_at_lte</code>). Without dates: the last 30 days. At most 366 days per request, so a query only reads a few monthly partitions.</td></tr>
+    <tr><td>Filters</td><td>Group, location, kiosk, status, tag code (<code>epc</code>), and a search over receipt number, uuid and phone.</td></tr>
+    <tr><td>Rows</td><td>Newest first, page by page. Each row has the totals, item count, phone, times and invoice status. <code>GET /v1/sales/{id}/</code> adds the items and payments.</td></tr>
+    </tbody>
+  </table>
+  <p><span class="tag t-staff">to do</span> The dashboard has no Sales screen yet; the API is ready for it.</p>
+</section>
+
+<!-- ======================================================= 6. PLUG-IN -->
+<section>
+  <h2>6. Plugging in terminals and ERPs</h2>
+  <p>Any terminal must work with any ERP. That is done with a <b>standard set of payment fields</b> in the middle: each terminal is translated <i>into</i> it on the kiosk, and each ERP reads <i>from</i> it on the backend. Adding a terminal never touches an ERP, and the other way round.</p>
+  <figure>
+    <svg viewBox="0 0 680 276" role="img" aria-label="Terminals, kiosk adapters, standard payment fields and ERP mappings, left to right">
+      <text x="75" y="22" text-anchor="middle" class="s b">Card terminals</text>
+      <text x="250" y="22" text-anchor="middle" class="s b">Kiosk adapters</text>
+      <text x="430" y="22" text-anchor="middle" class="s b">Standard fields</text>
+      <text x="605" y="22" text-anchor="middle" class="s b">ERP mappings</text>
+
+      <rect x="10" y="40" width="130" height="44" rx="6" class="bx-amber"/>
+      <text x="75" y="58" text-anchor="middle" class="s b">Vendor A</text><text x="75" y="73" text-anchor="middle" class="xs">e.g. Synqpay on PAX</text>
+      <rect x="10" y="104" width="130" height="44" rx="6" class="bx-amber"/>
+      <text x="75" y="122" text-anchor="middle" class="s b">Vendor B</text><text x="75" y="137" text-anchor="middle" class="xs">its own SDK</text>
+      <rect x="10" y="168" width="130" height="44" rx="6" class="bx-amber"/>
+      <text x="75" y="186" text-anchor="middle" class="s b">Simulator</text><text x="75" y="201" text-anchor="middle" class="xs">tests and demos</text>
+
+      <rect x="185" y="40" width="130" height="44" rx="6" class="bx-blue"/>
+      <text x="250" y="66" text-anchor="middle" class="s">Adapter A</text>
+      <rect x="185" y="104" width="130" height="44" rx="6" class="bx-blue"/>
+      <text x="250" y="130" text-anchor="middle" class="s">Adapter B</text>
+      <rect x="185" y="168" width="130" height="44" rx="6" class="bx-blue"/>
+      <text x="250" y="194" text-anchor="middle" class="s">Simulator adapter</text>
+
+      <line x1="140" y1="62" x2="183" y2="62" class="edge" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <line x1="140" y1="126" x2="183" y2="126" class="edge" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <line x1="140" y1="190" x2="183" y2="190" class="edge" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+      <rect x="360" y="40" width="140" height="172" rx="6" class="bx-green"/>
+      <text x="430" y="58" text-anchor="middle" class="s b">sale_payments</text>
+      <text x="370" y="80" class="xs">method · amount · approved</text>
+      <text x="370" y="100" class="xs">terminal_response:</text>
+      <text x="378" y="116" class="xs">approval_number</text>
+      <text x="378" y="130" class="xs">voucher_number</text>
+      <text x="378" y="144" class="xs">masked_pan</text>
+      <text x="378" y="158" class="xs">issuer · acquirer</text>
+      <text x="378" y="172" class="xs">installments · …</text>
+      <text x="370" y="196" class="xs">no card data, ever</text>
+
+      <line x1="315" y1="62" x2="358" y2="90" class="edge" marker-end="url(#ah)"/>
+      <line x1="315" y1="126" x2="358" y2="126" class="edge" marker-end="url(#ah)"/>
+      <line x1="315" y1="190" x2="358" y2="162" class="edge" marker-end="url(#ah)"/>
+
+      <rect x="540" y="60" width="130" height="50" rx="6" class="bx-violet"/>
+      <text x="605" y="80" text-anchor="middle" class="s b">ERP X</text><text x="605" y="96" text-anchor="middle" class="xs">e.g. OTECH</text>
+      <rect x="540" y="142" width="130" height="50" rx="6" class="bx-violet"/>
+      <text x="605" y="162" text-anchor="middle" class="s b">ERP Y</text><text x="605" y="178" text-anchor="middle" class="xs">another ERP</text>
+      <line x1="500" y1="100" x2="538" y2="85" class="edge" marker-end="url(#ah)"/>
+      <line x1="500" y1="150" x2="538" y2="165" class="edge" marker-end="url(#ah)"/>
+
+      <!-- bands -->
+      <line x1="10" y1="236" x2="315" y2="236" class="edge" stroke="#a35a00"/>
+      <text x="162" y="254" text-anchor="middle" class="xs">vendor-specific: one adapter per terminal brand (kiosk code)</text>
+      <line x1="360" y1="236" x2="500" y2="236" class="edge" stroke="#157a3c"/>
+      <text x="430" y="254" text-anchor="middle" class="xs">the same for everyone</text>
+      <line x1="540" y1="236" x2="670" y2="236" class="edge" stroke="#5b3aa6"/>
+      <text x="605" y="254" text-anchor="middle" class="xs">ERP-specific, settings only</text>
+      <text x="605" y="267" text-anchor="middle" class="xs">(no code)</text>
+    </svg>
+    <figcaption>Figure 3. Each terminal is translated into the standard fields on the kiosk. Each ERP maps the standard fields to its own on the backend.</figcaption>
+  </figure>
+
+  <h3>6.1 The terminal side (kiosk)</h3>
+  <ul>
+    <li><b>One adapter per terminal brand,</b> all with the same interface: <i>charge</i> (tagged with the sale’s uuid) and <i>cancel</i>, plus two optional abilities the adapter declares honestly: <i>look up</i> a past payment by its reference, and <i>void</i> (reverse) it.</li>
+    <li><b>Which adapter runs</b> is set in the dashboard: a default for the group (vendor and shared settings), which one kiosk can override with its own values (terminal address, serial number, API key) or another vendor. The backend merges both and sends the result to that kiosk only.</li>
+    <li><b>The kiosk refuses rather than guesses.</b> The card button is hidden when card payment is off, a required setting is missing, the vendor is unknown to this app version, or the simulator is set in a production build.</li>
+    <li><b>Same tests for every adapter</b> (<code>payment_terminal_conformance.dart</code>): “declined” only when no money moved, the declared abilities really work, approvals carry the standard fields and no card data.</li>
+  </ul>
+
+  <h3>6.2 The standard payment fields</h3>
+  <p>Defined once on the backend (<code>pos/card_approval.py</code>). All are optional, but an approval always carries <code>approval_number</code>, because an ERP needs it to record a card payment.</p>
+  <table class="keep">
+    <thead><tr><th style="width:30%">Field</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>approval_number</code></td><td>The issuer’s authorization number</td></tr>
+    <tr><td><code>voucher_number</code></td><td>The terminal’s voucher / trace number</td></tr>
+    <tr><td><code>masked_pan</code></td><td>The card number with the middle hidden, e.g. <code>458008XXXXXX3303</code></td></tr>
+    <tr><td><code>brand_name</code>, <code>issuer_code</code>, <code>acquirer_code</code></td><td>Card brand, issuing company, clearing company</td></tr>
+    <tr><td><code>credit_type</code>, <code>installments</code>, <code>first_payment</code>, <code>fixed_payment</code></td><td>Regular charge or installments, and their amounts</td></tr>
+    <tr><td><code>terminal_number</code>, <code>transaction_id</code>, <code>approved_at</code>, <code>merchant_reference</code></td><td>Which terminal, its own id, when, and our sale uuid</td></tr>
+    </tbody>
+  </table>
+  <p>An adapter may add its own extra fields; they are kept for audit, but no ERP relies on them.</p>
+
+  <h3>6.3 The ERP side (backend)</h3>
+  <ul>
+    <li><b>Sale hooks</b> are set per group in the dashboard. A hook belongs to an event in the sale’s life: <code>approved</code> (first report), <code>completed</code> (receipt step done) and <code>sms_requested</code> (the shopper asked for an SMS receipt).</li>
+    <li>Each hook runs <b>action integrations</b>: an HTTP request whose address, login, body layout and reply mapping are settings, not code. The body reads the sale, its lines and the standard payment fields. The reply mapping stores, for example, the ERP’s invoice number on the sale.</li>
+    <li>A sale’s hook runs go <b>one at a time, oldest first</b>, so the ERP sees events in order (the invoice before its SMS).</li>
+    <li>The kiosk never sees the hooks. It only gets a summary in its settings: whether an ERP and an ERP SMS are set up, which payment methods to offer, and where to find each ERP item code in its catalog.</li>
+  </ul>
+</section>
+
+<!-- ======================================================= 7. DELIVERY -->
+<section>
+  <h2>7. Delivery, retries and duplicates</h2>
+
+  <h3>7.1 Kiosk → backend</h3>
+  <p>The kiosk keeps a <b>send queue</b> (an “outbox”): one entry per sale, created in the same save as the payment, holding the latest report. It is sent right after approval and after the receipt step; a background worker sends whatever is still waiting.</p>
+  <table>
+    <thead><tr><th style="width:34%">When</th><th>What the kiosk does</th></tr></thead><tbody>
+    <tr><td>Worker runs</td><td>At app start, every minute, when the network comes back, and when the kiosk’s settings load. Overlapping runs merge into one.</td></tr>
+    <tr><td>No answer, timeout (15 s) or server error</td><td>Waits and retries: 30 s, doubling each time up to 30 min, with a little randomness so kiosks don’t all retry at once.</td></tr>
+    <tr><td>The failure isn’t about this sale (network, server, sign-in)</td><td>Stops the pass at once: every other sale would fail the same way, each after a full timeout.</td></tr>
+    <tr><td>The network comes back, or the backend answers again</td><td>Sends every waiting sale at once, whatever its retry timer says.</td></tr>
+    <tr><td>Not signed in, or the device has no kiosk (401/403/404)</td><td>Retries every 15 min until the device is fixed.</td></tr>
+    <tr><td>Refused: bad data (400) or another kiosk’s sale (409)</td><td>Parked for staff, never resent on its own.</td></tr>
+    <tr><td>App killed while sending</td><td>At the next start, entries left “sending” go back to “waiting”. Sending twice is safe.</td></tr>
+    <tr><td>Backend confirms the final report</td><td>The sale is deleted from the kiosk (section 5.1).</td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.2 Backend → ERP</h3>
+  <table class="keep">
+    <thead><tr><th style="width:44%">What went wrong</th><th>What happens</th></tr></thead><tbody>
+    <tr><td>Couldn’t connect, or too many requests (429)</td><td><span class="tag t-retry">retry</span> after 1, 2 and 4 min, then fail</td></tr>
+    <tr><td>Timeout after sending, 408 or 5xx: the ERP may have saved it</td><td><span class="tag t-retry">retry</span> only if the integration is marked <b>idempotent</b> (the ERP refuses a second copy of the same reference); otherwise <span class="tag t-stop">fail</span> for staff to check</td></tr>
+    <tr><td>The ERP answers with an error, other 4xx, wrong settings</td><td><span class="tag t-stop">fail</span> at once, with the ERP’s message</td></tr>
+    <tr><td>A run stuck for 1 hour (worker died)</td><td><span class="tag t-stop">fail</span>; a check every 2 min also restarts runs whose start was lost</td></tr>
+    </tbody>
+  </table>
+  <p>An admin can retry a failed run (<code>POST /v1/sales/hook-runs/{id}/retry/</code>). <span class="tag t-staff">to do</span> The dashboard has no screen yet for the hook-run log or this retry.</p>
+
+  <h3>7.3 Why nothing is lost or done twice</h3>
+  <div class="callout ok">
+    <ul>
+      <li><b>Not lost:</b> the report is queued in the same save that marks the sale paid, and the kiosk deletes it only after the backend confirms it.</li>
+      <li><b>Kiosk → backend:</b> the uuid identifies the sale, so a resent report changes nothing. Hooks fire only once per event.</li>
+      <li><b>Backend → ERP:</b> every request for a sale carries the same reference. An ERP that refuses a second document with that reference makes retries safe.</li>
+      <li><b>Card:</b> “declined” is shown only when the terminal is sure no money moved. Otherwise the shopper is told not to pay again.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================================================= 8. UNCLEAR -->
+<section>
+  <h2>8. When the payment result is unclear</h2>
+  <p>The connection drops, or the app crashes, after the card was presented. Did the money move? The kiosk never guesses: it asks the terminal about the sale’s uuid. What it can do alone depends on the terminal’s two abilities, <b>look up</b> and <b>void</b>. This is not a setting: the same rules always apply.</p>
+
+  <h3>8.1 During the sale</h3>
+  <table class="keep">
+    <thead><tr><th style="width:36%">The terminal says</th><th>The kiosk does</th></tr></thead><tbody>
+    <tr><td>It was charged</td><td>Carries on as approved.</td></tr>
+    <tr><td>Not charged / no such payment</td><td>Shows “declined”. The shopper may try again.</td></tr>
+    <tr><td>Can’t say (unreachable, or no look-up)</td><td>Shows “Needs staff” with the short reference, flags the sale <b>review required</b>, and offers <b>no</b> retry.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>8.2 At the next app start</h3>
+  <p>Before any new payment, the kiosk checks the sales a previous run left unfinished. A new charge waits until this is done, so the two never use the terminal at the same time.</p>
+  <table class="keep">
+    <thead><tr><th style="width:24%">Saved sale</th><th style="width:24%">Terminal says</th><th>Result</th></tr></thead><tbody>
+    <tr><td>pending</td><td>not charged</td><td><span class="tag t-ok">failed</span> Nothing to undo.</td></tr>
+    <tr><td>pending</td><td>charged</td><td><span class="tag t-retry">voided</span> The sale never finished, so the charge is reversed. If the terminal can’t void: <span class="tag t-staff">staff</span> refund it.</td></tr>
+    <tr><td>approved (paid before the crash)</td><td>not asked</td><td><span class="tag t-ok">completed</span> The sale stands and its report is already queued. A note says the receipt and tag steps were lost.</td></tr>
+    <tr><td>any</td><td>unreachable</td><td><span class="tag t-retry">later</span> Tried again at the next start; after 3 tries, <span class="tag t-staff">staff</span>.</td></tr>
+    <tr><td>any</td><td>can’t look up</td><td><span class="tag t-staff">staff</span> Never assumed either way.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ======================================================= 9. FAILURES -->
+<section>
+  <h2>9. What happens when things fail</h2>
+  <table>
+    <thead><tr><th style="width:27%">What fails</th><th style="width:35%">Shopper</th><th>Sale and invoice</th></tr></thead><tbody>
+    <tr><td>Item has no ERP codes</td><td>Stopped before paying; asked to get staff. Not charged.</td><td>Nothing recorded as paid.</td></tr>
+    <tr><td>Card declined</td><td>“Try again.”</td><td>The failed try stays on the kiosk; a new try is a new record.</td></tr>
+    <tr><td>Terminal connection drops mid-payment</td><td>“Checking your payment…”, then approved, declined or “Needs staff”.</td><td>Section 8.</td></tr>
+    <tr><td>App crashes after approval</td><td>That shopper gets no receipt from the kiosk.</td><td>Completed at the next start; the report was queued with the payment, so the invoice is still made.</td></tr>
+    <tr><td>No internet at the kiosk</td><td>Pays (if the terminal can reach its bank) and gets a normal receipt with the kiosk’s number.</td><td>The sale waits on the kiosk and goes out as soon as the network is back.</td></tr>
+    <tr><td>Backend down</td><td>Nothing changes.</td><td>Same as no internet.</td></tr>
+    <tr><td>ERP slow or down</td><td>Nothing changes.</td><td>Retried (7.2), then failed for an admin to retry. The invoice comes later.</td></tr>
+    <tr><td>ERP refuses the sale</td><td>Nothing changes.</td><td>The hook run fails with the ERP’s message; fix the data or the mapping, then retry.</td></tr>
+    <tr><td>Printer fails or hangs (&gt; 20 s)</td><td>“Receipt failed”: retry, switch to SMS, or skip.</td><td>Already paid and reported.</td></tr>
+    <tr><td>Payment software not set up</td><td>No card button; “Payment is unavailable” if nothing else is offered.</td><td>No sale.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ======================================================= 10. STAFF -->
+<section>
+  <h2>10. Staff tools</h2>
+  <table class="keep">
+    <thead><tr><th style="width:30%">Where</th><th>What staff can do</th></tr></thead><tbody>
+    <tr><td>Kiosk → Transactions → <b>On this kiosk</b></td><td>See what the kiosk still holds: unsent sales, refused reports, unclear and failed attempts. Search by receipt number, phone, short reference or tag code. Resend a parked sale. Press <b>“Check with terminal”</b> on a pending or review sale.</td></tr>
+    <tr><td>Kiosk → Transactions → <b>All sales</b></td><td>This kiosk’s sales from the backend: the last 30 days, or a year back when searching. Tap a sale for its items, payments and invoice status.</td></tr>
+    <tr><td>Dashboard → group settings</td><td>Payment software (group and kiosk), payment methods, VAT and time zone, item code map, sale hooks, ERP integrations with an <b>Example</b> button that shows the exact request.</td></tr>
+    <tr><td>Backend API</td><td>The sales list (<code>/v1/sales/</code>), the hook-run log and the retry of a failed run.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ======================================================= 11. CHECKLISTS -->
+<section>
+  <h2>11. Adding a terminal or an ERP</h2>
+  <div class="grid2">
+    <div>
+      <h3>A new card terminal vendor</h3>
+      <ol>
+        <li><b>Backend:</b> add the vendor and its settings (which are required, which are secret, group or kiosk level) to <code>pos/payment_vendors.py</code>. The dashboard shows the new settings by itself.</li>
+        <li><b>Kiosk:</b> write an adapter with the common interface over the vendor’s SDK, and register it under the vendor’s name.</li>
+        <li>Translate the vendor’s approval into the standard fields (6.2). Never pass on card data.</li>
+        <li>Declare look-up and void only if they really work; “declined” only when the terminal is sure nothing was charged.</li>
+        <li>Pass the conformance test suite.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>A new ERP</h3>
+      <ol>
+        <li><b>Dashboard:</b> create action integrations for the ERP’s requests: address, login, body layout from the sale, lines and standard payment fields, and the reply to keep (e.g. the invoice number).</li>
+        <li>Mark the “record the sale” integration <b>idempotent</b> only if the ERP refuses a second document with the same reference.</li>
+        <li>Set the payment methods, VAT %, time zone and the item code map the ERP needs.</li>
+        <li>Turn on sale hooks and attach the integrations to <code>approved</code> (and <code>sms_requested</code> if the ERP sends SMS).</li>
+        <li>Check each request with the <b>Example</b> button. No code is needed unless the ERP needs something an HTTP request can’t do.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= 12. SECURITY -->
+<section>
+  <h2>12. Security and card data</h2>
+  <ul>
+    <li><b>Card numbers stay in the terminal.</b> The ERP gets an already-paid sale. Only the terminal is in card-security (PCI) scope.</li>
+    <li><b>Checked on the backend:</b> a report holding a card-number, CVV, track, PIN or expiry field at any depth, or any 13–19 digit number that passes the card checksum with a card-brand prefix, is refused. A masked card number is fine.</li>
+    <li><b>Secrets stay where they are used.</b> ERP logins live only on the backend. A terminal API key is sent in full only to the kiosk that uses it; the dashboard shows <code>********</code>.</li>
+    <li><b>Each kiosk signs in as its own user.</b> It can report and read only its own sales.</li>
+  </ul>
+</section>
+
+<!-- ======================================================= 13. OPEN -->
+<section>
+  <h2>13. Open points</h2>
+  <table class="keep">
+    <thead><tr><th style="width:4%">#</th><th>Item</th></tr></thead><tbody>
+    <tr><td>1</td><td><b>Legal:</b> confirm with the accountant and the ERP vendor that each kiosk may keep its own receipt series and that the ERP accepts kiosk-issued numbers (section 4.1).</td></tr>
+    <tr><td>2</td><td><b>Declined, cancelled and voided attempts</b> stay on the kiosk forever. Either delete them after a set time or send them to the backend.</td></tr>
+    <tr><td>3</td><td><b>Dashboard screens</b> for the sales list and for the hook-run log with its retry button.</td></tr>
+    <tr><td>4</td><td><b>First real terminal adapter</b> (Synqpay on PAX) and the first real ERP test (OTECH, see its own document).</td></tr>
+    <tr><td>5</td><td><b>Deploy:</b> the partition migration can’t be undone; run the full deploy migration on a development copy first and check the sales data.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</body>
+</html>

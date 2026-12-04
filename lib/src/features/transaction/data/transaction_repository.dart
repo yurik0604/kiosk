@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../objectbox.g.dart';
 import '../../../core/database/object_box.dart';
 import '../../catalog/data/catalog_repository.dart';
-import '../../erp/domain/erp_sync_status.dart';
 import '../domain/txn_outbox.dart';
 import '../domain/txn_record.dart';
 import '../domain/transaction_enums.dart';
@@ -54,6 +53,7 @@ class TransactionRepository {
   }
 
   TxnRecord? findByReceiptNumber(String receiptNumber) {
+    if (receiptNumber.isEmpty) return null; // unapproved attempts have none
     final q = _box.txnRecords
         .query(TxnRecord_.receiptNumber.equals(receiptNumber))
         .build();
@@ -119,7 +119,8 @@ class TransactionRepository {
   /// everything with a smaller id.
   ///
   /// When [byEpc] is false (default) [search] matches the [TxnRecord.receiptNumber]
-  /// OR [TxnRecord.shopperPhone] (case-insensitive substring). When [byEpc] is
+  /// OR [TxnRecord.shopperPhone] (case-insensitive substring) OR the start of
+  /// [TxnRecord.uuid] (the short reference of an unapproved attempt). When [byEpc] is
   /// true it matches transactions containing a line item whose EPC contains the
   /// term. An empty/blank [search] lists all transactions.
   TxnPage page({
@@ -159,7 +160,13 @@ class TransactionRepository {
         term,
         caseSensitive: false,
       );
-      final searchCond = byReceipt | byPhone;
+      // An attempt that was never approved has no receipt number: staff find
+      // it by the short reference shown for it (the start of its uuid).
+      final byUuid = TxnRecord_.uuid.startsWith(
+        term.toLowerCase(),
+        caseSensitive: false,
+      );
+      final searchCond = byReceipt | byPhone | byUuid;
       condition = condition == null ? searchCond : condition & searchCond;
     }
     if (epcRecordIds != null) {
@@ -204,7 +211,11 @@ class TransactionRepository {
     final q = _box.txnRecords
         .query(
           TxnRecord_.receiptNumber.contains(term, caseSensitive: false) |
-              TxnRecord_.shopperPhone.contains(term, caseSensitive: false),
+              TxnRecord_.shopperPhone.contains(term, caseSensitive: false) |
+              TxnRecord_.uuid.startsWith(
+                term.toLowerCase(),
+                caseSensitive: false,
+              ),
         )
         .build();
     try {
@@ -310,6 +321,30 @@ class TransactionRepository {
 
   TxnOutbox? outboxById(int id) => _box.txnOutbox.get(id);
 
+  /// Removes the sale [txnUuid] from the kiosk: its record, items, payments and
+  /// outbox rows. Called once the backend holds its final report — the backend
+  /// is the system of record, the kiosk keeps only what it hasn't sent.
+  /// Returns whether there was a record. Runs in one write transaction (joins
+  /// the caller's, if any).
+  bool deleteSale(String txnUuid) {
+    return _box.store.runInTransaction(TxMode.write, () {
+      final outbox = _box.txnOutbox
+          .query(TxnOutbox_.txnUuid.equals(txnUuid))
+          .build();
+      try {
+        _box.txnOutbox.removeMany(outbox.findIds());
+      } finally {
+        outbox.close();
+      }
+      final record = findByUuid(txnUuid);
+      if (record == null) return false;
+      _box.txnLineItems.removeMany(record.items.map((i) => i.id).toList());
+      _box.txnPayments.removeMany(record.payments.map((p) => p.id).toList());
+      _box.txnRecords.remove(record.id);
+      return true;
+    });
+  }
+
   /// The outbox row syncing [txnUuid] to [destination], if any.
   TxnOutbox? outboxFor(String txnUuid, SyncDestination destination) {
     final q = _box.txnOutbox
@@ -341,26 +376,6 @@ class TransactionRepository {
     final q = _box.txnOutbox
         .query(TxnOutbox_.statusIndex.equals(OutboxStatus.inflight.index))
         .build();
-    try {
-      return q.find();
-    } finally {
-      q.close();
-    }
-  }
-
-  /// Sales whose ERP outcome the backend hasn't reported yet (the report was
-  /// delivered, the ERP post is still pending), newest first, created after
-  /// [since] — the kiosk asks the backend for their status now and then, so a
-  /// reprint can carry the invoice number.
-  List<TxnRecord> awaitingErp({required DateTime since, int limit = 20}) {
-    final q = _box.txnRecords
-        .query(
-          TxnRecord_.erpStatusIndex.equals(ErpSyncStatus.pending.index) &
-              TxnRecord_.createdAt.greaterThanDate(since),
-        )
-        .order(TxnRecord_.createdAt, flags: Order.descending)
-        .build();
-    q.limit = limit;
     try {
       return q.find();
     } finally {

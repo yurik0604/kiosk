@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 
-import '../../erp/data/erp_providers.dart';
 import '../../printer/data/receipt_printer.dart';
 import '../../transaction/data/sale_sync_providers.dart';
 import '../domain/payment_terminal.dart';
@@ -116,38 +115,16 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
     }
   }
 
-  /// Reports the approved sale to the backend right away (the report was
-  /// queued atomically with the approval, so this only speeds delivery up).
-  ///
-  /// When the group has an ERP, the shopper sees the `registeringSale` stage
-  /// while the kiosk waits briefly for the invoice number the backend gets from
-  /// it, so it can be printed. Whatever the outcome, the shopper moves on to the
-  /// receipt choice — they have paid; an undelivered report stays queued, and the
-  /// worker keeps asking for an invoice number that came too late.
+  /// Reports the approved sale to the backend right away, without waiting for
+  /// the answer: the shopper goes straight on to the receipt. The report was
+  /// queued atomically with the approval, so a failed send loses nothing — the
+  /// background worker keeps sending it. The backend gets the ERP invoice from
+  /// there; the kiosk doesn't wait for it.
   ///
   /// No-op unless the payment is approved.
-  Future<void> registerSale(String txnUuid) async {
+  void registerSale(String txnUuid) {
     if (!state.isApproved) return;
-    final sync = ref.read(saleSyncServiceProvider);
-    if (!ref.read(saleSettingsProvider).erp) {
-      unawaited(sync.syncNow(txnUuid));
-      return;
-    }
-
-    state = state.copyWith(status: PaymentTransactionStatus.registeringSale);
-    final outcome = await sync.syncAndAwaitInvoice(txnUuid);
-    // Cancelled / reset while awaiting.
-    if (!state.isRegisteringSale) return;
-    if (outcome.invoiceNumber == null) {
-      _log.w(
-        'Sale $txnUuid: no ERP invoice number at checkout '
-        '(${outcome.error ?? outcome.skipped ?? outcome.state?.erpStatus.name})',
-      );
-    }
-    state = state.copyWith(
-      status: PaymentTransactionStatus.choosingReceipt,
-      invoiceNumber: outcome.invoiceNumber,
-    );
+    unawaited(ref.read(saleSyncServiceProvider).syncNow(txnUuid));
   }
 
   /// Longest a print / SMS delivery may take before it counts as failed, so a

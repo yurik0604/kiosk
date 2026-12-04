@@ -94,80 +94,61 @@ void main() {
 
   TxnOutbox row(String uuid) => repo.outboxFor(uuid, SyncDestination.beServer)!;
 
-  const fast = Duration(milliseconds: 5);
-
-  test('checkout waits for the invoice number and stores it', () async {
+  test('checkout sends the sale and never asks for the invoice', () async {
     final uuid = paidSale();
     api.reports.add(ok(ErpSyncStatus.pending));
-    api.statuses
-      ..add(ok(ErpSyncStatus.pending))
-      ..add(const SaleApiResult(SaleApiOutcome.transient, message: 'blip'))
-      ..add(ok(ErpSyncStatus.posted, invoice: '201000410'));
 
-    final outcome = await sync.syncAndAwaitInvoice(uuid, interval: fast);
-
-    expect(outcome.invoiceNumber, '201000410');
+    expect((await sync.syncNow(uuid)).isSent, isTrue);
     expect(api.sent.single['uuid'], uuid);
-    expect(api.statusAsked, [uuid, uuid, uuid]);
-    final rec = repo.findByUuid(uuid)!;
-    expect(rec.invoiceNumber, '201000410');
-    expect(rec.erpStatus, ErpSyncStatus.posted);
-    expect(row(uuid).status, OutboxStatus.synced);
-  });
-
-  test('checkout stops waiting when the budget is over', () async {
-    final uuid = paidSale();
-    api.reports.add(ok(ErpSyncStatus.pending));
-    api.statuses.addAll(
-      List.filled(1000, ok(ErpSyncStatus.pending)),
-    );
-
-    final outcome = await sync.syncAndAwaitInvoice(
-      uuid,
-      interval: fast,
-      budget: const Duration(milliseconds: 40),
-    );
-    expect(outcome.invoiceNumber, isNull);
-    expect(outcome.skipped, isNotNull);
-
-    // It really stopped asking; the sale is safe with the backend.
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    final asked = api.statusAsked.length;
-    await Future<void>.delayed(const Duration(milliseconds: 40));
-    expect(api.statusAsked, hasLength(asked));
-    expect(row(uuid).status, OutboxStatus.synced);
-  });
-
-  test('checkout does not wait without a network, or after a rejection', () async {
-    for (final (result, expected) in [
-      (
-        const SaleApiResult(SaleApiOutcome.transient, message: 'offline'),
-        OutboxStatus.pending,
-      ),
-      (ok(ErpSyncStatus.failed), OutboxStatus.synced),
-      (ok(ErpSyncStatus.notRequired), OutboxStatus.synced),
-    ]) {
-      final uuid = paidSale();
-      api.reports.add(result);
-      final outcome = await sync.syncAndAwaitInvoice(uuid, interval: fast);
-      expect(outcome.invoiceNumber, isNull);
-      expect(row(uuid).status, expected);
-    }
     expect(api.statusAsked, isEmpty);
+    expect(row(uuid).status, OutboxStatus.synced);
   });
 
-  test('checkout asks for the outcome of a report the worker sent', () async {
+  test('a network failure ends the pass: the others are not tried', () async {
+    final a = paidSale();
+    final b = paidSale();
+    api.reports.add(
+      const SaleApiResult(SaleApiOutcome.transient, message: 'offline'),
+    );
+
+    expect(await sync.drainDue(), 0);
+    expect(api.sent, hasLength(1), reason: 'one timeout, not one per sale');
+    expect(row(a).status, OutboxStatus.pending);
+    expect(row(a).nextAttemptAt, isNotNull);
+    expect(row(b).attemptCount, 0);
+  });
+
+  test(
+    'once the backend answers, sales waiting out a backoff go too',
+    () async {
+      final waiting = paidSale();
+      api.reports.add(
+        const SaleApiResult(SaleApiOutcome.transient, message: 'offline'),
+      );
+      await sync.syncNow(waiting);
+      expect(row(waiting).nextAttemptAt!.isAfter(now), isTrue);
+
+      final fresh = paidSale();
+      api.reports
+        ..add(ok(ErpSyncStatus.pending))
+        ..add(ok(ErpSyncStatus.pending));
+      expect(await sync.drainDue(), 2);
+      expect(row(fresh).status, OutboxStatus.synced);
+      expect(row(waiting).status, OutboxStatus.synced);
+    },
+  );
+
+  test('the network coming back sends every waiting sale at once', () async {
     final uuid = paidSale();
+    api.reports.add(
+      const SaleApiResult(SaleApiOutcome.transient, message: 'offline'),
+    );
+    await sync.syncNow(uuid);
+    expect(await sync.drainDue(), 0, reason: 'still backing off');
+
     api.reports.add(ok(ErpSyncStatus.pending));
-    api.statuses
-      ..add(ok(ErpSyncStatus.pending)) // the drain's own refresh
-      ..add(ok(ErpSyncStatus.posted, invoice: '7'));
-    await sync.drainDue();
-
-    final outcome = await sync.syncAndAwaitInvoice(uuid, interval: fast);
-
-    expect(outcome.invoiceNumber, '7');
-    expect(api.sent, hasLength(1), reason: 'not reported twice');
+    expect(await sync.retryAll(), 1);
+    expect(row(uuid).status, OutboxStatus.synced);
   });
 
   test('transient failure backs off; the drain resends when due', () async {
@@ -210,7 +191,9 @@ void main() {
   test('config failures wait long and stop the pass', () async {
     final a = paidSale();
     paidSale();
-    api.reports.add(const SaleApiResult(SaleApiOutcome.config, message: 'HTTP 401'));
+    api.reports.add(
+      const SaleApiResult(SaleApiOutcome.config, message: 'HTTP 401'),
+    );
 
     await sync.drainDue();
     expect(api.sent, hasLength(1));
@@ -233,19 +216,68 @@ void main() {
     api.reports.add(ok(ErpSyncStatus.notRequired));
     await sync.drainDue();
     expect(api.sent.last['status'], 'completed');
-    expect(row(uuid).status, OutboxStatus.synced);
+    // The backend has the final report: the sale is gone from the kiosk.
+    expect(repo.findByUuid(uuid), isNull);
+    expect(repo.outboxFor(uuid, SyncDestination.beServer), isNull);
   });
 
-  test('the drain refreshes delivered sales awaiting the ERP', () async {
+  test(
+    'a finished sale is removed once the backend has it, with all its parts',
+    () async {
+      final uuid = paidSale();
+      api.reports.add(ok(ErpSyncStatus.pending));
+      await sync.syncNow(uuid);
+      // Only approved so far: kept (the receipt step may still change it).
+      expect(repo.findByUuid(uuid), isNotNull);
+      expect(row(uuid).status, OutboxStatus.synced);
+
+      recorder.finalize(
+        uuid: uuid,
+        now: now,
+        receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
+      );
+      api.reports.add(ok(ErpSyncStatus.pending));
+      await sync.syncNow(uuid);
+
+      expect(repo.findByUuid(uuid), isNull);
+      expect(repo.outboxFor(uuid, SyncDestination.beServer), isNull);
+      expect(repo.box.txnLineItems.count(), 0);
+      expect(repo.box.txnPayments.count(), 0);
+    },
+  );
+
+  test(
+    'startup removes finished sales an older version kept after sending',
+    () {
+      final kept = paidSale();
+      recorder.finalize(
+        uuid: kept,
+        now: now,
+        receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
+      );
+      repo.putOutbox(row(kept)..status = OutboxStatus.synced);
+      final unsent = paidSale();
+
+      expect(sync.removeSyncedSales(), 1);
+      expect(repo.findByUuid(kept), isNull);
+      expect(repo.findByUuid(unsent), isNotNull);
+    },
+  );
+
+  test('a finished sale stays on the kiosk until the backend has it', () async {
     final uuid = paidSale();
-    api.reports.add(ok(ErpSyncStatus.pending));
+    recorder.finalize(
+      uuid: uuid,
+      now: now,
+      receipt: const TxnReceiptSnapshot(delivery: TxnReceiptDelivery.print),
+    );
+    api.reports.add(
+      const SaleApiResult(SaleApiOutcome.transient, message: 'offline'),
+    );
     await sync.syncNow(uuid);
 
-    api.statuses.add(ok(ErpSyncStatus.posted, invoice: '201000411'));
-    await sync.drainDue();
-
-    expect(api.statusAsked, [uuid]);
-    expect(repo.findByUuid(uuid)!.invoiceNumber, '201000411');
+    expect(repo.findByUuid(uuid)!.status, TxnStatus.completed);
+    expect(row(uuid).status, OutboxStatus.pending);
   });
 
   test('reports left in flight by a crash are re-queued', () async {
@@ -253,22 +285,6 @@ void main() {
     repo.putOutbox(row(uuid)..status = OutboxStatus.inflight);
     expect(sync.recoverInflight(), 1);
     expect(row(uuid).status, OutboxStatus.pending);
-  });
-
-  test('a sale unknown to the backend does not hold up the others', () async {
-    final older = paidSale();
-    now = now.add(const Duration(minutes: 1));
-    final newer = paidSale();
-    for (final uuid in [older, newer]) {
-      repo.putOutbox(row(uuid)..status = OutboxStatus.synced);
-    }
-    // Newest first: the unknown one is asked about first.
-    api.statuses
-      ..add(const SaleApiResult(SaleApiOutcome.config, message: 'HTTP 404'))
-      ..add(ok(ErpSyncStatus.posted, invoice: '9'));
-    await sync.drainDue();
-    expect(api.statusAsked, [newer, older]);
-    expect(repo.findByUuid(older)!.invoiceNumber, '9');
   });
 
   test('a sale of another kiosk waits until that kiosk is back', () async {

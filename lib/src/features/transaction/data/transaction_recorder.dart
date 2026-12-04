@@ -69,8 +69,8 @@ class TransactionRecorder {
   /// Write-ahead: persists a `pending` record and returns its uuid, which the
   /// caller keeps as the handle for [markApproved] / [finalize] / [markFailed].
   ///
-  /// [now] is injected so the session-duration math and receipt-number date are
-  /// deterministic and testable.
+  /// [now] is injected so the session-duration math is deterministic and
+  /// testable.
   String begin({
     required TxnContextSnapshot context,
     required List<TxnLineSnapshot> lines,
@@ -79,14 +79,12 @@ class TransactionRecorder {
     required DateTime now,
   }) {
     final uuid = _uuid.v4();
-    final receiptNumber = _receiptNumbers.next(
-      kioskSlug: context.kioskSlug,
-      now: now,
-    );
 
     final record = TxnRecord(
       uuid: uuid,
-      receiptNumber: receiptNumber,
+      // Issued at approval (markApproved): an attempt that is declined or
+      // cancelled never takes a number, so the series has no gaps.
+      receiptNumber: '',
       // The charge is sent to the terminal with this reference, so an
       // interrupted charge can be looked up / voided later.
       terminalReference: uuid,
@@ -127,7 +125,7 @@ class TransactionRecorder {
 
     _repo.put(record);
     _log.i(
-      'Txn $uuid ($receiptNumber): begin — pending, '
+      'Txn $uuid: begin — pending, '
       '${lines.length} lines, total ${totals.grandTotal}',
     );
     return uuid;
@@ -168,11 +166,16 @@ class TransactionRecorder {
     if (erpExpected) record.erpStatus = ErpSyncStatus.pending;
 
     _repo.box.store.runInTransaction(TxMode.write, () {
+      // The receipt number is taken in the same save as the approval: a crash
+      // can't leave an approved sale without one, or burn a number for nothing.
+      if (record.receiptNumber.isEmpty) {
+        record.receiptNumber = _receiptNumbers.next(kioskId: record.kioskId);
+      }
       _repo.put(record);
       _armSaleReport(record, now);
     });
     _log.i(
-      'Txn $uuid: approved — tendered ${record.amountTendered}; '
+      'Txn $uuid (${record.receiptNumber}): approved — tendered ${record.amountTendered}; '
       'sale report queued${erpExpected ? ' (ERP expected)' : ''}',
     );
   }

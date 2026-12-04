@@ -31,8 +31,9 @@ class TxnRecord {
   @Unique()
   String uuid;
 
-  /// Human-readable sequential receipt number printed on the slip and used for
-  /// customer lookup (e.g. `kiosk5-20260802-000042`).
+  /// The kiosk's receipt number printed on the slip and used for customer
+  /// lookup (e.g. `K12-0000042`; see `ReceiptNumberService`). Empty until the
+  /// payment is approved — a declined or cancelled attempt never gets one.
   @Index()
   String receiptNumber;
 
@@ -237,6 +238,14 @@ class TxnRecord {
   @Transient()
   ErpSyncStatus get erpStatus => ErpSyncStatus.fromIndex(erpStatusIndex);
   set erpStatus(ErpSyncStatus v) => erpStatusIndex = v.index;
+
+  /// How staff and the shopper refer to this record: its receipt number, or —
+  /// for an attempt that was never approved, so has none — the first 8
+  /// characters of its uuid (the terminal reference), upper-cased.
+  @Transient()
+  String get displayReference => receiptNumber.isNotEmpty
+      ? receiptNumber
+      : uuid.substring(0, uuid.length < 8 ? uuid.length : 8).toUpperCase();
 
   /// The sum the tenders must reconcile against (POS balance-equation target).
   @Transient()

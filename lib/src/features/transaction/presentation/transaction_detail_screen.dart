@@ -65,7 +65,7 @@ class _TransactionDetailScreenState
       body: SafeArea(
         child: Column(
           children: [
-            _Header(title: record.receiptNumber),
+            _Header(title: record.displayReference),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -76,7 +76,12 @@ class _TransactionDetailScreenState
                       _row('Status', record.status.name),
                       if (record.statusReason != null)
                         _row('Status reason', record.statusReason!),
-                      _row('Receipt #', record.receiptNumber),
+                      _row(
+                        'Receipt #',
+                        record.receiptNumber.isEmpty
+                            ? '— (payment not approved)'
+                            : record.receiptNumber,
+                      ),
                       if (record.invoiceNumber != null)
                         _row('Invoice #', record.invoiceNumber!),
                       _row('UUID', record.uuid),

@@ -4,10 +4,6 @@ enum PaymentTransactionStatus {
   processing,
   approved,
 
-  /// The card was approved and the sale is being recorded in the ERP (to get
-  /// the official invoice number onto the receipt). Only on kiosks with an ERP.
-  registeringSale,
-
   /// Payment succeeded; the shopper is choosing their receipt options
   /// (exchange slip? print or SMS?).
   choosingReceipt,
@@ -46,7 +42,6 @@ class PaymentTransaction {
     this.amount = 0,
     this.message,
     this.terminalResponse,
-    this.invoiceNumber,
   });
 
   final PaymentTransactionStatus status;
@@ -61,17 +56,11 @@ class PaymentTransaction {
   /// the transaction record.
   final Map<String, dynamic>? terminalResponse;
 
-  /// The ERP document (invoice) number, once the sale is recorded in the ERP.
-  final String? invoiceNumber;
-
   bool get isTerminalStage =>
       status == PaymentTransactionStatus.waitingForCard ||
       status == PaymentTransactionStatus.processing;
 
   bool get isApproved => status == PaymentTransactionStatus.approved;
-
-  bool get isRegisteringSale =>
-      status == PaymentTransactionStatus.registeringSale;
 
   /// The shopper is picking receipt options after a successful payment.
   bool get isChoosingReceipt =>
@@ -101,13 +90,11 @@ class PaymentTransaction {
     double? amount,
     String? message,
     Map<String, dynamic>? terminalResponse,
-    String? invoiceNumber,
   }) => PaymentTransaction(
     status: status ?? this.status,
     transactionId: transactionId ?? this.transactionId,
     amount: amount ?? this.amount,
     message: message ?? this.message,
     terminalResponse: terminalResponse ?? this.terminalResponse,
-    invoiceNumber: invoiceNumber ?? this.invoiceNumber,
   );
 }

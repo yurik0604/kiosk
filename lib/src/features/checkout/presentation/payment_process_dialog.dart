@@ -113,8 +113,9 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
     });
   }
 
-  /// Kiosk receipt number of the current attempt — shown to the shopper (and
-  /// staff) when the payment outcome needs attention.
+  /// How to refer to the current attempt — shown to the shopper (and staff)
+  /// when the payment outcome needs attention. A short form of the terminal
+  /// reference until the payment is approved, then the receipt number.
   String? _reviewReference;
 
   /// Write-ahead a pending record for a new charge attempt; returns the
@@ -122,7 +123,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
   String _beginAttempt() {
     final checkoutTxn = ref.read(checkoutTransactionControllerProvider);
     final reference = checkoutTxn.begin();
-    _reviewReference = checkoutTxn.activeReceiptNumber;
+    _reviewReference = checkoutTxn.activeReference;
     return reference;
   }
 
@@ -158,14 +159,16 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
                   'status': next.status.name,
                 },
           );
-          // Kiosks with an ERP record the sale there before the receipt step
-          // (the outbox row was enqueued atomically with the approval above).
-          // Deferred a microtask: this listener runs while the payment
-          // provider is notifying, and registerSale updates that same state.
+          // The approval issued the receipt number.
+          _reviewReference = checkoutTxn.activeReference;
+          // Send the sale to the backend now, in the background (it was
+          // queued with the approval above); the shopper goes straight on to
+          // the receipt.
           final uuid = checkoutTxn.activeUuid;
-          final payment = ref.read(paymentProcessControllerProvider.notifier);
           if (uuid != null) {
-            Future.microtask(() => payment.registerSale(uuid));
+            ref
+                .read(paymentProcessControllerProvider.notifier)
+                .registerSale(uuid);
           }
         }
       }
@@ -293,13 +296,6 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             ref.read(paymentProcessControllerProvider.notifier).reset();
             Navigator.of(context).pop(false);
           },
-        );
-      case PaymentTransactionStatus.registeringSale:
-        return _DeliveryStage(
-          key: const ValueKey('registering-sale'),
-          title: l10n.paymentRegisteringSaleTitle,
-          body: l10n.paymentRegisteringSaleBody,
-          kind: _DeliveryKind.register,
         );
       case PaymentTransactionStatus.approved:
       case PaymentTransactionStatus.choosingReceipt:
@@ -555,7 +551,6 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
       total: txn.amount,
       currency: currency,
       transactionId: txn.transactionId,
-      invoiceNumber: txn.invoiceNumber,
       receiptNumber: ref
           .read(checkoutTransactionControllerProvider)
           .activeReceiptNumber,
@@ -1881,7 +1876,7 @@ class _DeliveryButton extends StatelessWidget {
   }
 }
 
-enum _DeliveryKind { print, sms, register, verify }
+enum _DeliveryKind { print, sms, verify }
 
 /// In-flight delivery animation: a printer emitting a receipt (print) or an
 /// envelope flying to a phone (SMS). Pure animation — it auto-completes when the
@@ -1942,15 +1937,7 @@ class _DeliveryStageState extends State<_DeliveryStage>
                     scheme: scheme,
                   ),
                   _DeliveryKind.sms => _SmsAnimation(t: t, scheme: scheme),
-                  _DeliveryKind.register => _RegisterSaleAnimation(
-                    t: t,
-                    scheme: scheme,
-                  ),
-                  _DeliveryKind.verify => _RegisterSaleAnimation(
-                    t: t,
-                    scheme: scheme,
-                    icon: Icons.manage_search_rounded,
-                  ),
+                  _DeliveryKind.verify => _LookupAnimation(t: t, scheme: scheme),
                 };
               },
             ),
@@ -1977,17 +1964,12 @@ class _DeliveryStageState extends State<_DeliveryStage>
   }
 }
 
-/// A gently pulsing invoice document — the sale being recorded in the ERP.
-class _RegisterSaleAnimation extends StatelessWidget {
-  const _RegisterSaleAnimation({
-    required this.t,
-    required this.scheme,
-    this.icon = Icons.receipt_long_rounded,
-  });
+/// A gently pulsing magnifier — the kiosk asking the terminal about a charge.
+class _LookupAnimation extends StatelessWidget {
+  const _LookupAnimation({required this.t, required this.scheme});
 
   final double t;
   final ColorScheme scheme;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -2002,7 +1984,11 @@ class _RegisterSaleAnimation extends StatelessWidget {
             color: scheme.primaryContainer,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 80, color: scheme.onPrimaryContainer),
+          child: Icon(
+            Icons.manage_search_rounded,
+            size: 80,
+            color: scheme.onPrimaryContainer,
+          ),
         ),
       ),
     );

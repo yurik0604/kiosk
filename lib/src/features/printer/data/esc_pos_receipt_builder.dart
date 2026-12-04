@@ -84,15 +84,6 @@ class EscPosReceiptBuilder {
     bytes.addAll(
       g.text(dateStr, styles: const PosStyles(align: PosAlign.center)),
     );
-    final invoice = doc.invoiceNumber;
-    if (invoice != null && invoice.isNotEmpty && !doc.isExchangeSlip) {
-      bytes.addAll(
-        g.text(
-          'Invoice/Receipt: ${_safe(invoice)}',
-          styles: const PosStyles(align: PosAlign.center, bold: true),
-        ),
-      );
-    }
     final receiptNo = doc.receiptNumber;
     if (receiptNo != null && receiptNo.isNotEmpty) {
       bytes.addAll(

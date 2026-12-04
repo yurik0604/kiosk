@@ -1291,12 +1291,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get bagLargeDescription => 'كيس واسع مع مقابض مقوّاة.';
 
   @override
-  String get paymentRegisteringSaleTitle => 'تمت الموافقة على الدفع';
-
-  @override
-  String get paymentRegisteringSaleBody => 'نُصدر فاتورتك — لحظة من فضلك…';
-
-  @override
   String get erpPreflightTitle => 'لنستدعِ أحد الموظفين';
 
   @override

@@ -56,6 +56,7 @@ class Kiosk {
     this.paymentConfig = const KioskPaymentConfig(),
     this.preferences = const KioskPreferences(),
     this.saleSettings = SaleSettings.none,
+    this.lastReceiptSeq = 0,
     this.createdAt,
   });
 
@@ -104,6 +105,12 @@ class Kiosk {
   /// read-only, no credentials). The backend tells the ERP about the sales.
   final SaleSettings saleSettings;
 
+  /// The highest receipt count the backend holds for this kiosk
+  /// (`last_receipt_seq`, read-only; 0 when none). The kiosk's receipt counter
+  /// never issues a number at or below it, so a wiped or replaced device
+  /// continues its series instead of starting again at 1.
+  final int lastReceiptSeq;
+
   /// Server-side creation timestamp (read-only).
   final DateTime? createdAt;
 
@@ -142,6 +149,7 @@ class Kiosk {
       saleSettings: SaleSettings.fromJson(
         json['sale_settings'] as Map<String, dynamic>? ?? const {},
       ),
+      lastReceiptSeq: (json['last_receipt_seq'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
   }
@@ -161,6 +169,7 @@ class Kiosk {
       'effective_payment_config': paymentConfig.toJson(),
       'preferences': preferences.toJson(),
       'sale_settings': saleSettings.toJson(),
+      'last_receipt_seq': lastReceiptSeq,
       'created_at': createdAt?.toIso8601String(),
     };
   }
@@ -179,6 +188,7 @@ class Kiosk {
     KioskPaymentConfig? paymentConfig,
     KioskPreferences? preferences,
     SaleSettings? saleSettings,
+    int? lastReceiptSeq,
     DateTime? createdAt,
   }) {
     return Kiosk(
@@ -195,6 +205,7 @@ class Kiosk {
       paymentConfig: paymentConfig ?? this.paymentConfig,
       preferences: preferences ?? this.preferences,
       saleSettings: saleSettings ?? this.saleSettings,
+      lastReceiptSeq: lastReceiptSeq ?? this.lastReceiptSeq,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -204,6 +215,8 @@ class Kiosk {
       'Kiosk{id: $id, name: $name, slug: $slug, '
       'group: ${group?.id}, location: ${location?.id}}';
 
+  /// [lastReceiptSeq] is left out: it moves with every sale and is not
+  /// configuration.
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;

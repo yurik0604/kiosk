@@ -2256,18 +2256,6 @@ abstract class AppLocalizations {
   /// **'Roomy reusable bag with reinforced handles.'**
   String get bagLargeDescription;
 
-  /// No description provided for @paymentRegisteringSaleTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment approved'**
-  String get paymentRegisteringSaleTitle;
-
-  /// No description provided for @paymentRegisteringSaleBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Issuing your invoice — just a moment…'**
-  String get paymentRegisteringSaleBody;
-
   /// No description provided for @erpPreflightTitle.
   ///
   /// In en, this message translates to:

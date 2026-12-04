@@ -37,7 +37,8 @@ final saleSyncServiceProvider = Provider<SaleSyncService>((ref) {
 
 /// Background delivery of sale reports to the backend: once at start (after
 /// re-queuing reports a crash left in flight), every [SaleSyncWorker.interval],
-/// whenever the network comes back, and when the kiosk finishes loading.
+/// whenever the network comes back (then every waiting report goes at once,
+/// whatever its backoff), and when the kiosk finishes loading.
 final saleSyncWorkerProvider = Provider<SaleSyncWorker>((ref) {
   final worker = SaleSyncWorker(ref);
   ref.onDispose(worker.stop);
@@ -45,7 +46,7 @@ final saleSyncWorkerProvider = Provider<SaleSyncWorker>((ref) {
     connectivityControllerProvider.select((s) => s.status),
     (prev, next) {
       if (prev != ConnectivityStatus.online && next.isOnline) {
-        unawaited(worker.drain());
+        unawaited(worker.drain(retryAll: true));
       }
     },
   );
@@ -75,18 +76,24 @@ class SaleSyncWorker {
     final service = _ref.read(saleSyncServiceProvider);
     service.recoverInflight();
     service.parkLegacyRows();
+    service.removeSyncedSales();
     _timer = Timer.periodic(interval, (_) => unawaited(drain()));
     unawaited(drain());
   }
 
   /// One pass; overlapping triggers are coalesced. No-op before [start] or
   /// while nobody is signed in (the API needs a token and a tenant).
-  Future<void> drain() async {
+  /// [retryAll] sends every waiting report, ignoring its backoff (the network
+  /// came back).
+  Future<void> drain({bool retryAll = false}) async {
     if (!_started || _draining) return;
     if (_ref.read(authControllerProvider).user == null) return;
     _draining = true;
     try {
-      final sent = await _ref.read(saleSyncServiceProvider).drainDue();
+      final service = _ref.read(saleSyncServiceProvider);
+      final sent = retryAll
+          ? await service.retryAll()
+          : await service.drainDue();
       if (sent > 0) _log.i('Sale sync worker: delivered $sent report(s)');
     } catch (e, st) {
       _log.e('Sale sync worker: drain failed', error: e, stackTrace: st);

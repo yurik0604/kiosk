@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kiosk payment flow with OTECH</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 16mm 15mm; }
+  :root {
+    --ink: #1f2937; --muted: #5b6472; --line: #9aa3af; --rule: #e3e6ea;
+    --blue: #2457c5; --blue-bg: #eaf0fc; --green: #157a3c; --green-bg: #e6f4ea;
+    --amber: #a35a00; --amber-bg: #fdf1df; --red: #b42318; --red-bg: #fdecea;
+    --violet: #5b3aa6; --violet-bg: #efe9fb;
+    --box: #f6f7f9; --code-bg: #f4f5f7;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: var(--ink); font: 10.2pt/1.45 -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  h1 { font-size: 22pt; line-height: 1.15; margin: 0 0 4pt; letter-spacing: -0.01em; }
+  h2 { font-size: 14.5pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 1.5px solid var(--ink); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 5pt; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 2.5pt; }
+  code, pre, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  code { font-size: 8.8pt; background: var(--code-bg); padding: 0 3px; border-radius: 3px; }
+  pre { font-size: 7.9pt; line-height: 1.38; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 6px; padding: 8pt 10pt; margin: 0 0 8pt; white-space: pre-wrap; break-inside: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 9pt; font-size: 9pt; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 3.5pt 6pt; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 650; background: var(--box); border-bottom: 1px solid var(--line); }
+  tr { break-inside: avoid; }
+  td code { font-size: 8.3pt; }
+  td.n { width: 18pt; color: var(--muted); font-weight: 650; }
+  section { margin-bottom: 14pt; }
+  .page { break-before: page; }
+  .keep { break-inside: avoid; }
+  figure { margin: 6pt 0 12pt; break-inside: avoid; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 4pt; }
+  .lede { font-size: 11pt; color: var(--muted); margin-bottom: 12pt; }
+  .meta { font-size: 9pt; color: var(--muted); margin-bottom: 16pt; }
+  .callout { border-left: 3px solid var(--blue); background: var(--blue-bg); padding: 7pt 10pt; border-radius: 0 6px 6px 0; margin: 0 0 10pt; break-inside: avoid; }
+  .callout.warn { border-color: var(--amber); background: var(--amber-bg); }
+  .callout.ok { border-color: var(--green); background: var(--green-bg); }
+  .callout.bad { border-color: var(--red); background: var(--red-bg); }
+  .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8pt; margin: 0 0 12pt; }
+  .fact { background: var(--box); border: 1px solid var(--rule); border-radius: 6px; padding: 7pt 9pt; }
+  .fact b { display: block; font-size: 8.3pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; margin-bottom: 2pt; }
+  .tag { display: inline-block; font-size: 7.8pt; font-weight: 650; padding: 0 5px; border-radius: 3px; white-space: nowrap; }
+  .t-ok { background: var(--green-bg); color: var(--green); }
+  .t-retry { background: var(--blue-bg); color: var(--blue); }
+  .t-staff { background: var(--amber-bg); color: var(--amber); }
+  .t-stop { background: var(--red-bg); color: var(--red); }
+  .t-new { background: var(--violet-bg); color: var(--violet); }
+  .toc { columns: 3; column-gap: 14pt; font-size: 9pt; padding-left: 14pt; margin-bottom: 0; }
+  /* SVG */
+  svg text { font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif; fill: #1f2937; }
+  svg .s { font-size: 10px; }
+  svg .xs { font-size: 8.6px; fill: #5b6472; }
+  svg .b { font-weight: 650; }
+  svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 3.2px; stroke-linejoin: round; }
+  svg .lifeline { stroke: #9aa3af; stroke-width: 1; stroke-dasharray: 3 3; }
+  svg .msg { stroke: #1f2937; stroke-width: 1.2; fill: none; }
+  svg .ret { stroke: #1f2937; stroke-width: 1.1; stroke-dasharray: 4 3; fill: none; }
+  svg .edge { stroke: #4b5563; stroke-width: 1.3; fill: none; }
+  svg .dash { stroke-dasharray: 4 3; }
+  svg .bx { fill: #f6f7f9; stroke: #9aa3af; }
+  svg .in { fill: #ffffff; stroke: #c7ccd3; }
+  svg .bx-blue { fill: #eaf0fc; stroke: #2457c5; }
+  svg .bx-green { fill: #e6f4ea; stroke: #157a3c; }
+  svg .bx-amber { fill: #fdf1df; stroke: #a35a00; }
+  svg .bx-red { fill: #fdecea; stroke: #b42318; }
+  svg .bx-violet { fill: #efe9fb; stroke: #5b3aa6; }
+  svg .note { fill: #ffffff; stroke: #9aa3af; }
+  svg .act { fill: #eaf0fc; stroke: #2457c5; stroke-width: 0.8; }
+</style>
+</head>
+<body>
+
+<!-- Shared arrowheads for every diagram -->
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#374151"/></marker>
+    <marker id="ah-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2457c5"/></marker>
+    <marker id="ah-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#157a3c"/></marker>
+    <marker id="ah-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b42318"/></marker>
+    <marker id="ah-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a35a00"/></marker>
+  </defs>
+</svg>
+
+<!-- ======================================================= COVER / SUMMARY -->
+<section>
+  <h1>Kiosk payment flow with OTECH</h1>
+  <p class="lede">How a self-checkout sale is paid on the card terminal, saved on our backend, turned into an OTECH invoice-receipt, and handed to the shopper as a receipt. It covers every message, every field, and what happens when something fails.</p>
+  <p class="meta">Version 3 · 4 December 2026 · replaces version 2 (3 December 2026) · kiosk <code>e2a3edd</code> + backend <code>abee085</code> with the uncommitted changes of 4 December · dashboard <code>fdbc5ba4</code><br>OTECH spec: <bdi dir="rtl" style="white-space:nowrap">ממשק סנכרון אתר אינטרנט JSON</bdi> · The general payment process (any terminal, any ERP): <code>docs/payment-process.html</code></p>
+
+  <div class="facts">
+    <div class="fact"><b>Who charges the card</b>The payment terminal next to the kiosk. Card numbers never reach our software.</div>
+    <div class="fact"><b>Who keeps the sale</b>The backend. The kiosk reports every sale there, ERP or not.</div>
+    <div class="fact"><b>Who tells OTECH</b>The backend, through the group’s sale hooks. The kiosk has no OTECH login.</div>
+    <div class="fact"><b>What OTECH gets</b>A sale that is already paid: <code>SaveSale</code> with <code>CreditPaid = true</code>.</div>
+    <div class="fact"><b>What comes back</b>OTECH’s invoice number, stored on the sale in the backend. The shopper’s receipt doesn’t wait for it.</div>
+    <div class="fact"><b>No lost or double invoices</b>The sale is queued in the same save as the payment, and OTECH refuses a second document with the same reference.</div>
+  </div>
+
+  <div class="callout">
+    <p><b>What changed since version 2</b></p>
+    <ul>
+      <li><b>No waiting for the invoice:</b> the receipt prints right after approval.</li>
+      <li><b>Receipt numbers per kiosk:</b> <code>K12-0000042</code>, never restarting, given only at approval (no gaps).</li>
+      <li><b>The kiosk keeps only unsent sales;</b> staff see the rest in its “All sales” tab.</li>
+      <li><b>Sales stored by month</b> on the backend; waiting sales all go at once when the network returns.</li>
+    </ul>
+  </div>
+
+  <div class="callout warn">
+    <p><b>Status.</b> The whole flow works end to end with the <b>simulated</b> card terminal and a <b>fake OTECH server</b> (demo on 2 Dec 2026: invoice <code>201000410</code> plus its SMS). Nothing has been sent to the real OTECH yet: that needs OTECH test credentials. The Synqpay (PAX) terminal is configured in the dashboard, but its adapter in the kiosk app isn’t built yet. All JSON below comes from that demo run.</p>
+  </div>
+
+  <h3>Contents</h3>
+  <ol class="toc">
+    <li>The parts</li>
+    <li>One sale from start to end</li>
+    <li>What the shopper sees</li>
+    <li>Before the card is charged</li>
+    <li>Choosing the payment terminal</li>
+    <li>Data: kiosk → backend</li>
+    <li>Data: backend → OTECH</li>
+    <li>Delivery, retries and duplicates</li>
+    <li>When the payment result is unclear</li>
+    <li>What happens when things fail</li>
+    <li>Where everything is set up</li>
+    <li>Security and card data</li>
+    <li>Status and open questions</li>
+  </ol>
+</section>
+
+<!-- ======================================================= 1. PARTS -->
+<section>
+  <h2>1. The parts</h2>
+  <figure>
+    <svg viewBox="0 0 680 330" role="img" aria-label="Kiosk app, payment terminal, backend, dashboard and OTECH, with the messages between them">
+      <!-- Kiosk -->
+      <rect x="10" y="30" width="190" height="190" rx="8" class="bx-blue"/>
+      <text x="105" y="50" text-anchor="middle" class="s b">Kiosk app</text>
+      <rect x="20" y="62" width="170" height="24" rx="4" class="in"/><text x="105" y="78" text-anchor="middle" class="s">Checkout screens</text>
+      <rect x="20" y="92" width="170" height="24" rx="4" class="in"/><text x="105" y="108" text-anchor="middle" class="s">Terminal adapter</text>
+      <rect x="20" y="122" width="170" height="24" rx="4" class="in"/><text x="105" y="138" text-anchor="middle" class="s">Local catalog (item codes)</text>
+      <rect x="20" y="152" width="170" height="24" rx="4" class="in"/><text x="105" y="168" text-anchor="middle" class="s">Unsent sales + send queue</text>
+      <rect x="20" y="182" width="170" height="24" rx="4" class="in"/><text x="105" y="198" text-anchor="middle" class="s">Receipt printer</text>
+
+      <!-- Terminal -->
+      <rect x="10" y="262" width="190" height="56" rx="8" class="bx-amber"/>
+      <text x="105" y="284" text-anchor="middle" class="s b">Payment terminal</text>
+      <text x="105" y="302" text-anchor="middle" class="xs">Synqpay on PAX · simulator for tests</text>
+      <line x1="105" y1="222" x2="105" y2="260" class="edge" marker-start="url(#ah)" marker-end="url(#ah)"/>
+      <text x="112" y="245" class="xs">charge · look up · void</text>
+
+      <!-- Backend -->
+      <rect x="270" y="30" width="190" height="190" rx="8" class="bx-green"/>
+      <text x="365" y="50" text-anchor="middle" class="s b">Backend (opp-service)</text>
+      <rect x="280" y="62" width="170" height="24" rx="4" class="in"/><text x="365" y="78" text-anchor="middle" class="s">Sales API</text>
+      <rect x="280" y="92" width="170" height="24" rx="4" class="in"/><text x="365" y="108" text-anchor="middle" class="s">Sale records</text>
+      <rect x="280" y="122" width="170" height="24" rx="4" class="in"/><text x="365" y="138" text-anchor="middle" class="s">Sale hooks + worker</text>
+      <rect x="280" y="152" width="170" height="24" rx="4" class="in"/><text x="365" y="168" text-anchor="middle" class="s">Action integrations</text>
+      <rect x="280" y="182" width="170" height="24" rx="4" class="in"/><text x="365" y="198" text-anchor="middle" class="s">Hook run log</text>
+
+      <!-- Dashboard -->
+      <rect x="270" y="262" width="190" height="56" rx="8" class="bx"/>
+      <text x="365" y="284" text-anchor="middle" class="s b">Dashboard</text>
+      <text x="365" y="302" text-anchor="middle" class="xs">settings · hooks · integrations</text>
+      <line x1="365" y1="260" x2="365" y2="222" class="edge" marker-end="url(#ah)"/>
+      <text x="372" y="245" class="xs">sets up</text>
+
+      <!-- OTECH -->
+      <rect x="515" y="30" width="155" height="190" rx="8" class="bx-violet"/>
+      <text x="592" y="50" text-anchor="middle" class="s b">OTECH ERP</text>
+      <rect x="525" y="62" width="135" height="40" rx="4" class="in"/>
+      <text x="592" y="78" text-anchor="middle" class="s">SaveSale</text>
+      <text x="592" y="93" text-anchor="middle" class="xs">records the paid sale</text>
+      <rect x="525" y="110" width="135" height="40" rx="4" class="in"/>
+      <text x="592" y="126" text-anchor="middle" class="s">SendInvoiceToEmail</text>
+      <text x="592" y="141" text-anchor="middle" class="xs">sends the invoice by SMS</text>
+      <rect x="525" y="158" width="135" height="40" rx="4" class="in" stroke-dasharray="3 3"/>
+      <text x="592" y="174" text-anchor="middle" class="s">GetInvoiceList</text>
+      <text x="592" y="189" text-anchor="middle" class="xs">not used yet</text>
+
+      <!-- kiosk <-> backend -->
+      <line x1="200" y1="90" x2="268" y2="90" class="msg" marker-end="url(#ah)"/>
+      <text x="235" y="83" text-anchor="middle" class="xs">sale report</text>
+      <line x1="270" y1="128" x2="202" y2="128" class="ret" marker-end="url(#ah)"/>
+      <text x="235" y="121" text-anchor="middle" class="xs">sales list</text>
+      <line x1="270" y1="172" x2="202" y2="172" class="ret" marker-end="url(#ah)"/>
+      <text x="235" y="165" text-anchor="middle" class="xs">settings</text>
+
+      <!-- backend <-> OTECH -->
+      <line x1="460" y1="90" x2="513" y2="90" class="msg" marker-end="url(#ah)"/>
+      <text x="487" y="83" text-anchor="middle" class="xs">requests</text>
+      <line x1="515" y1="128" x2="462" y2="128" class="ret" marker-end="url(#ah)"/>
+      <text x="487" y="121" text-anchor="middle" class="xs">replies</text>
+
+      <text x="10" y="16" class="xs">Solid arrows: requests. Dashed arrows: replies. There is no line from the kiosk to OTECH.</text>
+    </svg>
+    <figcaption>Figure 1. The kiosk talks to its terminal and to the backend only. Only the backend talks to OTECH.</figcaption>
+  </figure>
+
+  <table>
+    <tr><th style="width:24%">Part</th><th>What it does in a sale</th></tr>
+    <tr><td><b>Kiosk app</b> (Flutter, Android)</td><td>Runs the checkout, asks the terminal to charge, saves the sale on the device, prints the receipt, and keeps sending the sale to the backend until it arrives. Then it deletes its own copy.</td></tr>
+    <tr><td><b>Payment terminal</b></td><td>Reads the card and moves the money. It returns approval details such as the approval number, the voucher number and a masked card number, never the full card number. Today it is the simulator; the Synqpay (PAX) adapter comes next.</td></tr>
+    <tr><td><b>Backend</b> (Django, <code>opp-service</code>)</td><td>The <b>system of record</b>: it keeps every kiosk sale, stored by month. When a sale arrives, it starts the group’s sale hooks in a background worker (Celery). A hook runs an action integration that calls OTECH, and it stores OTECH’s reply on the sale.</td></tr>
+    <tr><td><b>OTECH ERP</b></td><td>Creates the official invoice-receipt (document type <code>E</code>) and returns its number. It can also text the invoice to the shopper.</td></tr>
+    <tr><td><b>Dashboard</b> (Angular)</td><td>Where staff set up the payment software, sales settings, sale hooks and the OTECH integrations (section 11).</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================= 2. SEQUENCE -->
+<section>
+  <h2>2. One sale from start to end</h2>
+  <p>A shopper pays ₪139.80 for two items by card and picks an SMS receipt. These are the numbered messages; the table under the figure explains each one.</p>
+  <figure>
+    <svg viewBox="0 0 680 538" role="img" aria-label="Sequence of messages between kiosk, terminal, backend, worker and OTECH for one sale">
+      <!-- headers -->
+      <rect x="15" y="6" width="110" height="34" rx="6" class="bx-blue"/><text x="70" y="27" text-anchor="middle" class="s b">Kiosk app</text>
+      <rect x="145" y="6" width="110" height="34" rx="6" class="bx-amber"/><text x="200" y="27" text-anchor="middle" class="s b">Terminal</text>
+      <rect x="285" y="6" width="110" height="34" rx="6" class="bx-green"/><text x="340" y="27" text-anchor="middle" class="s b">Backend API</text>
+      <rect x="415" y="6" width="110" height="34" rx="6" class="bx-green"/><text x="470" y="27" text-anchor="middle" class="s b">Hook worker</text>
+      <rect x="555" y="6" width="110" height="34" rx="6" class="bx-violet"/><text x="610" y="27" text-anchor="middle" class="s b">OTECH</text>
+      <line x1="70" y1="40" x2="70" y2="532" class="lifeline"/>
+      <line x1="200" y1="40" x2="200" y2="532" class="lifeline"/>
+      <line x1="340" y1="40" x2="340" y2="532" class="lifeline"/>
+      <line x1="470" y1="40" x2="470" y2="532" class="lifeline"/>
+      <line x1="610" y1="40" x2="610" y2="532" class="lifeline"/>
+
+      <!-- 1 -->
+      <rect x="78" y="56" width="190" height="18" rx="3" class="note"/>
+      <text x="84" y="69" class="s">1  Check item codes (local catalog)</text>
+      <!-- 2 -->
+      <rect x="78" y="84" width="190" height="18" rx="3" class="note"/>
+      <text x="84" y="97" class="s">2  Save the sale as “pending”</text>
+      <!-- 3 -->
+      <line x1="70" y1="122" x2="198" y2="122" class="msg" marker-end="url(#ah)"/>
+      <text x="135" y="117" text-anchor="middle" class="s halo">3  charge ₪139.80</text>
+      <!-- 4 -->
+      <line x1="200" y1="150" x2="72" y2="150" class="ret" marker-end="url(#ah)"/>
+      <text x="135" y="145" text-anchor="middle" class="s halo">4  approved</text>
+      <!-- 5 -->
+      <rect x="78" y="164" width="250" height="18" rx="3" class="note"/>
+      <text x="84" y="177" class="s">5  Paid + receipt no. K1-0000001 + queued (one save)</text>
+      <!-- 6 -->
+      <line x1="70" y1="204" x2="338" y2="204" class="msg" marker-end="url(#ah)"/>
+      <text x="206" y="199" text-anchor="middle" class="s halo">6  POST sale (status: approved)</text>
+      <!-- 7 -->
+      <line x1="340" y1="230" x2="468" y2="230" class="msg" marker-end="url(#ah)"/>
+      <text x="405" y="225" text-anchor="middle" class="s halo">7  “approved” hook</text>
+      <!-- 8 -->
+      <line x1="340" y1="254" x2="72" y2="254" class="ret" marker-end="url(#ah)"/>
+      <text x="206" y="249" text-anchor="middle" class="s halo">8  saved</text>
+      <!-- 9 -->
+      <rect x="78" y="268" width="196" height="18" rx="3" class="note"/>
+      <text x="84" y="281" class="s">9  Receipt choice → SMS / print</text>
+      <!-- 10 -->
+      <line x1="470" y1="300" x2="608" y2="300" class="msg" marker-end="url(#ah)"/>
+      <text x="540" y="295" text-anchor="middle" class="s halo">10  SaveSale</text>
+      <!-- 11 -->
+      <line x1="610" y1="328" x2="472" y2="328" class="ret" marker-end="url(#ah)"/>
+      <text x="540" y="323" text-anchor="middle" class="s halo">11  201000410</text>
+      <!-- 12 -->
+      <rect x="476" y="340" width="126" height="18" rx="3" class="note"/>
+      <text x="482" y="353" class="s">12  Store invoice no.</text>
+      <!-- 13 -->
+      <line x1="70" y1="384" x2="338" y2="384" class="msg" marker-end="url(#ah)"/>
+      <text x="206" y="379" text-anchor="middle" class="s halo">13  POST sale again (completed + phone)</text>
+      <!-- 14 -->
+      <line x1="340" y1="412" x2="468" y2="412" class="msg" marker-end="url(#ah)"/>
+      <text x="405" y="407" text-anchor="middle" class="s halo">14  “sms_requested”</text>
+      <!-- 15 -->
+      <line x1="340" y1="436" x2="72" y2="436" class="ret" marker-end="url(#ah)"/>
+      <text x="206" y="431" text-anchor="middle" class="s halo">15  saved → kiosk deletes its copy</text>
+      <!-- 16 -->
+      <line x1="470" y1="464" x2="608" y2="464" class="msg" marker-end="url(#ah)"/>
+      <text x="540" y="459" text-anchor="middle" class="s halo">16  SendInvoiceToEmail</text>
+      <!-- 17 -->
+      <rect x="78" y="496" width="250" height="18" rx="3" class="note"/>
+      <text x="84" y="509" class="s">17  Deactivate tags → detacher → thank you</text>
+    </svg>
+    <figcaption>Figure 2. Solid arrows: requests. Dashed arrows: replies. The kiosk never waits for OTECH: steps 10–12 run on the backend while the shopper is already choosing a receipt.</figcaption>
+  </figure>
+
+  <table>
+    <tr><th class="n">#</th><th>What happens</th></tr>
+    <tr><td class="n">1</td><td><b>Item code check.</b> Each item must have its OTECH item, color and size codes in the kiosk’s local catalog. If one is missing, the payment stops <b>before</b> the card is charged (section 4).</td></tr>
+    <tr><td class="n">2</td><td><b>Write-ahead record.</b> The sale is saved on the device as “pending” before the terminal is touched, so a crash during payment leaves a record to clean up (section 9). It has no receipt number yet.</td></tr>
+    <tr><td class="n">3–4</td><td><b>Charge.</b> The kiosk asks the terminal to charge the total, tagged with the sale’s id (its uuid). The terminal replies <i>approved</i>, <i>declined</i> or <i>unclear</i>. An approval comes with approval details, never with a full card number.</td></tr>
+    <tr><td class="n">5</td><td><b>Paid, numbered and queued in one save.</b> In one database transaction the kiosk marks the sale paid, gives it the next receipt number of its own series (<code>K1-0000001</code>), and puts its report in the send queue. A paid sale can’t be lost even if the app dies a second later.</td></tr>
+    <tr><td class="n">6–8</td><td><b>Report, in the background.</b> The kiosk sends the sale to <code>POST /v1/kiosks/me/sales/</code> without waiting for the answer. The backend saves it, keyed by the uuid so a repeat does nothing, and starts the <code>approved</code> hook.</td></tr>
+    <tr><td class="n">9</td><td><b>Receipt.</b> The shopper goes straight on to the receipt choice. A printed receipt shows the kiosk’s receipt number. SMS: when the group has an SMS hook, the kiosk sends nothing itself and OTECH texts the invoice (steps 13–16).</td></tr>
+    <tr><td class="n">10–12</td><td><b>Invoice.</b> Meanwhile the worker runs the “OTECH invoice” integration: it builds <code>SaveSale</code> from the sale (section 7) and stores OTECH’s document number on the sale as <code>invoice_number</code>.</td></tr>
+    <tr><td class="n">13–15</td><td><b>Finish.</b> The kiosk reports the sale again as <i>completed</i>, adding how the receipt went out and the phone number. The first report that asks for an SMS starts the <code>sms_requested</code> hook. Once the backend has this final report, the kiosk <b>deletes its own copy</b> of the sale.</td></tr>
+    <tr><td class="n">16</td><td><b>Invoice SMS.</b> The hook calls OTECH’s <code>SendInvoiceToEmail</code> with <code>type: sms</code>. A sale’s hooks run one at a time, oldest first, so the invoice always exists before its SMS.</td></tr>
+    <tr><td class="n">17</td><td><b>After the sale.</b> If the kiosk has them: security tags are marked sold, then the detacher removes hard tags. Then the thank-you screen.</td></tr>
+  </table>
+  <div class="callout">
+    <p><b>No ERP set up?</b> Steps 7, 10–12, 14 and 16 don’t happen. The sale is still reported to the backend and deleted from the kiosk once it arrives.</p>
+  </div>
+</section>
+
+<!-- ======================================================= 3. SCREENS -->
+<section>
+  <h2>3. What the shopper sees</h2>
+  <figure>
+    <svg viewBox="0 0 680 350" role="img" aria-label="Checkout stages: main path, failure branches and post-sale steps">
+      <!-- Row A: problems -->
+      <rect x="150" y="20" width="100" height="42" rx="6" class="bx-red"/>
+      <text x="200" y="38" text-anchor="middle" class="s b">Declined</text>
+      <text x="200" y="52" text-anchor="middle" class="xs">or error</text>
+      <rect x="290" y="20" width="100" height="42" rx="6" class="bx-amber"/>
+      <text x="340" y="38" text-anchor="middle" class="s b">Checking</text>
+      <text x="340" y="52" text-anchor="middle" class="xs">with the terminal</text>
+      <rect x="430" y="20" width="100" height="42" rx="6" class="bx-red"/>
+      <text x="480" y="38" text-anchor="middle" class="s b">Needs staff</text>
+      <text x="480" y="52" text-anchor="middle" class="xs">“don’t pay again”</text>
+
+      <!-- Row B: main path -->
+      <rect x="10" y="120" width="100" height="42" rx="6" class="bx-blue"/>
+      <text x="60" y="138" text-anchor="middle" class="s b">Waiting</text>
+      <text x="60" y="152" text-anchor="middle" class="xs">for the card</text>
+      <rect x="150" y="120" width="100" height="42" rx="6" class="bx-blue"/>
+      <text x="200" y="145" text-anchor="middle" class="s b">Processing</text>
+      <rect x="290" y="120" width="100" height="42" rx="6" class="bx-green"/>
+      <text x="340" y="145" text-anchor="middle" class="s b">Approved</text>
+      <rect x="570" y="120" width="100" height="42" rx="6" class="bx-blue"/>
+      <text x="620" y="138" text-anchor="middle" class="s b">Receipt choice</text>
+      <text x="620" y="152" text-anchor="middle" class="xs">print or SMS</text>
+
+      <line x1="110" y1="141" x2="148" y2="141" class="edge" marker-end="url(#ah)"/>
+      <line x1="250" y1="141" x2="288" y2="141" class="edge" marker-end="url(#ah)"/>
+      <line x1="390" y1="141" x2="568" y2="141" class="edge" marker-end="url(#ah)"/>
+      <text x="479" y="135" text-anchor="middle" class="xs">at once</text>
+
+      <!-- failures -->
+      <line x1="200" y1="120" x2="200" y2="64" class="edge" stroke="#b42318" marker-end="url(#ah-red)"/>
+      <text x="205" y="96" class="xs halo">no</text>
+      <path d="M150,41 L60,41 L60,118" class="edge" stroke="#b42318" marker-end="url(#ah-red)"/>
+      <text x="65" y="80" class="xs halo">try again</text>
+      <line x1="245" y1="120" x2="300" y2="64" class="edge" stroke="#a35a00" marker-end="url(#ah-amber)"/>
+      <text x="275" y="104" class="xs halo">unclear</text>
+      <line x1="340" y1="62" x2="340" y2="118" class="edge" stroke="#157a3c" marker-end="url(#ah-green)"/>
+      <text x="345" y="96" class="xs halo">charged</text>
+      <line x1="290" y1="34" x2="252" y2="34" class="edge" stroke="#b42318" marker-end="url(#ah-red)"/>
+      <text x="270" y="14" text-anchor="middle" class="xs">not charged</text>
+      <line x1="390" y1="41" x2="428" y2="41" class="edge" stroke="#b42318" marker-end="url(#ah-red)"/>
+      <text x="409" y="14" text-anchor="middle" class="xs">can’t tell</text>
+
+      <!-- Row C: after payment, right to left -->
+      <rect x="570" y="220" width="100" height="42" rx="6" class="bx-blue"/>
+      <text x="620" y="238" text-anchor="middle" class="s b">Printing</text>
+      <text x="620" y="252" text-anchor="middle" class="xs">or sending SMS</text>
+      <rect x="430" y="220" width="100" height="42" rx="6" class="bx-green"/>
+      <text x="480" y="238" text-anchor="middle" class="s b">Sale done</text>
+      <text x="480" y="252" text-anchor="middle" class="xs">reported again</text>
+      <rect x="290" y="220" width="100" height="42" rx="6" class="bx" stroke-dasharray="4 3"/>
+      <text x="340" y="238" text-anchor="middle" class="s b">Deactivate</text>
+      <text x="340" y="252" text-anchor="middle" class="xs">security tags</text>
+      <rect x="150" y="220" width="100" height="42" rx="6" class="bx" stroke-dasharray="4 3"/>
+      <text x="200" y="238" text-anchor="middle" class="s b">Detacher</text>
+      <text x="200" y="252" text-anchor="middle" class="xs">hard tags off</text>
+      <rect x="10" y="220" width="100" height="42" rx="6" class="bx-green"/>
+      <text x="60" y="245" text-anchor="middle" class="s b">Thank you</text>
+
+      <line x1="620" y1="162" x2="620" y2="218" class="edge" marker-end="url(#ah)"/>
+      <line x1="570" y1="241" x2="532" y2="241" class="edge" marker-end="url(#ah)"/>
+      <line x1="430" y1="241" x2="392" y2="241" class="edge" marker-end="url(#ah)"/>
+      <line x1="290" y1="241" x2="252" y2="241" class="edge" marker-end="url(#ah)"/>
+      <line x1="150" y1="241" x2="112" y2="241" class="edge" marker-end="url(#ah)"/>
+
+      <!-- Row D: receipt failed -->
+      <rect x="570" y="300" width="100" height="42" rx="6" class="bx-amber"/>
+      <text x="620" y="318" text-anchor="middle" class="s b">Receipt failed</text>
+      <text x="620" y="332" text-anchor="middle" class="xs">retry · other way · skip</text>
+      <line x1="605" y1="262" x2="605" y2="298" class="edge" stroke="#a35a00" marker-end="url(#ah-amber)"/>
+      <text x="600" y="284" text-anchor="end" class="xs halo">fails</text>
+      <line x1="640" y1="298" x2="640" y2="264" class="edge" marker-end="url(#ah)"/>
+      <text x="645" y="284" class="xs halo">retry</text>
+      <path d="M570,321 L480,321 L480,264" class="edge" marker-end="url(#ah)"/>
+      <text x="525" y="315" text-anchor="middle" class="xs halo">skip</text>
+    </svg>
+    <figcaption>Figure 3. Checkout stages. The dashed boxes (tag steps) appear only when the kiosk has them. There is no waiting for the invoice between “Approved” and the receipt choice.</figcaption>
+  </figure>
+
+  <table>
+    <tr><th style="width:22%">Stage</th><th style="width:40%">The shopper sees</th><th>Behind the scenes</th></tr>
+    <tr><td>Waiting / Processing</td><td>“Follow instructions on the terminal”, then “Processing payment — please don’t remove your card.”</td><td>Pending record saved; terminal charging. The idle timer is paused.</td></tr>
+    <tr><td>Declined / error</td><td>“Payment declined … Please try again.”</td><td>Only when the terminal is <b>sure</b> no money moved. The failed try is kept for audit; a new try starts a new record.</td></tr>
+    <tr><td>Checking with the terminal</td><td>“Checking your payment … please wait and don’t pay again.”</td><td>The result was unclear. The kiosk asks the terminal what happened to this sale id (section 9).</td></tr>
+    <tr><td>Needs staff</td><td>“We couldn’t confirm your payment. Please don’t pay again. A staff member will …” plus a short reference code (the first 8 characters of the sale’s id; the sale has no receipt number because it was never approved).</td><td>The sale is flagged <b>review required</b>. No retry is offered, so the shopper can’t be charged twice.</td></tr>
+    <tr><td>Receipt choice → printing / SMS</td><td>Print or SMS, with an optional exchange slip. SMS asks the shopper to confirm the phone number.</td><td>The receipt shows the kiosk’s receipt number, not the OTECH invoice number. A print that fails or takes over 20 s goes to “Receipt failed”. The money is already taken and the sale reported.</td></tr>
+    <tr><td>Receipt failed</td><td>“Your payment went through. Try again, get your receipt another way, or continue without it.”</td><td>Skipping finishes the sale with “no receipt”.</td></tr>
+    <tr><td>Tags, detacher, thank you</td><td>Tag deactivation and the detacher screens, then “Thank you”.</td><td>The kiosk never resets by itself while paid items still carry active tags.</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================= 4. BEFORE CHARGE -->
+<section>
+  <h2>4. Before the card is charged</h2>
+
+  <h3>4.1 Which payment buttons appear</h3>
+  <ul>
+    <li>The group’s <b>tenders</b> setting lists what the kiosks may offer (<code>credit_card</code>, <code>gift_card</code>). Offer only what OTECH can record: today that is card only, because there is no answer yet on how OTECH takes a gift card.</li>
+    <li>The <b>card</b> button appears only when the kiosk has a working payment terminal set up (section 5).</li>
+    <li>If no button is left, the shopper sees “Payment is unavailable at this kiosk” and is asked to get a staff member.</li>
+  </ul>
+
+  <h3>4.2 Item code check</h3>
+  <p>OTECH accepts a sale only if every line names an item, color and size that exist in OTECH. If OTECH refuses a sale after the card was charged, the shopper has paid but no invoice exists. So the kiosk checks <b>before</b> charging.</p>
+  <ul>
+    <li>The group’s <b>item code map</b> says which field of the kiosk’s local catalog holds each code, for example <code>{"item_code": "model", "color_code": "color_code", "size_code": "size_code"}</code>. The kiosk receives it with its settings (<code>sale_settings</code> on <code>GET /v1/kiosks/me/</code>).</li>
+    <li>If any line has no code, the kiosk shows “Let’s get a staff member · These items can’t be checked out at this kiosk yet. You haven’t been charged.” Nothing is charged.</li>
+    <li>The codes found are <b>frozen on each line</b> of the saved sale. Every later report, resend or retry sends the same codes, even if the catalog changes in the meantime.</li>
+    <li>An empty map means the group needs no codes, and nothing is checked.</li>
+  </ul>
+
+  <h3>4.3 The pending record</h3>
+  <p>The moment the payment screen opens, the kiosk saves the sale as <b>pending</b>, with all its lines, prices and codes. The sale’s uuid goes to the terminal as the <b>merchant reference</b>. That is what lets the kiosk ask the terminal later, “what happened to this payment?”</p>
+  <h3>4.4 The receipt number</h3>
+  <ul>
+    <li><b>Format:</b> <code>K&lt;kiosk id&gt;-&lt;7-digit count&gt;</code>, e.g. <code>K12-0000042</code>. Each kiosk is its own till with its own series. The count never restarts; the date is printed separately.</li>
+    <li><b>Given at approval,</b> not when payment starts. A declined or cancelled attempt never takes a number, so the series has no gaps.</li>
+    <li><b>Kept on the device,</b> so numbering works with no network. If the app’s data is wiped (reinstall, new device), the kiosk continues above the highest number the backend already has (<code>last_receipt_seq</code> on <code>GET /v1/kiosks/me/</code>).</li>
+    <li><b>At most 15 characters</b> for kiosk ids up to 6 digits, so it fits OTECH’s <code>doc_asm</code> field if we decide to use it there (section 13).</li>
+  </ul>
+</section>
+
+<!-- ======================================================= 5. TERMINAL SELECTION -->
+<section>
+  <h2>5. Choosing the payment terminal</h2>
+  <p>Different stores may use different card terminals, each with its own SDK. The kiosk app has one small <b>adapter</b> per terminal brand, all behind the same interface: <i>charge</i>, <i>cancel</i>, and, if the brand supports it, <i>look up</i> a past payment and <i>void</i> it.</p>
+
+  <h3>5.1 Where the choice is made</h3>
+  <table>
+    <tr><th style="width:22%">Level</th><th>What is set</th></tr>
+    <tr><td><b>Group</b> (default)</td><td><code>pos_settings.payment = {enabled, vendor, config}</code>: on/off, which software (e.g. <code>synqpay</code>), and the shared settings (port, TLS, print the card slip on the terminal or not).</td></tr>
+    <tr><td><b>Kiosk</b> (override)</td><td><code>Kiosk.payment_config</code>: “same as group” plus this device’s own values (terminal IP, serial number, API key), or a different vendor altogether. It can also switch card payments off for this one kiosk.</td></tr>
+    <tr><td><b>Result</b></td><td>The backend merges the two into <code>effective_payment_config</code> and sends it, secrets included, to <b>that kiosk only</b>. The dashboard shows secrets as <code>********</code>.</td></tr>
+  </table>
+
+  <h3>5.2 The kiosk refuses rather than guesses</h3>
+  <table>
+    <tr><th>Situation</th><th>Card button</th></tr>
+    <tr><td>Card payments switched off</td><td rowspan="4">Hidden. A kiosk with no other tender shows “Payment is unavailable at this kiosk”.</td></tr>
+    <tr><td>A required setting is missing (e.g. no terminal address)</td></tr>
+    <tr><td>Unknown vendor (an app version that doesn’t have that adapter)</td></tr>
+    <tr><td>The simulator in a production build (allowed only in a demo build)</td></tr>
+    <tr><td>Everything set up</td><td>Shown, using that vendor’s adapter.</td></tr>
+  </table>
+
+  <h3>5.3 Vendors</h3>
+  <table>
+    <tr><th style="width:22%">Vendor</th><th>State</th></tr>
+    <tr><td><code>simulator</code></td><td>Approves without charging and returns sample approval data. For tests and demos only.</td></tr>
+    <tr><td><code>synqpay</code> (PAX)</td><td>Settings defined in the backend and dashboard: host, port (9443 with TLS), TLS, serial number, API key, print on terminal. <span class="tag t-staff">to do</span> The kiosk adapter over Synqpay’s Android driver isn’t built yet.</td></tr>
+  </table>
+  <p>Every adapter must pass the same test suite (<code>payment_terminal_conformance.dart</code>). It checks that the adapter says “declined” only when no money moved, that it really has the abilities it claims (look up, void), and that approvals carry the standard fields and no card data.</p>
+</section>
+
+<!-- ======================================================= 6. KIOSK -> BACKEND -->
+<section>
+  <h2>6. Data: kiosk → backend</h2>
+  <h3>6.1 The sale report</h3>
+  <p><code>POST /v1/kiosks/me/sales/</code>, signed in as the kiosk’s own user. The same body is sent at approval (<code>"status": "approved"</code>) and again when the sale finishes (<code>"completed"</code>, with the receipt details). Money is sent as text with 2 decimals.</p>
+<pre>{
+  "schema_version": 2,
+  "uuid": "6f1c2e0a-5b7d-4f3e-9a51-2c8e4b7d9f10",
+  "receipt_number": "K1-0000001",
+  "status": "completed",
+  "currency": "ILS",
+  "approved_at": "2026-12-02T18:27:51Z",
+  "completed_at": "2026-12-02T18:28:20Z",
+  "subtotal": "139.80", "discount_total": "0.00", "grand_total": "139.80",
+  "member_id": null, "member_name": null,
+  "shopper_phone": "0505588585",
+  "receipt_delivery": "sms",
+  "sms_phone": "0505588585",
+  "lines": [
+    { "line_no": 0, "epc": "E28011700000020A1B2C3D01", "barcode": "7290012345671",
+      "product_name": "Baby bodysuit", "model": "3610232", "variant": "002 / 6-12M",
+      "quantity": 1, "unit_price": "89.90", "discount": "0.00", "discount_pct": "0.00",
+      "line_total": "89.90",
+      "erp_codes": { "item_code": "3610232", "color_code": "002", "color_desc": "White",
+                     "size_code": "6-12M", "size_desc": "6-12M" } },
+    { "line_no": 1, "...": "...", "unit_price": "49.90", "line_total": "49.90",
+      "erp_codes": { "item_code": "3612097", "color_code": "7", "size_code": "6-7Y", "...": "..." } }
+  ],
+  "payments": [
+    { "sequence": 1, "method": "credit_card", "amount": "139.80", "currency": "ILS", "approved": true,
+      "terminal_response": { "approval_number": "0123456", "voucher_number": "42",
+                             "masked_pan": "458000******0000", "issuer_code": "2", "installments": 1 } }
+  ],
+  "app_version": "1.0.0+1"
+}</pre>
+  <p style="font-size:8.8pt;color:var(--muted)">The OTECH codes and amounts are from the demo. The EPC, barcode, names and uuid are examples. Some fields of the second line are shortened to <code>"..."</code>.</p>
+
+  <h3>6.2 What the backend checks and does</h3>
+  <ul>
+    <li><b>Money adds up, to the agora:</b> each line is price × quantity − discount; the lines add up to the total; the approved payments add up to the total. The kiosk does its sums in whole agorot, so rounding can’t break this.</li>
+    <li><b>No card data:</b> a report containing a card-number field, or any 13–19 digit number that looks like a real card, anywhere in it, is refused.</li>
+    <li><b>Same uuid = same sale:</b> the first report creates the sale. Later reports can only move it to <i>completed</i> and add the receipt delivery and SMS phone; money, lines and payments never change. A repeat of the same report changes nothing and starts no hooks.</li>
+    <li><b>Only the kiosk that made the sale may report it:</b> a uuid that belongs to another kiosk, or to a deleted one, gets <code>409</code>.</li>
+    <li><b>The approval time must be believable:</b> more than one day in the future is refused (a kiosk with a wrong clock). Sales are stored in monthly partitions by this time.</li>
+    <li><b>Hooks start inside the same save:</b> <code>approved</code> on the first report, <code>completed</code> when the sale finishes, and <code>sms_requested</code> the first time a report asks for an SMS receipt with a phone number.</li>
+  </ul>
+
+  <h3>6.3 The status reply</h3>
+  <p>Every report gets this reply, and <code>GET /v1/kiosks/me/sales/&lt;uuid&gt;/</code> returns the same. The kiosk no longer waits or asks for the invoice number: the reply just confirms that the backend has the sale.</p>
+<pre>{
+  "uuid": "6f1c2e0a-5b7d-4f3e-9a51-2c8e4b7d9f10",
+  "status": "completed",
+  "erp":         { "status": "posted", "invoice_number": "201000410", "error": null,
+                   "finished_at": "2026-12-02T18:27:52Z" },
+  "invoice_sms": { "status": "sent" }
+}</pre>
+  <table>
+    <tr><th style="width:22%">Field</th><th>Values</th></tr>
+    <tr><td><code>erp.status</code></td><td><code>not_required</code> (no <code>approved</code> hook) · <code>pending</code> · <code>posted</code> · <code>failed</code> (with <code>error</code>)</td></tr>
+    <tr><td><code>invoice_sms.status</code></td><td><code>not_requested</code> · <code>pending</code> · <code>sent</code> · <code>failed</code></td></tr>
+  </table>
+
+  <h3>6.4 Reading sales back</h3>
+  <p><code>GET /v1/sales/</code> is the one sales list for the dashboard and the kiosks. A kiosk’s own login sees only its kiosk’s sales; managers see their groups’. It shows the last 30 days unless a period is given (at most one year per request), and filters by group, location, kiosk, status and tag (EPC). Each row carries the <code>erp</code> state above, so staff see the OTECH invoice number there. <code>GET /v1/sales/{id}/</code> adds the lines and payments.</p>
+</section>
+
+<!-- ======================================================= 7. BACKEND -> OTECH -->
+<section>
+  <h2>7. Data: backend → OTECH</h2>
+  <p>The backend has no OTECH-specific code. The request below is built by a normal <b>action integration</b> named “OTECH invoice”. Its settings say how to lay out the JSON and which part of the reply to keep. The group’s <code>approved</code> hook runs it with values taken from the sale. The dashboard’s <b>Example</b> button on the integration shows this exact request, with the password hidden.</p>
+
+  <h3>7.1 SaveSale request (demo, 2 Dec 2026)</h3>
+<pre style="break-inside:auto">POST https://api.otech.co.il:21443/webservice/SaveSale
+{
+  "UserName": "•••", "Password": "•••",
+  "CreditPaid": true,
+  "UniqueDocAsm": true,
+  "SaveForShvaLst": [],
+  "SaveSaleDetailsCommand": {
+    "Tehuda": {
+      "doc_sug": "E",
+      "doc_num_lak": 13,
+      "doc_date": "2026-12-02T20:27:51+02:00",
+      "doc_date_peraon": "2026-12-02T20:27:51+02:00",
+      "doc_asm": "K2",
+      "doc_hearot": "K1-0000001",
+      "doc_mach": "",
+      "doc_ahuz_maam": 18.0,
+      "doc_tot_items": 118.47,
+      "doc_maam": 21.33,
+      "doc_pay_sum": 139.8
+    },
+    "Items": [
+      { "itm_num": 0, "itm_parit": "3610232", "itm_zeva": "002", "itm_godel": "6-12M",
+        "itm_qnt": 1.0, "itm_unit_price": 89.9, "itm_total": 89.9 },
+      { "itm_num": 1, "itm_parit": "3612097", "itm_zeva": "7", "itm_godel": "6-7Y",
+        "itm_qnt": 1.0, "itm_unit_price": 49.9, "itm_total": 49.9 }
+    ],
+    "AshraiLst": [
+      { "ash_sum": 139.8, "ash_num_ishur": "0123456", "ash_num_sovar": 42,
+        "ash_num_card": "458000******0000", "ash_card_mnpik": "2",
+        "ash_num_tash": 1, "ash_sug_iska": "1" }
+    ]
+  }
+}</pre>
+  <p style="font-size:8.8pt;color:var(--muted)">The demo went to a fake OTECH server on the local network, not to the real one. The login goes in the body as <code>UserName</code> and <code>Password</code>, as the OTECH spec requires. <code>doc_hearot</code> is shown with today’s receipt number format.</p>
+
+  <h3>7.2 Where each value comes from</h3>
+  <table>
+    <tr><th style="width:30%">OTECH field</th><th style="width:22%">Demo value</th><th>Comes from</th></tr>
+    <tr><td><code>UserName</code>, <code>Password</code></td><td>hidden</td><td>The integration’s login. It is stored only on the backend.</td></tr>
+    <tr><td><code>CreditPaid</code>, <code>UniqueDocAsm</code></td><td><code>true</code></td><td>Fixed in the integration: the sale is already paid, and OTECH must refuse a second document with the same <code>doc_asm</code>.</td></tr>
+    <tr><td><code>SaveForShvaLst</code></td><td><code>[]</code></td><td>Fixed: we never send card numbers for OTECH to charge.</td></tr>
+    <tr><td><code>doc_sug</code></td><td><code>E</code></td><td>Fixed: invoice-receipt.</td></tr>
+    <tr><td><code>doc_num_lak</code></td><td><code>13</code></td><td>Fixed: the store’s “walk-in customer” account in OTECH. Get the real number from OTECH.</td></tr>
+    <tr><td><code>doc_date</code>, <code>doc_date_peraon</code></td><td>20:27:51+02:00</td><td><code>sale.approved_at_local</code>: payment time in the group’s time zone, with its offset.</td></tr>
+    <tr><td><code>doc_asm</code></td><td><code>K2</code></td><td><code>"K" + sale.id</code>. Our unique reference, at most 15 characters.</td></tr>
+    <tr><td><code>doc_hearot</code></td><td>K1-0000001</td><td>The kiosk’s receipt number (the number on the shopper’s receipt), so staff can match the receipt to the invoice.</td></tr>
+    <tr><td><code>doc_mach</code></td><td>empty</td><td><code>location.wh_name</code>: the store’s warehouse code in OTECH. Empty in the demo; must be set for real use.</td></tr>
+    <tr><td><code>doc_ahuz_maam</code></td><td>18</td><td>The group’s VAT % (sales settings).</td></tr>
+    <tr><td><code>doc_tot_items</code> / <code>doc_maam</code> / <code>doc_pay_sum</code></td><td>118.47 / 21.33 / 139.80</td><td><code>sale.net_total</code> / <code>vat_total</code> / <code>grand_total</code> (7.3).</td></tr>
+    <tr><td><code>Items[]</code> <code>itm_parit</code> / <code>itm_zeva</code> / <code>itm_godel</code></td><td>3610232 / 002 / 6-12M</td><td>The codes the kiosk froze on each line (4.2).</td></tr>
+    <tr><td><code>itm_num</code>, <code>itm_qnt</code>, <code>itm_unit_price</code>, <code>itm_total</code></td><td></td><td>Line number, quantity, price and line total.</td></tr>
+    <tr><td><code>AshraiLst[]</code></td><td>one entry</td><td>One per approved card payment, from the terminal’s approval: <code>amount</code>→<code>ash_sum</code>, <code>approval_number</code>→<code>ash_num_ishur</code>, <code>voucher_number</code>→<code>ash_num_sovar</code>, <code>masked_pan</code>→<code>ash_num_card</code>, <code>issuer_code</code>→<code>ash_card_mnpik</code>, <code>installments</code>→<code>ash_num_tash</code>, <code>first_payment</code>→<code>ash_tash_1</code>. <code>ash_sug_iska</code> is fixed at <code>"1"</code>.</td></tr>
+  </table>
+  <div class="callout warn">
+    <p><b>Fix before the real OTECH test:</b> the spec marks the color and size names (<code>itm_zeva_desc</code>, <code>itm_godel_desc</code>) as required. The kiosk already sends them (<code>color_desc</code>, <code>size_desc</code>), but the demo integration doesn’t map them yet. Also set <code>doc_mach</code> and the real <code>doc_num_lak</code>.</p>
+  </div>
+
+  <h3>7.3 Money and VAT, worked example</h3>
+  <p>Kiosk prices include VAT. The backend splits the total at the group’s VAT %, rounding the VAT half up to the agora; the net amount is what is left.</p>
+  <table class="keep">
+    <tr><td style="width:40%">Total paid (incl. VAT)</td><td><code>89.90 + 49.90 = 139.80</code> → <code>doc_pay_sum</code></td></tr>
+    <tr><td>VAT at 18%</td><td><code>139.80 × 18 / 118 = 21.3254…</code> → <b>21.33</b> → <code>doc_maam</code></td></tr>
+    <tr><td>Net (excl. VAT)</td><td><code>139.80 − 21.33 = 118.47</code> → <code>doc_tot_items</code></td></tr>
+  </table>
+
+  <h3>7.4 OTECH’s replies</h3>
+  <div class="grid2">
+    <div>
+      <p><span class="tag t-ok">success</span></p>
+<pre>{ "HasError": false, "ErrorMessage": "",
+  "SucceededMessage": "201000410" }</pre>
+      <p><code>SucceededMessage</code> is stored on the sale as <code>invoice_number</code>. Staff see it in the dashboard and in the kiosk’s “All sales” tab. It is not on the printed receipt, which went out before.</p>
+    </div>
+    <div>
+      <p><span class="tag t-stop">refused</span></p>
+<pre>{ "HasError": true,
+  "ErrorMessage": "…field is required",
+  "SucceededMessage": "" }</pre>
+      <p>The hook run fails with OTECH’s message. The sale shows <code>erp.status = failed</code> and the error.</p>
+    </div>
+  </div>
+
+  <h3>7.5 Invoice by SMS</h3>
+  <p>A second integration, “OTECH invoice SMS”, runs on the <code>sms_requested</code> hook. It reads the invoice number that the first hook stored.</p>
+<pre>POST …/webservice/SendInvoiceToEmail
+{ "UserName": "•••", "Password": "•••",
+  "DocSug": "E", "DocNum": "201000410", "type": "sms", "phone": "0505588585" }
+→ { "HasError": false, "ErrorMessage": "", "SucceededMessage": "sent" }</pre>
+</section>
+
+<!-- ======================================================= 8. RELIABILITY -->
+<section>
+  <h2>8. Delivery, retries and duplicates</h2>
+  <figure>
+    <svg viewBox="0 0 680 292" role="img" aria-label="Life of a kiosk sale report and of a backend hook run">
+      <text x="10" y="16" class="s b">Kiosk: one sale report in the send queue</text>
+      <rect x="10" y="32" width="120" height="40" rx="6" class="bx-blue"/>
+      <text x="70" y="56" text-anchor="middle" class="s b">waiting</text>
+      <rect x="210" y="32" width="120" height="40" rx="6" class="bx-blue"/>
+      <text x="270" y="56" text-anchor="middle" class="s b">sending</text>
+      <rect x="430" y="32" width="120" height="40" rx="6" class="bx-green"/>
+      <text x="490" y="50" text-anchor="middle" class="s b">delivered</text>
+      <text x="490" y="64" text-anchor="middle" class="xs">finished sale deleted</text>
+      <rect x="430" y="88" width="120" height="34" rx="6" class="bx-red"/>
+      <text x="490" y="104" text-anchor="middle" class="s b">refused</text>
+      <text x="490" y="116" text-anchor="middle" class="xs">kept for staff</text>
+      <line x1="130" y1="46" x2="208" y2="46" class="edge" marker-end="url(#ah)"/>
+      <text x="169" y="41" text-anchor="middle" class="xs">due</text>
+      <line x1="210" y1="62" x2="132" y2="62" class="edge" stroke="#2457c5" marker-end="url(#ah-blue)"/>
+      <text x="169" y="80" text-anchor="middle" class="xs">no answer:</text>
+      <text x="169" y="91" text-anchor="middle" class="xs">wait 30 s … 30 min</text>
+      <line x1="330" y1="52" x2="428" y2="52" class="edge" stroke="#157a3c" marker-end="url(#ah-green)"/>
+      <text x="379" y="46" text-anchor="middle" class="xs">backend saved it</text>
+      <line x1="330" y1="66" x2="428" y2="100" class="edge" stroke="#b42318" marker-end="url(#ah-red)"/>
+      <text x="370" y="96" text-anchor="middle" class="xs">400 / 409</text>
+
+      <text x="10" y="156" class="s b">Backend: one hook run (e.g. “approved” → SaveSale)</text>
+      <rect x="10" y="172" width="120" height="40" rx="6" class="bx-green"/>
+      <text x="70" y="196" text-anchor="middle" class="s b">pending</text>
+      <rect x="210" y="172" width="120" height="40" rx="6" class="bx-green"/>
+      <text x="270" y="196" text-anchor="middle" class="s b">running</text>
+      <rect x="430" y="172" width="120" height="40" rx="6" class="bx-green"/>
+      <text x="490" y="196" text-anchor="middle" class="s b">succeeded</text>
+      <rect x="580" y="172" width="90" height="40" rx="6" class="bx-red"/>
+      <text x="625" y="190" text-anchor="middle" class="s b">failed</text>
+      <text x="625" y="203" text-anchor="middle" class="xs">admin can retry</text>
+      <line x1="130" y1="192" x2="208" y2="192" class="edge" marker-end="url(#ah)"/>
+      <line x1="330" y1="186" x2="428" y2="186" class="edge" stroke="#157a3c" marker-end="url(#ah-green)"/>
+      <text x="379" y="180" text-anchor="middle" class="xs">OTECH accepted</text>
+      <path d="M300,212 C300,240 240,240 240,214" class="edge" stroke="#2457c5" marker-end="url(#ah-blue)"/>
+      <text x="234" y="228" text-anchor="end" class="xs">temporary error:</text>
+      <text x="234" y="239" text-anchor="end" class="xs">retry after 1, 2, 4 min</text>
+      <path d="M330,204 C420,240 560,240 600,214" class="edge" stroke="#b42318" marker-end="url(#ah-red)"/>
+      <text x="470" y="248" text-anchor="middle" class="xs halo">refused / out of retries / stuck 1 h</text>
+      <path d="M625,212 C625,290 70,290 70,214" class="edge dash" stroke="#a35a00" marker-end="url(#ah-amber)"/>
+      <text x="348" y="286" text-anchor="middle" class="xs halo">admin retry</text>
+    </svg>
+    <figcaption>Figure 4. Top: a sale report on the kiosk. Bottom: a hook run on the backend. The dashed line is an admin’s manual retry.</figcaption>
+  </figure>
+
+  <h3>8.1 Kiosk → backend</h3>
+  <table>
+    <tr><th style="width:32%">Rule</th><th>Detail</th></tr>
+    <tr><td>Queued with the payment</td><td>One queue entry per sale, created in the same save that marks it paid, and updated with the final details when the sale finishes.</td></tr>
+    <tr><td>Sent right away</td><td>Sent at approval (step 6) and again when the sale finishes. A background worker sends anything still waiting.</td></tr>
+    <tr><td>No answer, or server error</td><td>Waits and tries again: 30 s, doubling each time, up to 30 min between tries. The first such failure ends the round, so the other waiting sales don’t each wait for a timeout.</td></tr>
+    <tr><td>Network comes back, or the backend answers again</td><td>Every waiting sale is sent at once, whatever its wait time.</td></tr>
+    <tr><td>Device not signed in / no kiosk</td><td>Tries again every 15 min until the device is fixed.</td></tr>
+    <tr><td>Refused (400 bad data, 409 other kiosk)</td><td>Marked “refused” and never resent blindly. Staff see it in the kiosk’s “On this kiosk” tab.</td></tr>
+    <tr><td>App killed while sending</td><td>At the next start, entries left “sending” go back to “waiting”. Sending twice is safe (same uuid).</td></tr>
+    <tr><td>Delivered</td><td>Once the backend has the <b>finished</b> sale, the kiosk deletes it (record, items, payments and queue entry, in one save). Staff then find it in the “All sales” tab. Finished sales that an older app version kept are cleaned up at the next start.</td></tr>
+    <tr><td>Device moved to another kiosk</td><td>Sales of the old kiosk wait. The backend accepts a sale only from the kiosk that made it.</td></tr>
+    <tr><td>Sales from app versions before 3 Dec 2026</td><td>Parked, not sent: those versions could only use the simulator, so sending them could invoice money never taken. Staff can send one by hand from the “On this kiosk” tab.</td></tr>
+  </table>
+
+  <h3>8.2 Backend → OTECH</h3>
+  <p>A sale’s hook runs go one at a time, oldest first. Each OTECH call is sorted by what went wrong:</p>
+  <table>
+    <tr><th style="width:44%">What went wrong</th><th>What happens</th></tr>
+    <tr><td>Couldn’t connect: the request never left</td><td><span class="tag t-retry">retry</span> after 1, 2, 4 min, then fail</td></tr>
+    <tr><td>HTTP 429 (too many requests)</td><td><span class="tag t-retry">retry</span></td></tr>
+    <tr><td>Timeout after sending, 408, 5xx: OTECH may have saved it</td><td><span class="tag t-retry">retry</span>, because the OTECH integration is marked <code>idempotent</code>. Safe thanks to 8.3.</td></tr>
+    <tr><td><code>HasError: true</code>, other 4xx, wrong settings</td><td><span class="tag t-stop">fail</span> at once, with OTECH’s message</td></tr>
+    <tr><td>A run stuck for 1 hour (worker died)</td><td><span class="tag t-stop">fail</span>. A check every 2 min also restarts runs whose start was lost.</td></tr>
+  </table>
+  <p>A failed run can be retried by an admin (<code>POST /v1/sales/hook-runs/{id}/retry/</code>). <span class="tag t-staff">to do</span> The dashboard has no screen yet for the sale-hook run log or for this retry.</p>
+
+  <h3>8.3 Why there is never a second invoice</h3>
+  <div class="callout ok">
+    <ul>
+      <li><b>Kiosk → backend:</b> the uuid makes a resent report a no-op, and hooks fire only on the first report of each kind.</li>
+      <li><b>Backend → OTECH:</b> every SaveSale for a sale carries the same <code>doc_asm</code> (<code>K{sale id}</code>), with <code>UniqueDocAsm = true</code>. If a retry reaches OTECH after the first try already went through, OTECH refuses it as a duplicate. The run then <b>fails for staff to check</b>; a second invoice is never created.</li>
+      <li><b>Card:</b> “declined” is only shown when the terminal is sure no money moved. Otherwise the shopper is told not to pay again (section 9).</li>
+    </ul>
+  </div>
+  <p style="font-size:9pt;color:var(--muted)">Open point: we still need OTECH’s exact duplicate error text, so that a duplicate can be shown as “already invoiced” and its number looked up (<code>GetInvoiceList</code>) instead of being a plain failure.</p>
+</section>
+
+<!-- ======================================================= 9. UNKNOWN OUTCOME -->
+<section>
+  <h2>9. When the payment result is unclear</h2>
+  <p>Every kiosk with an external card terminal has this problem: the connection drops, or the app crashes, after the card was presented. Did the money move? The kiosk never guesses. It asks the terminal using the sale’s uuid. How much it can do alone depends on the terminal: whether it can <b>look up</b> a past payment and <b>void</b> one.</p>
+
+  <h3>9.1 During the sale</h3>
+  <table>
+    <tr><th style="width:36%">The terminal says</th><th>The kiosk does</th></tr>
+    <tr><td>It was charged</td><td>Carries on as approved (step 5 of figure 2).</td></tr>
+    <tr><td>Not charged / no such payment</td><td>Shows “declined”. The shopper may try again.</td></tr>
+    <tr><td>Can’t say (unreachable, or no look-up)</td><td>Shows “Needs staff” with a short reference code, flags the sale <b>review required</b>, and offers <b>no</b> retry.</td></tr>
+  </table>
+
+  <h3>9.2 At the next app start</h3>
+  <p>Before any new payment, the kiosk goes through the sales a previous run left unfinished. A new charge waits until this is done, so the two never use the terminal at the same time. It also waits until the kiosk’s payment settings have loaded, so it asks the real terminal.</p>
+  <table>
+    <tr><th style="width:24%">Saved sale</th><th style="width:26%">Terminal says</th><th>Result</th></tr>
+    <tr><td>pending</td><td>not charged</td><td><span class="tag t-ok">failed</span> Nothing to undo.</td></tr>
+    <tr><td>pending</td><td>charged</td><td><span class="tag t-retry">voided</span> The sale never finished (no receipt, no goods released), so the charge is reversed. If the terminal can’t void: <span class="tag t-staff">staff</span> refunds it.</td></tr>
+    <tr><td>approved (paid before the crash)</td><td>not asked</td><td><span class="tag t-ok">completed</span> The sale stands. It may already be in OTECH, and its report is in the queue. A note says the receipt and tag steps were lost.</td></tr>
+    <tr><td>any</td><td>unreachable</td><td><span class="tag t-retry">later</span> Tried again at the next start; after 3 tries, <span class="tag t-staff">staff</span>.</td></tr>
+    <tr><td>any</td><td>can’t look up</td><td><span class="tag t-staff">staff</span> Never assumed either way.</td></tr>
+  </table>
+  <p>Staff can also press <b>“Check with terminal”</b> on a pending or review sale in the kiosk’s “On this kiosk” tab. This is not a setting: the same rules always apply, and only the terminal’s abilities change the outcome.</p>
+</section>
+
+<!-- ======================================================= 10. FAILURES -->
+<section>
+  <h2>10. What happens when things fail</h2>
+  <table>
+    <tr><th style="width:28%">What fails</th><th style="width:36%">Shopper</th><th>Sale and invoice</th></tr>
+    <tr><td>Item has no OTECH codes</td><td>Stopped before paying; asked to get staff. Not charged.</td><td>Nothing recorded as paid.</td></tr>
+    <tr><td>Card declined</td><td>“Try again.”</td><td>Failed try kept for audit; a new try is a new record.</td></tr>
+    <tr><td>Terminal connection drops mid-payment</td><td>“Checking your payment…”, then approved, declined or “Needs staff”.</td><td>Section 9.</td></tr>
+    <tr><td>App crashes after approval</td><td>Restarts; that shopper gets no receipt from the kiosk.</td><td>Sale completed at start-up; the report was queued with the payment, so the invoice is still made.</td></tr>
+    <tr><td>No internet at the kiosk</td><td>Pays if the terminal still works; gets the usual receipt with the kiosk’s receipt number.</td><td>Report waits on the kiosk; the invoice is made when the kiosk is back online.</td></tr>
+    <tr><td>OTECH slow or down</td><td>Not affected.</td><td>Retried (8.2); then failed for an admin to retry.</td></tr>
+    <tr><td>OTECH refuses the sale (bad code, missing field)</td><td>Not affected.</td><td>Hook run fails with OTECH’s message; fix the data or the mapping, then retry.</td></tr>
+    <tr><td>Printer fails or hangs (&gt; 20 s)</td><td>“Receipt failed”: retry, switch to SMS, or skip.</td><td>Already paid and reported.</td></tr>
+    <tr><td>OTECH SMS fails</td><td>Already gone.</td><td><code>invoice_sms.status = failed</code>; an admin can retry.</td></tr>
+    <tr><td>Payment software not set up</td><td>No card button; “Payment is unavailable” if nothing else is offered.</td><td>No sale.</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================= 11. CONFIG -->
+<section>
+  <h2>11. Where everything is set up</h2>
+  <table>
+    <tr><th style="width:30%">What</th><th style="width:34%">Dashboard</th><th>Stored as</th></tr>
+    <tr><td>Payment software (group default)</td><td>Group → Settings → Kiosks → Payment</td><td><code>pos_settings.payment</code></td></tr>
+    <tr><td>Payment for one kiosk (terminal IP, serial, API key, or another vendor)</td><td>Kiosk → edit → Payment</td><td><code>Kiosk.payment_config</code></td></tr>
+    <tr><td>VAT %, time zone, tenders, item code map</td><td>Group → Settings → Kiosks → Sales</td><td><code>pos_settings.vat_pct</code>, <code>timezone</code>, <code>tenders</code>, <code>item_code_map</code></td></tr>
+    <tr><td>Sale hooks: on/off, steps per event, how long to keep the run log</td><td>Group → Settings → Kiosks → Sale hooks</td><td><code>pos_settings.hooks_enabled</code>, <code>hooks</code>, <code>hook_run_retention_days</code></td></tr>
+    <tr><td>OTECH address, login, field layout, reply to keep</td><td>Group → Integrations (type “action”) · <b>Example</b> button shows the request</td><td><code>GroupIntegration</code> connector and format settings</td></tr>
+  </table>
+
+  <h3>The OTECH setup in short</h3>
+  <ol>
+    <li>Create two action integrations: <b>OTECH invoice</b> (<code>SaveSale</code>, marked idempotent, reply mapping <code>invoice_number ← SucceededMessage</code>) and <b>OTECH invoice SMS</b> (<code>SendInvoiceToEmail</code>).</li>
+    <li>Set the group’s VAT % and time zone, the tenders (card only), and the item code map.</li>
+    <li>Turn on sale hooks. On <code>approved</code>, add one step that runs “OTECH invoice” with the sale’s lines. On <code>sms_requested</code>, add one step that runs “OTECH invoice SMS”.</li>
+    <li>Press <b>Example</b> on each integration to check the request before a real sale.</li>
+  </ol>
+  <p>The kiosk never sees the hooks. It only gets a summary: <code>sale_settings = {erp, invoice_sms, tenders, item_code_map}</code>. <code>erp</code> is true when an <code>approved</code> hook exists; the kiosk only notes that an invoice will follow and never waits for it. <code>invoice_sms</code> is true when an <code>sms_requested</code> hook exists, so the kiosk doesn’t send its own SMS.</p>
+</section>
+
+<!-- ======================================================= 12. SECURITY -->
+<section>
+  <h2>12. Security and card data</h2>
+  <ul>
+    <li><b>Card numbers stay in the terminal.</b> We use OTECH’s “already paid” mode, so the kiosk, the backend and OTECH never handle a full card number. The terminal is the only device in card-security (PCI) scope.</li>
+    <li><b>Double-checked on the backend:</b> a sale report with a card-number field, or any number that passes the card checksum with a card-brand prefix, is refused.</li>
+    <li><b>Masked card number to OTECH:</b> <code>ash_num_card</code> gets the masked number from the terminal (e.g. <code>458000******0000</code>). The spec allows text up to 19 characters with no format rule. <span class="tag t-staff">waiting</span> on OTECH to confirm they accept it; if not, we send the last 4 digits or leave it out.</li>
+    <li><b>OTECH login</b> lives only in the backend integration. It never goes to a kiosk, and the Example screen shows it as <code>***</code>.</li>
+    <li><b>Terminal API key</b> is sent in full only to the kiosk that uses it; the dashboard shows <code>********</code>.</li>
+    <li><b>Each kiosk signs in as its own user</b> and can only report and read its own sales.</li>
+    <li><b>Less data on the device:</b> the kiosk keeps a sale (shopper phone, masked card number) only until the backend has it.</li>
+  </ul>
+</section>
+
+<!-- ======================================================= 13. STATUS -->
+<section>
+  <h2>13. Status and open questions</h2>
+  <h3>Done</h3>
+  <ul>
+    <li>Kiosk: item code check, write-ahead record, terminal selection that refuses incomplete setups, checks for unclear payments and start-up recovery, the send queue with retries, receipt numbers per kiosk, deleting sent sales, the “All sales” tab. Tested with the simulator.</li>
+    <li>Backend: sales API, sale hooks, OTECH as two plain action integrations, the Example request, monthly sales partitions, one sales list for dashboard and kiosks. Demo against a fake OTECH on 2 Dec 2026 (invoice <code>201000410</code> and its SMS).</li>
+    <li>Dashboard: payment software (group and kiosk), sales settings, sale hooks editor, Example button.</li>
+  </ul>
+  <h3>To do</h3>
+  <table>
+    <tr><th style="width:4%">#</th><th>Item</th></tr>
+    <tr><td>1</td><td><b>Synqpay (PAX) adapter</b> in the kiosk app over Synqpay’s Android driver, plus a pairing screen on the kiosk. It must pass the conformance suite.</td></tr>
+    <tr><td>2</td><td><b>Real OTECH test:</b> test credentials, a test company with items, colors and sizes, the walk-in customer number (<code>doc_num_lak</code>) and the warehouse code (<code>doc_mach</code>).</td></tr>
+    <tr><td>3</td><td><b>Map the color and size names</b> (<code>itm_zeva_desc</code>, <code>itm_godel_desc</code>) in the OTECH invoice integration.</td></tr>
+    <tr><td>4</td><td><b>Dashboard screen</b> for the sale-hook run log, with a retry button.</td></tr>
+    <tr><td>5</td><td>When OTECH reports a duplicate <code>doc_asm</code>, look the invoice up (<code>GetInvoiceList</code>) instead of failing.</td></tr>
+    <tr><td>6</td><td>The kiosk’s own SMS (used when there is no OTECH SMS hook) is still simulated.</td></tr>
+    <tr><td>7</td><td><b>Dashboard Sales screen.</b> The API (<code>GET /v1/sales/</code>) is ready; the screen isn’t built.</td></tr>
+    <tr><td>8</td><td><b>Commit the 4 December changes</b> and run the sales-partition migration on a copy of real data first (<code>migrate_schemas</code>, not <code>--tenant</code>).</td></tr>
+  </table>
+
+  <h3>Questions for OTECH</h3>
+  <ol>
+    <li>Do you accept a masked card number (or the last 4 digits) in <code>ash_num_card</code>?</li>
+    <li>With <code>CreditPaid = true</code>, may <code>SaveForShvaLst</code> be empty?</li>
+    <li>What exactly does <code>SaveSale</code> return for a duplicate <code>doc_asm</code> when <code>UniqueDocAsm = true</code>?</li>
+    <li>How is a gift card or voucher payment recorded?</li>
+    <li>Member discount: per line (<code>itm_han</code>) or per document (<code>doc_han</code>)? How much rounding difference do the total checks allow?</li>
+    <li>Refunds: which document type, and which <code>AshraiLst</code> transaction type?</li>
+    <li>Can an API user be limited to sales only, and can each store or kiosk have its own user?</li>
+    <li>Is there a test company? Any rate limits or timeouts?</li>
+    <li>Does the invoice SMS support Hebrew, and is it charged per message?</li>
+    <li>The shopper’s receipt now never carries the OTECH invoice number. Can each kiosk have its <b>own document number series</b>, and will OTECH accept a number the kiosk issued (e.g. in <code>doc_asm</code>, up to 15 characters)? Is the printed receipt then valid, with the invoice sent later? To confirm with the customer’s accountant too.</li>
+  </ol>
+</section>
+
+</body>
+</html>

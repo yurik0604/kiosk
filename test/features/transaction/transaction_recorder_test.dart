@@ -92,14 +92,29 @@ void main() {
         now: t0.add(const Duration(minutes: 3)),
       );
 
-  test('begin persists a pending record with lines and a receipt number', () {
+  void approve(String uuid, {double amount = 100}) => recorder.markApproved(
+        uuid: uuid,
+        now: t0.add(const Duration(minutes: 3)),
+        payments: [
+          TxnPaymentSnapshot(
+            method: TxnPaymentMethod.creditCard,
+            amount: amount,
+            currencyCode: 'ILS',
+            approved: true,
+          ),
+        ],
+      );
+
+  test('begin persists a pending record with lines and no receipt number yet',
+      () {
     final uuid = beginTxn();
 
     final rec = repo.findByUuid(uuid)!;
     expect(rec.status, TxnStatus.pending);
     expect(rec.items, hasLength(2));
     expect(rec.items.map((i) => i.epc), containsAll(['EPC-A', 'EPC-B']));
-    expect(rec.receiptNumber, startsWith('kiosk5-20260802-'));
+    expect(rec.receiptNumber, isEmpty);
+    expect(rec.displayReference, uuid.substring(0, 8).toUpperCase());
     expect(rec.grandTotal, 100);
     expect(rec.isAnonymous, isTrue);
   });
@@ -124,6 +139,8 @@ void main() {
 
     var rec = repo.findByUuid(uuid)!;
     expect(rec.status, TxnStatus.approved);
+    expect(rec.receiptNumber, 'K3-0000001');
+    expect(rec.displayReference, 'K3-0000001');
     expect(rec.amountTendered, 100);
     expect(rec.approvedAt, isNotNull);
 
@@ -206,13 +223,33 @@ void main() {
     final rec = repo.findByUuid(uuid)!;
     expect(rec.status, TxnStatus.failed);
     expect(rec.statusReason, 'Card declined');
+    expect(rec.receiptNumber, isEmpty);
     expect(repo.pendingOutboxCount(), 0);
+  });
+
+  test('a declined attempt takes no receipt number: no gap in the series', () {
+    final declined = beginTxn();
+    recorder.markFailed(uuid: declined, reason: 'Card declined', now: t0);
+    final paid = beginTxn();
+    approve(paid);
+
+    expect(repo.findByUuid(paid)!.receiptNumber, 'K3-0000001');
+  });
+
+  test('approving twice keeps the first receipt number', () {
+    final uuid = beginTxn();
+    approve(uuid);
+    approve(uuid);
+
+    expect(repo.findByUuid(uuid)!.receiptNumber, 'K3-0000001');
   });
 
   group('lookups', () {
     test('findByReceiptNumber / findByPhone / findByEpc resolve the record',
         () {
       final uuid = beginTxn(phone: '0543383969');
+      expect(repo.findByReceiptNumber(''), isNull);
+      approve(uuid);
       final rec = repo.findByUuid(uuid)!;
 
       expect(repo.findByReceiptNumber(rec.receiptNumber)?.uuid, uuid);
@@ -256,6 +293,7 @@ void main() {
     test('default search matches receipt number OR phone (case-insensitive)',
         () {
       final uuid = beginTxn(phone: '0543383969');
+      approve(uuid);
       final rec = repo.findByUuid(uuid)!;
 
       // by phone substring
@@ -266,6 +304,12 @@ void main() {
       // by receipt number substring, mixed case
       final byReceipt = repo.page(search: rec.receiptNumber.toUpperCase());
       expect(byReceipt.items.map((r) => r.uuid), contains(uuid));
+
+      // an unapproved attempt by its short reference
+      final attempt = beginTxn();
+      final short = repo.findByUuid(attempt)!.displayReference;
+      expect(repo.page(search: short).items.map((r) => r.uuid), [attempt]);
+      expect(repo.page(search: short).totalCount, 1);
 
       // no match
       expect(repo.page(search: 'zzz-nope').items, isEmpty);
@@ -325,26 +369,51 @@ void main() {
   });
 
   group('receipt numbers', () {
-    test('are sequential and unique per kiosk-day', () {
+    test('count up by one in the kiosk till series', () {
       final service = container.read(receiptNumberServiceProvider);
-      final n1 = service.next(kioskSlug: 'kiosk5', now: t0);
-      final n2 = service.next(kioskSlug: 'kiosk5', now: t0);
-      final n3 = service.next(kioskSlug: 'kiosk5', now: t0);
-      expect(n1, 'kiosk5-20260802-000001');
-      expect(n2, 'kiosk5-20260802-000002');
-      expect(n3, 'kiosk5-20260802-000003');
-      expect({n1, n2, n3}, hasLength(3));
+      expect(service.next(kioskId: 12), 'K12-0000001');
+      expect(service.next(kioskId: 12), 'K12-0000002');
+      expect(service.next(kioskId: 12), 'K12-0000003');
     });
 
-    test('reset per day and are independent per kiosk', () {
+    test('never restart and are independent per kiosk', () {
       final service = container.read(receiptNumberServiceProvider);
-      final day1 = service.next(kioskSlug: 'kiosk5', now: t0);
-      final day2 =
-          service.next(kioskSlug: 'kiosk5', now: t0.add(const Duration(days: 1)));
-      final other = service.next(kioskSlug: 'kiosk9', now: t0);
-      expect(day1, 'kiosk5-20260802-000001');
-      expect(day2, 'kiosk5-20260803-000001');
-      expect(other, 'kiosk9-20260802-000001');
+      expect(service.next(kioskId: 12), 'K12-0000001');
+      expect(service.next(kioskId: 9), 'K9-0000001');
+      expect(service.next(kioskId: 12), 'K12-0000002');
+    });
+
+    test('continue across service instances (restart)', () {
+      container.read(receiptNumberServiceProvider).next(kioskId: 12);
+      final restarted = ReceiptNumberService(
+        container.read(objectBoxProvider),
+      );
+      expect(restarted.next(kioskId: 12), 'K12-0000002');
+    });
+
+    test('continue above the backend count after a wipe, never go back', () {
+      final service = container.read(receiptNumberServiceProvider);
+      expect(service.ensureAbove(kioskId: 12, seq: 41), isTrue);
+      expect(service.next(kioskId: 12), 'K12-0000042');
+
+      // An older (lower) backend count never lowers the counter.
+      expect(service.ensureAbove(kioskId: 12, seq: 10), isFalse);
+      expect(service.next(kioskId: 12), 'K12-0000043');
+
+      // Nothing to do without a kiosk or a count.
+      expect(service.ensureAbove(kioskId: 0, seq: 5), isFalse);
+      expect(service.ensureAbove(kioskId: 12, seq: 0), isFalse);
+    });
+
+    test('fit a 15-character ERP reference for 6-digit kiosk ids', () {
+      expect(
+        ReceiptNumberService.format(kioskId: 999999, seq: 1).length,
+        lessThanOrEqualTo(15),
+      );
+      expect(
+        ReceiptNumberService.format(kioskId: 4, seq: 12345678),
+        'K4-12345678',
+      );
     });
   });
 

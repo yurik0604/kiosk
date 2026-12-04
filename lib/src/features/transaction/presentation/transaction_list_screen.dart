@@ -8,18 +8,24 @@ import 'package:intl/intl.dart';
 import '../../../core/format/currency.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../data/remote_sales_controller.dart';
 import '../data/transaction_query_controller.dart';
 import '../data/transaction_repository.dart';
 import '../domain/transaction_enums.dart';
 import '../domain/txn_record.dart';
+import 'remote_sales_view.dart';
 import 'transaction_detail_screen.dart';
 
-/// Admin browser for locally-stored kiosk transactions.
+/// Staff browser for the kiosk's sales, in two tabs:
 ///
-/// A single search field filters by receipt number or phone by default, or by
-/// EPC when the "EPC" toggle is on. Results use cursor-based smart pagination
-/// (infinite scroll) over the local ObjectBox store — the same pattern as the
-/// catalog list. Read-only; proves the audit data is queryable.
+/// - **On this kiosk**: what the kiosk still holds — sales not yet sent to the
+///   backend, and payment attempts that never became a sale (declined,
+///   cancelled, or awaiting staff). A sale is deleted from the kiosk once the
+///   backend has its final report.
+/// - **All sales**: this kiosk's sales from the backend (`GET /v1/sales/`).
+///
+/// One search field filters both: receipt number or phone by default, or EPC
+/// when the "EPC" toggle is on. Both lists load page by page as they scroll.
 class TransactionListScreen extends ConsumerStatefulWidget {
   const TransactionListScreen({super.key});
 
@@ -40,6 +46,7 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(transactionQueryControllerProvider.notifier).loadItems();
+        ref.read(remoteSalesControllerProvider.notifier).refresh();
       }
     });
   }
@@ -55,15 +62,28 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
   void _onSearchChanged() {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref
-          .read(transactionQueryControllerProvider.notifier)
-          .setQuery(_searchController.text);
+      final text = _searchController.text;
+      ref.read(transactionQueryControllerProvider.notifier).setQuery(text);
+      ref.read(remoteSalesControllerProvider.notifier).setQuery(text);
     });
   }
 
   void _clearSearch() {
     _searchController.clear();
     ref.read(transactionQueryControllerProvider.notifier).setQuery('');
+    ref.read(remoteSalesControllerProvider.notifier).setQuery('');
+  }
+
+  void _setByEpc(bool byEpc) {
+    ref.read(transactionQueryControllerProvider.notifier).setByEpc(byEpc);
+    ref.read(remoteSalesControllerProvider.notifier).setByEpc(byEpc);
+  }
+
+  Future<void> _refreshBoth() async {
+    await Future.wait([
+      ref.read(transactionQueryControllerProvider.notifier).refresh(),
+      ref.read(remoteSalesControllerProvider.notifier).refresh(),
+    ]);
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -91,76 +111,86 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
         .watch(transactionRepositoryProvider)
         .pendingTransactionCount();
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(onRefresh: controller.refresh),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KioskTokens.spaceL,
-                0,
-                KioskTokens.spaceL,
-                KioskTokens.spaceS,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SearchBar(
-                    controller: _searchController,
-                    byEpc: state.byEpc,
-                    onClear: _clearSearch,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      FilterChip(
-                        label: const Text('Search EPC'),
-                        selected: state.byEpc,
-                        onSelected: controller.setByEpc,
-                        avatar: Icon(
-                          Icons.nfc_rounded,
-                          size: 18,
-                          color: state.byEpc
-                              ? Theme.of(
-                                  context,
-                                ).colorScheme.onSecondaryContainer
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      const Spacer(),
-                      if (pendingTxns > 0)
-                        Chip(
-                          avatar: const Icon(
-                            Icons.cloud_upload_outlined,
-                            size: 16,
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              _Header(onRefresh: _refreshBoth),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KioskTokens.spaceL,
+                  0,
+                  KioskTokens.spaceL,
+                  KioskTokens.spaceS,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SearchBar(
+                      controller: _searchController,
+                      byEpc: state.byEpc,
+                      onClear: _clearSearch,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        FilterChip(
+                          label: const Text('Search EPC'),
+                          selected: state.byEpc,
+                          onSelected: _setByEpc,
+                          avatar: Icon(
+                            Icons.nfc_rounded,
+                            size: 18,
+                            color: state.byEpc
+                                ? Theme.of(
+                                    context,
+                                  ).colorScheme.onSecondaryContainer
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                           ),
-                          label: Text('$pendingTxns unsynced'),
+                          showCheckmark: false,
                           visualDensity: VisualDensity.compact,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${state.totalCount} result(s)',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                        const Spacer(),
+                        if (pendingTxns > 0)
+                          Chip(
+                            avatar: const Icon(
+                              Icons.cloud_upload_outlined,
+                              size: 16,
+                            ),
+                            label: Text('$pendingTxns not sent yet'),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              TabBar(
+                tabs: [
+                  Tab(text: 'On this kiosk (${state.totalCount})'),
+                  const Tab(text: 'All sales'),
                 ],
               ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: _Body(
-                state: state,
-                scrollController: _scrollController,
-                onScroll: _onScroll,
-                onRetry: controller.loadItems,
-                onRefresh: controller.refresh,
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _Body(
+                      state: state,
+                      scrollController: _scrollController,
+                      onScroll: _onScroll,
+                      onRetry: controller.loadItems,
+                      onRefresh: controller.refresh,
+                    ),
+                    const RemoteSalesView(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -300,8 +330,8 @@ class _Body extends StatelessWidget {
       return Center(
         child: Text(
           state.isSearching
-              ? 'No matching transactions.'
-              : 'No transactions found.',
+              ? 'Nothing on this kiosk matches.'
+              : 'Nothing waiting on this kiosk: every sale is on the server.',
         ),
       );
     }
@@ -379,7 +409,7 @@ class _TxnTile extends StatelessWidget {
     return ListTile(
       leading: _StatusDot(status: record.status),
       title: Text(
-        record.receiptNumber,
+        record.displayReference,
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(

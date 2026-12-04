@@ -40,7 +40,6 @@ class ReceiptDocument {
     required this.total,
     this.currency = DisplayCurrency.ils,
     this.transactionId,
-    this.invoiceNumber,
     this.receiptNumber,
     required this.timestamp,
     this.isExchangeSlip = false,
@@ -71,13 +70,8 @@ class ReceiptDocument {
   /// Approved payment reference, printed for traceability. May be null.
   final String? transactionId;
 
-  /// The ERP's official invoice-receipt number, when the sale was recorded in
-  /// the ERP before printing. Null on kiosks without an ERP, or when the ERP
-  /// couldn't be reached (the sale is then posted later).
-  final String? invoiceNumber;
-
-  /// The kiosk's own receipt number (`kiosk5-20260802-000042`), printed so a
-  /// receipt can always be looked up, with or without an ERP invoice.
+  /// The kiosk's own receipt number (`K12-0000042`), from its till series.
+  /// The receipt prints right after payment; the ERP invoice follows later.
   final String? receiptNumber;
 
   /// When the receipt was produced.

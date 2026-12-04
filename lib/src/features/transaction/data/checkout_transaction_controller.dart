@@ -44,14 +44,21 @@ class CheckoutTransactionController {
   /// The uuid of the transaction currently being recorded, if any.
   String? get activeUuid => _activeUuid;
 
-  /// The kiosk receipt number of the active transaction, if any.
+  /// The kiosk receipt number of the active transaction, once its payment is
+  /// approved (null before: numbers are issued at approval).
   String? get activeReceiptNumber {
+    final number = _activeRecord?.receiptNumber;
+    return number == null || number.isEmpty ? null : number;
+  }
+
+  /// How to refer to the active transaction: its receipt number, or before
+  /// approval a short form of its terminal reference.
+  String? get activeReference => _activeRecord?.displayReference;
+
+  TxnRecord? get _activeRecord {
     final uuid = _activeUuid;
     if (uuid == null) return null;
-    return _ref
-        .read(transactionRepositoryProvider)
-        .findByUuid(uuid)
-        ?.receiptNumber;
+    return _ref.read(transactionRepositoryProvider).findByUuid(uuid);
   }
 
   TransactionRecorder get _recorder => _ref.read(transactionRecorderProvider);

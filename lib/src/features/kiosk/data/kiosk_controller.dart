@@ -14,6 +14,7 @@ import '../../detacher/data/detacher_warm_up.dart';
 import '../../group/data/group_controller.dart';
 import '../../printer/data/printer_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
+import '../../transaction/data/receipt_number_service.dart';
 import '../domain/kiosk.dart';
 import '../domain/kiosk_state.dart';
 import 'kiosk_service.dart';
@@ -86,6 +87,9 @@ class KioskController extends Notifier<KioskStateData> {
         await _wipeForNewKiosk();
       }
 
+      // Before any sale can start: a wiped or replaced device continues the
+      // kiosk's receipt series above what the backend already holds.
+      _syncReceiptCounter(kiosk);
       state = KioskStateData.ready(kiosk);
       await _persist(kiosk);
       // Server is the source of truth: (re)initialize the reader + printer from
@@ -121,6 +125,20 @@ class KioskController extends Notifier<KioskStateData> {
         reason: KioskFailureReason.serverError,
       );
       return false;
+    }
+  }
+
+  void _syncReceiptCounter(Kiosk kiosk) {
+    try {
+      ref
+          .read(receiptNumberServiceProvider)
+          .ensureAbove(kioskId: kiosk.id, seq: kiosk.lastReceiptSeq);
+    } catch (e, st) {
+      _log.e(
+        'KioskController: could not sync the receipt counter',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 

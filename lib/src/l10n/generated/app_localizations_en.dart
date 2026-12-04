@@ -1275,13 +1275,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Roomy reusable bag with reinforced handles.';
 
   @override
-  String get paymentRegisteringSaleTitle => 'Payment approved';
-
-  @override
-  String get paymentRegisteringSaleBody =>
-      'Issuing your invoice — just a moment…';
-
-  @override
   String get erpPreflightTitle => 'Let\'s get a staff member';
 
   @override

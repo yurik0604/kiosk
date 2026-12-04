@@ -88,15 +88,6 @@ class SaleSyncService {
   /// Wait between attempts while the device can't authenticate / has no kiosk.
   static const Duration configBackoff = Duration(minutes: 15);
 
-  /// How far back the worker refreshes the ERP state of delivered sales.
-  static const Duration refreshWindow = Duration(days: 7);
-
-  /// Checkout waits at most this long for the ERP invoice number.
-  static const Duration checkoutBudget = Duration(seconds: 10);
-
-  /// How often checkout asks for it.
-  static const Duration checkoutPollInterval = Duration(seconds: 1);
-
   /// Sends [txnUuid]'s report now, ignoring its backoff (the checkout path).
   Future<SaleSyncOutcome> syncNow(String txnUuid) async {
     final row = _repo.outboxFor(txnUuid, SyncDestination.beServer);
@@ -107,61 +98,79 @@ class SaleSyncService {
     return _process(row);
   }
 
-  /// Sends [txnUuid]'s report, then asks the backend for the ERP outcome until
-  /// it is settled or [budget] is over — so the receipt can carry the invoice
-  /// number. Running out of time loses nothing: the report keeps its place in
-  /// the outbox, and the worker keeps asking for the ERP outcome.
-  Future<SaleSyncOutcome> syncAndAwaitInvoice(
-    String txnUuid, {
-    Duration budget = checkoutBudget,
-    Duration interval = checkoutPollInterval,
-  }) {
-    var expired = false;
-
-    Future<SaleSyncOutcome> run() async {
-      var outcome = await syncNow(txnUuid);
-      // A report the worker is sending (or has sent) is skipped here: its ERP
-      // outcome can still be asked for.
-      bool awaiting() =>
-          outcome.state?.erpStatus == ErpSyncStatus.pending ||
-          (outcome.skipped != null && _isOnItsWay(txnUuid));
-      while (!expired && awaiting()) {
-        await Future<void>.delayed(interval);
-        if (expired) break;
-        final next = await refreshStatus(txnUuid);
-        if (next.isSent) outcome = next;
-      }
-      return outcome;
-    }
-
-    return run().timeout(
-      budget,
-      onTimeout: () {
-        expired = true;
-        return const SaleSyncOutcome.skipped('no ERP outcome in time');
-      },
-    );
-  }
-
-  bool _isOnItsWay(String txnUuid) {
-    final status = _repo.outboxFor(txnUuid, SyncDestination.beServer)?.status;
-    return status == OutboxStatus.inflight || status == OutboxStatus.synced;
-  }
-
-  /// Sends every due report (oldest first), then refreshes the ERP state of
-  /// delivered sales still awaiting it. Returns the number of reports sent.
+  /// Sends every due report, oldest first. Returns the number sent.
+  ///
+  /// The first failure that isn't about one sale alone (no network, server
+  /// down, not signed in) ends the pass: every other report would fail the
+  /// same way, each after a full timeout. Once the backend answers, the reports
+  /// still waiting out a backoff from the outage are sent too ([retryAll]).
   Future<int> drainDue() async {
+    var sent = await _drainPass();
+    if (sent > 0 && _makeAllDue() > 0) sent += await _drainPass();
+    return sent;
+  }
+
+  /// The network is back: sends every waiting report now, whatever its backoff.
+  Future<int> retryAll() async {
+    _makeAllDue();
+    return drainDue();
+  }
+
+  Future<int> _drainPass() async {
     var sent = 0;
     for (final row in _repo.dueOutbox(SyncDestination.beServer, _now())) {
       final outcome = await _process(row);
       if (outcome.isSent) {
         sent++;
-      } else if (outcome.error != null && _lastWasConfig) {
-        break; // every row would fail the same way
+      } else if (outcome.error != null &&
+          _lastFailure != SaleApiOutcome.rejected) {
+        break; // not this sale's fault: the others would fail the same way
       }
     }
-    await _refreshAwaitingErp();
     return sent;
+  }
+
+  /// Clears the backoff of every waiting report. Returns how many waited.
+  int _makeAllDue() {
+    final waiting = _repo.box.store.runInTransaction(TxMode.write, () {
+      final rows = _repo
+          .pendingOutbox(destination: SyncDestination.beServer)
+          .where((r) => r.nextAttemptAt != null)
+          .toList(growable: false);
+      for (final row in rows) {
+        _repo.putOutbox(row..nextAttemptAt = null);
+      }
+      return rows.length;
+    });
+    if (waiting > 0) {
+      _log.i('Sale sync: $waiting waiting report(s) made due now');
+    }
+    return waiting;
+  }
+
+  /// Deletes finished sales the backend already has — left on the kiosk by app
+  /// versions that kept them. Call once at startup. Returns how many.
+  int removeSyncedSales() {
+    final uuids = _repo.box.txnOutbox
+        .getAll()
+        .where(
+          (row) =>
+              row.destination == SyncDestination.beServer &&
+              row.status == OutboxStatus.synced,
+        )
+        .map((row) => row.txnUuid)
+        .toList(growable: false);
+    var removed = 0;
+    for (final uuid in uuids) {
+      if (_repo.findByUuid(uuid)?.status == TxnStatus.completed &&
+          _repo.deleteSale(uuid)) {
+        removed++;
+      }
+    }
+    if (removed > 0) {
+      _log.i('Sale sync: removed $removed sale(s) the backend already has');
+    }
+    return removed;
   }
 
   /// Re-queues reports left `inflight` by a crash. Call once at startup.
@@ -270,18 +279,21 @@ class SaleSyncService {
 
   // --- Internals --------------------------------------------------------------
 
-  bool _lastWasConfig = false;
+  /// How the last failed send failed (null after a success).
+  SaleApiOutcome? _lastFailure;
 
   Future<SaleSyncOutcome> _process(TxnOutbox candidate) async {
     if (!_claimed.add(candidate.id)) {
       return const SaleSyncOutcome.skipped('already in flight');
     }
-    _lastWasConfig = false;
+    _lastFailure = null;
     try {
       // Re-read under the claim: a drain holds a list loaded earlier.
       final row = _repo.outboxById(candidate.id);
       if (row == null || row.status != OutboxStatus.pending) {
-        return SaleSyncOutcome.skipped('report is ${row?.status.name ?? 'gone'}');
+        return SaleSyncOutcome.skipped(
+          'report is ${row?.status.name ?? 'gone'}',
+        );
       }
       final record = _repo.findByUuid(row.txnUuid);
       if (record != null && !_belongsHere(record)) {
@@ -322,12 +334,22 @@ class SaleSyncService {
 
   void _markDelivered(int rowId, String sentPayload, SaleRemoteState state) {
     final now = _now();
+    final uuid = _repoUuid(rowId);
+    var deleted = false;
     _repo.box.store.runInTransaction(TxMode.write, () {
       final row = _repo.outboxById(rowId);
       if (row == null) return;
       // A newer report (e.g. the sale completed) may have replaced the one we
       // sent while it was in flight: keep that one pending.
       final superseded = row.payloadJson != sentPayload;
+      // The backend now holds the sale's final report: the kiosk no longer
+      // needs it (staff see it from the backend's sales list).
+      final record = _repo.findByUuid(row.txnUuid);
+      if (!superseded && record?.status == TxnStatus.completed) {
+        _repo.deleteSale(row.txnUuid);
+        deleted = true;
+        return;
+      }
       row
         ..status = superseded ? OutboxStatus.pending : OutboxStatus.synced
         ..syncedAt = superseded ? null : now
@@ -337,8 +359,8 @@ class SaleSyncService {
       _applyRemoteStateInTxn(row.txnUuid, state, now);
     });
     _log.i(
-      'Sale sync: delivered ${_repoUuid(rowId)} — ERP ${state.erpStatus.name}'
-      '${state.invoiceNumber == null ? '' : ' ${state.invoiceNumber}'}',
+      'Sale sync: delivered $uuid — ERP ${state.erpStatus.name}'
+      '${deleted ? ' — removed from the kiosk' : ''}',
     );
   }
 
@@ -350,7 +372,11 @@ class SaleSyncService {
     });
   }
 
-  void _applyRemoteStateInTxn(String uuid, SaleRemoteState state, DateTime now) {
+  void _applyRemoteStateInTxn(
+    String uuid,
+    SaleRemoteState state,
+    DateTime now,
+  ) {
     final record = _repo.findByUuid(uuid);
     if (record == null) return;
     record
@@ -369,7 +395,7 @@ class SaleSyncService {
 
   SaleSyncOutcome _fail(int rowId, SaleApiOutcome outcome, String error) {
     final now = _now();
-    _lastWasConfig = outcome == SaleApiOutcome.config;
+    _lastFailure = outcome;
     _repo.box.store.runInTransaction(TxMode.write, () {
       final row = _repo.outboxById(rowId);
       if (row == null) return;
@@ -401,19 +427,5 @@ class SaleSyncService {
     final exp = _baseBackoff * pow(2, (attempt - 1).clamp(0, 16)).toInt();
     final capped = exp > _maxBackoff ? _maxBackoff : exp;
     return capped * (0.8 + _random.nextDouble() * 0.4);
-  }
-
-  /// Delivered sales still waiting for their ERP post: ask the backend.
-  Future<void> _refreshAwaitingErp() async {
-    final since = _now().subtract(refreshWindow);
-    for (final TxnRecord record in _repo.awaitingErp(since: since)) {
-      final row = _repo.outboxFor(record.uuid, SyncDestination.beServer);
-      if (row?.status != OutboxStatus.synced) continue; // not delivered yet
-      if (!_belongsHere(record)) continue;
-      final outcome = await refreshStatus(record.uuid);
-      // Backend unreachable: try next pass. A problem with this sale alone (the
-      // backend doesn't know it) must not hold up the others.
-      if (!outcome.isSent && outcome.canRetry) break;
-    }
   }
 }

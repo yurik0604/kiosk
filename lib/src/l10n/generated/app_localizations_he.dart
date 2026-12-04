@@ -1270,12 +1270,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get bagLargeDescription => 'שקית מרווחת עם ידיות מחוזקות.';
 
   @override
-  String get paymentRegisteringSaleTitle => 'התשלום אושר';
-
-  @override
-  String get paymentRegisteringSaleBody => 'מפיקים את החשבונית שלך — רק רגע…';
-
-  @override
   String get erpPreflightTitle => 'נקרא לאיש צוות';
 
   @override
