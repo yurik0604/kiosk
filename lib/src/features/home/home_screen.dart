@@ -78,11 +78,9 @@ class HomeScreen extends ConsumerWidget {
 class _TopBar extends ConsumerWidget {
   const _TopBar({required this.onOpenMenu});
 
+  /// Opens the staff menu: a tap on the header's store icon (the row has no
+  /// separate menu button).
   final VoidCallback onOpenMenu;
-
-  /// The hamburger is the only tappable control in the row, so it keeps a
-  /// comfortable size while the staff-only status glyphs stay small.
-  static const double _menuIconSize = 36;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -99,17 +97,30 @@ class _TopBar extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-          ),
-          child: Icon(
-            KioskTokens.brandIcon,
-            color: scheme.onPrimaryContainer,
-            size: 32,
+        // The store icon opens the staff menu. A Material + InkWell, so the
+        // tap shows a ripple on the tile's own color.
+        Tooltip(
+          message: l10n.menu,
+          child: Semantics(
+            button: true,
+            label: l10n.menu,
+            child: Material(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onOpenMenu,
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: Icon(
+                    KioskTokens.brandIcon,
+                    color: scheme.onPrimaryContainer,
+                    size: 32,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: KioskTokens.spaceS),
@@ -178,15 +189,6 @@ class _TopBar extends ConsumerWidget {
                   tooltip: _printerTooltip(printerState, l10n),
                 ),
               ],
-            ),
-            const SizedBox(width: KioskTokens.spaceS),
-            Tooltip(
-              message: l10n.menu,
-              child: IconButton(
-                onPressed: onOpenMenu,
-                iconSize: _menuIconSize,
-                icon: Icon(Icons.menu_rounded, color: scheme.onSurfaceVariant),
-              ),
             ),
           ],
         ),
