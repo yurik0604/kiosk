@@ -521,5 +521,17 @@
   "paymentNeedsAttentionReference": "אסמכתא: {reference}",
   "paymentNeedsAttentionDismiss": "הבנתי, אפנה לאיש צוות",
   "paymentUnavailableTitle": "התשלום אינו זמין בעמדה זו",
-  "paymentUnavailableBody": "אנא פנו לאיש צוות לעזרה."
+  "paymentUnavailableBody": "אנא פנו לאיש צוות לעזרה.",
+  "menuDeactivateTags": "השבתת תגים",
+  "menuDeactivateTagsHint": "סימון תגים כנמכרים, בבת אחת",
+  "deactivateTagsTitle": "השבתת תגים",
+  "deactivateTagsIntro": "הניחו את התגים בסל ולחצו על 'התחל'. כל תג שאין עליו סימון נמכר יקבל אותו בבת אחת, כפי שהמסיר מסמן תג שנמכר. 'שחזור תגים' מבטל זאת.",
+  "deactivateTagsDeactivating": "משביתים {count} תגים…",
+  "deactivateTagsDone": "הסתיים: {deactivated} הושבתו, {failed} נכשלו",
+  "deactivateTagsNoneFound": "לא נמצאו תגים להשבתה.",
+  "deactivateTagsDeactivated": "הושבתו",
+  "deactivateTagsFailed": "ההשבתה נכשלה: {error}",
+  "restoreTagsReaderNotConnected": "הקורא לא מחובר",
+  "restoreTagsUnknownItem": "לא נמצא בקטלוג",
+  "deactivateTagsNotNeeded": "לא נדרשת השבתה"
 }

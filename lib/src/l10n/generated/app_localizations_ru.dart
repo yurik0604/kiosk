@@ -1370,4 +1370,47 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get paymentUnavailableBody => 'Пожалуйста, обратитесь к сотруднику.';
+
+  @override
+  String get menuDeactivateTags => 'Деактивация меток';
+
+  @override
+  String get menuDeactivateTagsHint => 'Пометить метки как проданные разом';
+
+  @override
+  String get deactivateTagsTitle => 'Деактивация меток';
+
+  @override
+  String get deactivateTagsIntro =>
+      'Положите метки в корзину и нажмите «Старт». Все метки без отметки о продаже получают её одновременно — как при снятии на детачере. «Восстановление меток» это отменяет.';
+
+  @override
+  String deactivateTagsDeactivating(int count) {
+    return 'Деактивируем меток: $count…';
+  }
+
+  @override
+  String deactivateTagsDone(int deactivated, int failed) {
+    return 'Готово: деактивировано $deactivated, ошибок $failed';
+  }
+
+  @override
+  String get deactivateTagsNoneFound => 'Метки для деактивации не найдены.';
+
+  @override
+  String get deactivateTagsDeactivated => 'Деактивировано';
+
+  @override
+  String deactivateTagsFailed(String error) {
+    return 'Ошибка деактивации: $error';
+  }
+
+  @override
+  String get restoreTagsReaderNotConnected => 'Ридер не подключён';
+
+  @override
+  String get restoreTagsUnknownItem => 'Нет в каталоге';
+
+  @override
+  String get deactivateTagsNotNeeded => 'Деактивация не нужна';
 }

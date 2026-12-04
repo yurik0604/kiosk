@@ -1372,4 +1372,47 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paymentUnavailableBody => 'يرجى طلب المساعدة من أحد الموظفين.';
+
+  @override
+  String get menuDeactivateTags => 'تعطيل البطاقات';
+
+  @override
+  String get menuDeactivateTagsHint => 'وسم البطاقات كمُباعة دفعة واحدة';
+
+  @override
+  String get deactivateTagsTitle => 'تعطيل البطاقات';
+
+  @override
+  String get deactivateTagsIntro =>
+      'ضع البطاقات في السلة واضغط \"ابدأ\". تحصل كل بطاقة لا تحمل علامة البيع عليها دفعة واحدة، كما يَسِم المُزيل البطاقة المُباعة. \"استعادة البطاقات\" تُلغي ذلك.';
+
+  @override
+  String deactivateTagsDeactivating(int count) {
+    return 'جارٍ تعطيل $count بطاقات…';
+  }
+
+  @override
+  String deactivateTagsDone(int deactivated, int failed) {
+    return 'تم: عُطّلت $deactivated، وفشلت $failed';
+  }
+
+  @override
+  String get deactivateTagsNoneFound => 'لم يُعثر على بطاقات لتعطيلها.';
+
+  @override
+  String get deactivateTagsDeactivated => 'تم تعطيلها';
+
+  @override
+  String deactivateTagsFailed(String error) {
+    return 'فشل التعطيل: $error';
+  }
+
+  @override
+  String get restoreTagsReaderNotConnected => 'القارئ غير متصل';
+
+  @override
+  String get restoreTagsUnknownItem => 'غير موجود في الكتالوج';
+
+  @override
+  String get deactivateTagsNotNeeded => 'لا حاجة للتعطيل';
 }

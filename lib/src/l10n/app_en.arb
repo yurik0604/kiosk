@@ -598,5 +598,20 @@
   "@paymentUnavailableTitle": {
     "description": "Checkout: no tender can be offered (no payment terminal configured and no other tender)."
   },
-  "paymentUnavailableBody": "Please ask a staff member for help."
+  "paymentUnavailableBody": "Please ask a staff member for help.",
+  "menuDeactivateTags": "Deactivate tags",
+  "menuDeactivateTagsHint": "Mark tags as sold, all at once",
+  "deactivateTagsTitle": "Deactivate tags",
+  "deactivateTagsIntro": "Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, as the detacher marks a sold tag. Restore tags undoes it.",
+  "deactivateTagsDeactivating": "Deactivating {count} tags…",
+  "@deactivateTagsDeactivating": {"placeholders": {"count": {"type": "int"}}},
+  "deactivateTagsDone": "Done: {deactivated} deactivated, {failed} failed",
+  "@deactivateTagsDone": {"placeholders": {"deactivated": {"type": "int"}, "failed": {"type": "int"}}},
+  "deactivateTagsNoneFound": "No tags to deactivate were found.",
+  "deactivateTagsDeactivated": "Deactivated",
+  "deactivateTagsFailed": "Deactivation failed: {error}",
+  "@deactivateTagsFailed": {"placeholders": {"error": {"type": "String"}}},
+  "restoreTagsReaderNotConnected": "Reader not connected",
+  "restoreTagsUnknownItem": "Not in the catalog",
+  "deactivateTagsNotNeeded": "No deactivation needed"
 }

@@ -1351,4 +1351,47 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get paymentUnavailableBody => 'אנא פנו לאיש צוות לעזרה.';
+
+  @override
+  String get menuDeactivateTags => 'השבתת תגים';
+
+  @override
+  String get menuDeactivateTagsHint => 'סימון תגים כנמכרים, בבת אחת';
+
+  @override
+  String get deactivateTagsTitle => 'השבתת תגים';
+
+  @override
+  String get deactivateTagsIntro =>
+      'הניחו את התגים בסל ולחצו על \'התחל\'. כל תג שאין עליו סימון נמכר יקבל אותו בבת אחת, כפי שהמסיר מסמן תג שנמכר. \'שחזור תגים\' מבטל זאת.';
+
+  @override
+  String deactivateTagsDeactivating(int count) {
+    return 'משביתים $count תגים…';
+  }
+
+  @override
+  String deactivateTagsDone(int deactivated, int failed) {
+    return 'הסתיים: $deactivated הושבתו, $failed נכשלו';
+  }
+
+  @override
+  String get deactivateTagsNoneFound => 'לא נמצאו תגים להשבתה.';
+
+  @override
+  String get deactivateTagsDeactivated => 'הושבתו';
+
+  @override
+  String deactivateTagsFailed(String error) {
+    return 'ההשבתה נכשלה: $error';
+  }
+
+  @override
+  String get restoreTagsReaderNotConnected => 'הקורא לא מחובר';
+
+  @override
+  String get restoreTagsUnknownItem => 'לא נמצא בקטלוג';
+
+  @override
+  String get deactivateTagsNotNeeded => 'לא נדרשת השבתה';
 }

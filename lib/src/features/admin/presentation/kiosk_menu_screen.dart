@@ -59,6 +59,12 @@ class KioskMenuScreen extends ConsumerWidget {
         hint: l10n.menuRestoreTagsHint,
         onTap: () => context.push(AppRoutes.restoreTags),
       ),
+      _MenuItem(
+        icon: Icons.block_rounded,
+        title: l10n.menuDeactivateTags,
+        hint: l10n.menuDeactivateTagsHint,
+        onTap: () => context.push(AppRoutes.deactivateTags),
+      ),
     ];
     final setup = [
       _MenuItem(

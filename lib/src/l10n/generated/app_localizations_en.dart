@@ -1356,4 +1356,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paymentUnavailableBody => 'Please ask a staff member for help.';
+
+  @override
+  String get menuDeactivateTags => 'Deactivate tags';
+
+  @override
+  String get menuDeactivateTagsHint => 'Mark tags as sold, all at once';
+
+  @override
+  String get deactivateTagsTitle => 'Deactivate tags';
+
+  @override
+  String get deactivateTagsIntro =>
+      'Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, as the detacher marks a sold tag. Restore tags undoes it.';
+
+  @override
+  String deactivateTagsDeactivating(int count) {
+    return 'Deactivating $count tags…';
+  }
+
+  @override
+  String deactivateTagsDone(int deactivated, int failed) {
+    return 'Done: $deactivated deactivated, $failed failed';
+  }
+
+  @override
+  String get deactivateTagsNoneFound => 'No tags to deactivate were found.';
+
+  @override
+  String get deactivateTagsDeactivated => 'Deactivated';
+
+  @override
+  String deactivateTagsFailed(String error) {
+    return 'Deactivation failed: $error';
+  }
+
+  @override
+  String get restoreTagsReaderNotConnected => 'Reader not connected';
+
+  @override
+  String get restoreTagsUnknownItem => 'Not in the catalog';
+
+  @override
+  String get deactivateTagsNotNeeded => 'No deactivation needed';
 }

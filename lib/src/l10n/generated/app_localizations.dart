@@ -2411,6 +2411,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please ask a staff member for help.'**
   String get paymentUnavailableBody;
+
+  /// No description provided for @menuDeactivateTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivate tags'**
+  String get menuDeactivateTags;
+
+  /// No description provided for @menuDeactivateTagsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark tags as sold, all at once'**
+  String get menuDeactivateTagsHint;
+
+  /// No description provided for @deactivateTagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivate tags'**
+  String get deactivateTagsTitle;
+
+  /// No description provided for @deactivateTagsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, as the detacher marks a sold tag. Restore tags undoes it.'**
+  String get deactivateTagsIntro;
+
+  /// No description provided for @deactivateTagsDeactivating.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivating {count} tags…'**
+  String deactivateTagsDeactivating(int count);
+
+  /// No description provided for @deactivateTagsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {deactivated} deactivated, {failed} failed'**
+  String deactivateTagsDone(int deactivated, int failed);
+
+  /// No description provided for @deactivateTagsNoneFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags to deactivate were found.'**
+  String get deactivateTagsNoneFound;
+
+  /// No description provided for @deactivateTagsDeactivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivated'**
+  String get deactivateTagsDeactivated;
+
+  /// No description provided for @deactivateTagsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Deactivation failed: {error}'**
+  String deactivateTagsFailed(String error);
+
+  /// No description provided for @restoreTagsReaderNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Reader not connected'**
+  String get restoreTagsReaderNotConnected;
+
+  /// No description provided for @restoreTagsUnknownItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the catalog'**
+  String get restoreTagsUnknownItem;
+
+  /// No description provided for @deactivateTagsNotNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'No deactivation needed'**
+  String get deactivateTagsNotNeeded;
 }
 
 class _AppLocalizationsDelegate

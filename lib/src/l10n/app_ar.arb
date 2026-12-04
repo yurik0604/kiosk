@@ -521,5 +521,17 @@
   "paymentNeedsAttentionReference": "المرجع: {reference}",
   "paymentNeedsAttentionDismiss": "حسنًا، سأطلب أحد الموظفين",
   "paymentUnavailableTitle": "الدفع غير متاح في هذا الكشك",
-  "paymentUnavailableBody": "يرجى طلب المساعدة من أحد الموظفين."
+  "paymentUnavailableBody": "يرجى طلب المساعدة من أحد الموظفين.",
+  "menuDeactivateTags": "تعطيل البطاقات",
+  "menuDeactivateTagsHint": "وسم البطاقات كمُباعة دفعة واحدة",
+  "deactivateTagsTitle": "تعطيل البطاقات",
+  "deactivateTagsIntro": "ضع البطاقات في السلة واضغط \"ابدأ\". تحصل كل بطاقة لا تحمل علامة البيع عليها دفعة واحدة، كما يَسِم المُزيل البطاقة المُباعة. \"استعادة البطاقات\" تُلغي ذلك.",
+  "deactivateTagsDeactivating": "جارٍ تعطيل {count} بطاقات…",
+  "deactivateTagsDone": "تم: عُطّلت {deactivated}، وفشلت {failed}",
+  "deactivateTagsNoneFound": "لم يُعثر على بطاقات لتعطيلها.",
+  "deactivateTagsDeactivated": "تم تعطيلها",
+  "deactivateTagsFailed": "فشل التعطيل: {error}",
+  "restoreTagsReaderNotConnected": "القارئ غير متصل",
+  "restoreTagsUnknownItem": "غير موجود في الكتالوج",
+  "deactivateTagsNotNeeded": "لا حاجة للتعطيل"
 }

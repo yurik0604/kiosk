@@ -134,6 +134,19 @@ class TagProcessingCoordinator extends Notifier<TagProcessingState> {
     }
   }
 
+  /// Decodes [rfidTags] through the same pipeline the cart's reads take —
+  /// barcode decode (with its per-EPC cache) and the group filter, under the
+  /// group's encoding standard — and returns the resulting [Tag]s. Unlike the
+  /// reader's reads, the result is NOT broadcast on [processedTags], so it
+  /// never reaches the cart. For staff screens that show what a tag is (e.g.
+  /// restore / deactivate tags). Tags that don't decode, or that the group
+  /// filter drops, are left out.
+  Future<List<Tag>> decodeTags(List<RfidTag> rfidTags) async {
+    if (rfidTags.isEmpty) return const [];
+    final result = await _pipeline.processBatch(rfidTags);
+    return result.tags;
+  }
+
   void _handleReaderEvent(ReaderEvent event) {
     if (event is ReaderTagsEvent && event.tags.isNotEmpty) {
       _enqueue(event.tags);

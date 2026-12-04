@@ -521,5 +521,17 @@
   "paymentNeedsAttentionReference": "Номер: {reference}",
   "paymentNeedsAttentionDismiss": "Хорошо, обращусь к сотруднику",
   "paymentUnavailableTitle": "Оплата на этом киоске недоступна",
-  "paymentUnavailableBody": "Пожалуйста, обратитесь к сотруднику."
+  "paymentUnavailableBody": "Пожалуйста, обратитесь к сотруднику.",
+  "menuDeactivateTags": "Деактивация меток",
+  "menuDeactivateTagsHint": "Пометить метки как проданные разом",
+  "deactivateTagsTitle": "Деактивация меток",
+  "deactivateTagsIntro": "Положите метки в корзину и нажмите «Старт». Все метки без отметки о продаже получают её одновременно — как при снятии на детачере. «Восстановление меток» это отменяет.",
+  "deactivateTagsDeactivating": "Деактивируем меток: {count}…",
+  "deactivateTagsDone": "Готово: деактивировано {deactivated}, ошибок {failed}",
+  "deactivateTagsNoneFound": "Метки для деактивации не найдены.",
+  "deactivateTagsDeactivated": "Деактивировано",
+  "deactivateTagsFailed": "Ошибка деактивации: {error}",
+  "restoreTagsReaderNotConnected": "Ридер не подключён",
+  "restoreTagsUnknownItem": "Нет в каталоге",
+  "deactivateTagsNotNeeded": "Деактивация не нужна"
 }

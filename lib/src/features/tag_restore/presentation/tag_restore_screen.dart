@@ -3,19 +3,32 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/format/currency.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../detacher/domain/detacher_config.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
 import '../../rfid/domain/reader_status.dart';
+import '../../catalog/domain/catalog_item.dart';
+import '../../catalog/domain/catalog_item_display.dart';
+import '../../session/presentation/product_card.dart' show productFallbackIcon;
+import '../data/tag_product.dart';
 import '../data/tag_restore_controller.dart';
+import '../domain/tag_mark_codec.dart';
 
-/// Staff screen: put detached tags in the bucket, press Start, and every tag
-/// carrying the sold mark is restored in one parallel pass — with live counts
-/// of the tags detected and restored. Needs the reader connected.
+/// Staff screen: put tags in the bucket, press Start, and every tag the [mode]
+/// applies to is rewritten in one parallel pass — with live counts of the tags
+/// detected and rewritten. Needs the reader connected.
+///
+/// - [TagMarkMode.restore] (Restore tags): takes the sold mark off detached
+///   tags so they can be put back on items.
+/// - [TagMarkMode.deactivate] (Deactivate tags): puts the sold mark on, as the
+///   detacher marks a sold tag; Restore tags undoes it.
 class TagRestoreScreen extends ConsumerWidget {
-  const TagRestoreScreen({super.key});
+  const TagRestoreScreen({super.key, this.mode = TagMarkMode.restore});
+
+  final TagMarkMode mode;
 
   static const _green = Color(0xFF1F9D55);
 
@@ -24,18 +37,24 @@ class TagRestoreScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final state = ref.watch(tagRestoreControllerProvider);
-    final controller = ref.read(tagRestoreControllerProvider.notifier);
+    final provider = tagMarkControllerProvider(mode);
+    final state = ref.watch(provider);
+    final controller = ref.read(provider.notifier);
+    final restore = mode == TagMarkMode.restore;
     final connected = ref.watch(
       rfidReaderControllerProvider.select((s) => s.status.isConnected),
     );
-    final detected = state.items.length;
+    // The tags the pass rewrites (not the ones that don't need it).
+    final detected = state.toRewrite.length;
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            _Header(title: l10n.restoreTagsTitle),
+            _Header(
+              title: restore ? l10n.restoreTagsTitle : l10n.deactivateTagsTitle,
+              trailing: _ReaderStatus(connected: connected),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -53,16 +72,6 @@ class TagRestoreScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _Notice(
-                          icon: connected
-                              ? Icons.sensors_rounded
-                              : Icons.sensors_off_rounded,
-                          color: connected ? _green : scheme.error,
-                          text: connected
-                              ? l10n.restoreTagsReaderConnected
-                              : l10n.restoreTagsReaderOffline,
-                        ),
-                        const SizedBox(height: KioskTokens.spaceS),
-                        _Notice(
                           icon: Icons.sell_rounded,
                           color: scheme.primary,
                           text: switch (controller.soldMark) {
@@ -78,7 +87,9 @@ class TagRestoreScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: KioskTokens.spaceL),
                         Text(
-                          l10n.restoreTagsIntro,
+                          restore
+                              ? l10n.restoreTagsIntro
+                              : l10n.deactivateTagsIntro,
                           style: text.titleMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                             height: 1.4,
@@ -100,44 +111,53 @@ class TagRestoreScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: KioskTokens.spaceS),
                             _Counter(
-                              label: l10n.restoreTagsRestored,
-                              value: '${state.restoredCount}/$detected',
-                              color: _green,
+                              label: restore
+                                  ? l10n.restoreTagsRestored
+                                  : l10n.deactivateTagsDeactivated,
+                              value: '${state.rewrittenCount}/$detected',
+                              color: _doneColor(mode, scheme),
                             ),
                           ],
                         ),
                         const SizedBox(height: KioskTokens.spaceM),
-                        _Progress(state: state),
+                        _Progress(state: state, mode: mode),
                         const SizedBox(height: KioskTokens.spaceS),
-                        _StatusLine(state: state),
+                        _StatusLine(state: state, mode: mode),
                         if (state.items.isNotEmpty) ...[
                           const SizedBox(height: KioskTokens.spaceM),
-                          for (final item in state.items) _ItemRow(item: item),
+                          for (final item in state.items)
+                            _ItemRow(item: item, mode: mode),
                         ],
-                        const SizedBox(height: KioskTokens.spaceL),
-                        FilledButton.icon(
-                          onPressed: !connected || state.isBusy
-                              ? null
-                              : () {
-                                  HapticFeedback.mediumImpact();
-                                  controller.start();
-                                },
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: KioskTokens.spaceM,
-                            ),
-                            textStyle: text.titleLarge,
-                          ),
-                          icon: const Icon(Icons.restore_rounded, size: 32),
-                          label: Text(
-                            state.phase == TagRestorePhase.idle
-                                ? l10n.restoreTagsStart
-                                : l10n.restoreTagsStartAgain,
-                          ),
-                        ),
                       ],
                     ),
                   ),
+                ),
+              ),
+            ),
+            // Start stays at the bottom, in reach, however long the list of
+            // tags grows above it.
+            _BottomBar(
+              child: FilledButton.icon(
+                onPressed: !connected || state.isBusy
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        controller.start();
+                      },
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: KioskTokens.spaceM,
+                  ),
+                  textStyle: text.titleLarge,
+                ),
+                icon: Icon(
+                  restore ? Icons.restore_rounded : Icons.block_rounded,
+                  size: 32,
+                ),
+                label: Text(
+                  state.phase == TagRestorePhase.idle
+                      ? l10n.restoreTagsStart
+                      : l10n.restoreTagsStartAgain,
                 ),
               ),
             ),
@@ -148,20 +168,56 @@ class TagRestoreScreen extends ConsumerWidget {
   }
 }
 
-/// Indeterminate while reading the bucket, then restored / detected.
-class _Progress extends StatelessWidget {
-  const _Progress({required this.state});
+/// The screen's action, fixed under the scrolling content: as wide as the
+/// content above it, on the page's surface with a hairline on top.
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.child});
 
-  final TagRestoreState state;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final total = state.items.length;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          KioskTokens.spaceL,
+          KioskTokens.spaceM,
+          KioskTokens.spaceL,
+          KioskTokens.spaceM,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: KioskTokens.maxContentWidth,
+            ),
+            child: SizedBox(width: double.infinity, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Indeterminate while reading the bucket, then restored / detected.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.state, required this.mode});
+
+  final TagRestoreState state;
+  final TagMarkMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final total = state.toRewrite.length;
     final double? value = switch (state.phase) {
       TagRestorePhase.idle => 0,
       TagRestorePhase.scanning => null,
-      _ => total == 0 ? 1 : state.restoredCount / total,
+      _ => total == 0 ? 1 : state.rewrittenCount / total,
     };
     return LinearProgressIndicator(
       value: value,
@@ -170,40 +226,48 @@ class _Progress extends StatelessWidget {
       backgroundColor: scheme.surfaceContainerHighest,
       color: state.phase == TagRestorePhase.scanning
           ? scheme.primary
-          : TagRestoreScreen._green,
+          : _doneColor(mode, scheme),
     );
   }
 }
 
 class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.state});
+  const _StatusLine({required this.state, required this.mode});
 
   final TagRestoreState state;
+  final TagMarkMode mode;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final restore = mode == TagMarkMode.restore;
     final (String? message, Color color) = switch (state.phase) {
       TagRestorePhase.idle => (null, scheme.onSurfaceVariant),
       TagRestorePhase.scanning => (
         l10n.restoreTagsScanning,
         scheme.onSurfaceVariant,
       ),
-      TagRestorePhase.restoring => (
-        l10n.restoreTagsRestoring(state.items.length),
+      TagRestorePhase.rewriting => (
+        restore
+            ? l10n.restoreTagsRestoring(state.toRewrite.length)
+            : l10n.deactivateTagsDeactivating(state.toRewrite.length),
         scheme.onSurfaceVariant,
       ),
-      TagRestorePhase.done when state.items.isEmpty => (
-        l10n.restoreTagsNoneFound,
+      TagRestorePhase.done when state.toRewrite.isEmpty => (
+        restore ? l10n.restoreTagsNoneFound : l10n.deactivateTagsNoneFound,
         scheme.onSurfaceVariant,
       ),
       TagRestorePhase.done => (
-        l10n.restoreTagsDone(state.restoredCount, state.failedCount),
-        state.failedCount == 0 ? TagRestoreScreen._green : scheme.error,
+        restore
+            ? l10n.restoreTagsDone(state.rewrittenCount, state.failedCount)
+            : l10n.deactivateTagsDone(state.rewrittenCount, state.failedCount),
+        state.failedCount == 0 ? _doneColor(mode, scheme) : scheme.error,
       ),
       TagRestorePhase.failed => (
-        l10n.restoreTagsFailed(state.error ?? ''),
+        restore
+            ? l10n.restoreTagsFailed(state.error ?? '')
+            : l10n.deactivateTagsFailed(state.error ?? ''),
         scheme.error,
       ),
     };
@@ -218,123 +282,420 @@ class _StatusLine extends StatelessWidget {
   }
 }
 
-/// One sold-marked tag: its EPC before and after the restore — the changed
-/// word highlighted — and where it stands.
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.item});
+/// One tag of the pass, shown as the cart shows a product: its photo down the
+/// start side, then the model, name, size and color chips and the price, with
+/// the tag's EPC before and after in small print under them (the changed word
+/// highlighted: the sold mark in red, the item's own word in green). Where it
+/// stands is a round badge in the card's top corner: a check once rewritten,
+/// a cross when it failed.
+///
+/// The product comes from the tag's own EPC (without the sold mark), decoded by
+/// the cart's pipeline: on Deactivate as soon as the tag is read; on Restore
+/// only once the tag holds that EPC again — until then the card shows
+/// placeholders.
+class _ItemRow extends ConsumerWidget {
+  const _ItemRow({required this.item, required this.mode});
 
   final TagRestoreItem item;
+  final TagMarkMode mode;
+
+  static const double _imageWidth = 140;
+  static const double _badgeSize = 36;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final (IconData icon, String label, Color color) = switch (item.status) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final restore = mode == TagMarkMode.restore;
+    final awaitingRestore =
+        restore && item.status != TagRestoreItemStatus.rewritten;
+    final lookup = awaitingRestore
+        ? null
+        : ref.watch(
+            tagProductProvider(
+              item.productEpc ?? (restore ? item.toEpc : item.fromEpc),
+            ),
+          );
+    // Placeholders until there is something to show: the restore still to
+    // succeed, or the lookup still running.
+    final loading = lookup == null || lookup.isLoading;
+    final product = lookup?.value;
+    final (Color color, String statusLabel) = switch (item.status) {
       TagRestoreItemStatus.pending => (
-        Icons.hourglass_top_rounded,
-        l10n.restoreTagsItemPending,
         scheme.onSurfaceVariant,
+        l10n.restoreTagsItemPending,
       ),
-      TagRestoreItemStatus.restored => (
-        Icons.check_circle_rounded,
-        l10n.restoreTagsItemRestored,
-        TagRestoreScreen._green,
+      TagRestoreItemStatus.rewritten => (
+        _doneColor(mode, scheme),
+        restore ? l10n.restoreTagsItemRestored : l10n.deactivateTagsDeactivated,
       ),
-      TagRestoreItemStatus.failed => (
-        Icons.error_rounded,
-        l10n.restoreTagsItemFailed,
+      TagRestoreItemStatus.failed => (scheme.error, l10n.restoreTagsItemFailed),
+      TagRestoreItemStatus.notNeeded => (
         scheme.error,
+        l10n.deactivateTagsNotNeeded,
       ),
     };
     final message = item.message;
+    final notNeeded = item.status == TagRestoreItemStatus.notNeeded;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: KioskTokens.spaceS),
-      child: Container(
-        padding: const EdgeInsets.all(KioskTokens.spaceM),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-          border: Border.all(color: color.withValues(alpha: 0.35)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _EpcLine(
-                    label: l10n.restoreTagsBefore,
-                    epc: item.soldEpc,
-                    other: item.restoredEpc,
-                    highlight: scheme.error,
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: _EpcLine.labelWidth,
-                    ),
-                    child: Icon(
-                      Icons.arrow_downward_rounded,
-                      size: 18,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  _EpcLine(
-                    label: l10n.restoreTagsAfter,
-                    epc: item.restoredEpc,
-                    other: item.soldEpc,
-                    highlight: TagRestoreScreen._green,
-                  ),
-                  if (message != null) ...[
-                    const SizedBox(height: KioskTokens.spaceXS),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: _EpcLine.labelWidth,
+      child: Stack(
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Material(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+              clipBehavior: Clip.antiAlias,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: _imageWidth,
+                      child: _TagProductImage(
+                        product: product,
+                        placeholder: loading,
                       ),
-                      child: Text(
-                        message,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: scheme.error),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          KioskTokens.spaceM,
+                          KioskTokens.spaceS,
+                          // Room for the status badge in the top corner.
+                          KioskTokens.spaceM + _badgeSize,
+                          KioskTokens.spaceS,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (loading)
+                              const _ProductPlaceholder()
+                            else if (product != null)
+                              _ProductInfo(product: product)
+                            else
+                              Text(
+                                l10n.restoreTagsUnknownItem,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            const SizedBox(height: KioskTokens.spaceS),
+                            if (notNeeded) ...[
+                              // Left as it is: one EPC, and why.
+                              _EpcLine(
+                                label: 'EPC',
+                                epc: item.fromEpc,
+                                other: item.fromEpc,
+                                highlight: scheme.error,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.deactivateTagsNotNeeded,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ] else ...[
+                              _EpcLine(
+                                label: l10n.restoreTagsBefore,
+                                epc: item.fromEpc,
+                                other: item.toEpc,
+                                highlight: restore
+                                    ? scheme.error
+                                    : TagRestoreScreen._green,
+                              ),
+                              _EpcLine(
+                                label: l10n.restoreTagsAfter,
+                                epc: item.toEpc,
+                                other: item.fromEpc,
+                                highlight: restore
+                                    ? TagRestoreScreen._green
+                                    : scheme.error,
+                              ),
+                            ],
+                            if (message != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                message,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
-            const SizedBox(width: KioskTokens.spaceM),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KioskTokens.spaceS,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 20, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+          ),
+          PositionedDirectional(
+            top: KioskTokens.spaceS,
+            end: KioskTokens.spaceS,
+            child: _StatusBadge(
+              status: item.status,
+              color: color,
+              label: statusLabel,
+              size: _badgeSize,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The product as the cart card shows it: the model code, the name, size and
+/// color chips, and the price.
+class _ProductInfo extends StatelessWidget {
+  const _ProductInfo({required this.product});
+
+  final CatalogItem product;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final money = CurrencyFormat.of(
+      Localizations.localeOf(context).toString(),
+      name: 'ILS',
+    );
+    final chips = [
+      if (product.size.isNotEmpty) product.size,
+      if (product.color.isNotEmpty) product.color,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (product.model.isNotEmpty)
+          Text(
+            product.model,
+            textDirection: TextDirection.ltr,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: scheme.secondary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 2.2,
+            ),
+          ),
+        Text(
+          product.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface.withValues(alpha: 0.8),
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceXS),
+        Row(
+          children: [
+            Expanded(
+              child: Wrap(
+                spacing: KioskTokens.spaceXS,
+                runSpacing: 4,
+                children: [for (final chip in chips) _DetailChip(label: chip)],
               ),
             ),
+            if (product.price > 0) ...[
+              const SizedBox(width: KioskTokens.spaceS),
+              Currency.amount(
+                money.format(product.price),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Grey bars where the model, name, chips and price will be.
+class _ProductPlaceholder extends StatelessWidget {
+  const _ProductPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget bar(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bar(72, 12),
+        const SizedBox(height: 10),
+        bar(220, 22),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            bar(56, 22),
+            const SizedBox(width: KioskTokens.spaceXS),
+            bar(72, 22),
+            const Spacer(),
+            bar(72, 22),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The product's photo filling the card's image column; the category's icon
+/// on the neutral placeholder when there is no photo, a tag icon when the
+/// product is unknown — and just the placeholder while it isn't known yet.
+class _TagProductImage extends StatelessWidget {
+  const _TagProductImage({required this.product, required this.placeholder});
+
+  final CatalogItem? product;
+  final bool placeholder;
+
+  @override
+  Widget build(BuildContext context) {
+    final product = this.product;
+    if (placeholder) {
+      return const ColoredBox(color: KioskTokens.imagePlaceholder);
+    }
+    final fallback = Center(
+      child: Icon(
+        product == null
+            ? Icons.sell_outlined
+            : productFallbackIcon(product.category, product.subCategory),
+        size: 48,
+        color: KioskTokens.imagePlaceholderIcon,
+      ),
+    );
+    return ColoredBox(
+      color: KioskTokens.imagePlaceholder,
+      child: product == null || product.imgUrl.isEmpty
+          ? fallback
+          : Image.network(
+              product.imgUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+    );
+  }
+}
+
+class _DetailChip extends StatelessWidget {
+  const _DetailChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        child: Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ),
     );
   }
 }
 
-/// "Before  FFFF 0396 A816 …" — a label, then the EPC in 4-hex words, always
-/// left-to-right; the words that differ from [other] are highlighted.
+/// Where a tag stands, as a round badge: a check once rewritten, a cross when
+/// it failed, a small spinner while it waits. The label is its tooltip and
+/// what screen readers say.
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({
+    required this.status,
+    required this.color,
+    required this.label,
+    required this.size,
+  });
+
+  final TagRestoreItemStatus status;
+  final Color color;
+  final String label;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pending = status == TagRestoreItemStatus.pending;
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: pending ? scheme.surfaceContainerHighest : color,
+            shape: BoxShape.circle,
+            border: Border.all(color: scheme.surface, width: 3),
+          ),
+          alignment: Alignment.center,
+          child: pending
+              ? SizedBox(
+                  width: size / 2,
+                  height: size / 2,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: color,
+                  ),
+                )
+              : Icon(
+                  switch (status) {
+                    TagRestoreItemStatus.rewritten => Icons.check_rounded,
+                    TagRestoreItemStatus.notNeeded => Icons.remove_rounded,
+                    _ => Icons.close_rounded,
+                  },
+                  size: size * 0.6,
+                  color: Colors.white,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EpcLine extends StatelessWidget {
   const _EpcLine({
     required this.label,
@@ -343,8 +704,8 @@ class _EpcLine extends StatelessWidget {
     required this.highlight,
   });
 
-  /// Width of the label column, also the indent of the arrow and message.
-  static const double labelWidth = 72;
+  /// Width of the label column.
+  static const double labelWidth = 52;
 
   final String label;
   final String epc;
@@ -354,10 +715,11 @@ class _EpcLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final mono = Theme.of(context).textTheme.titleMedium?.copyWith(
+    // Reference detail: small and quiet under the product.
+    final mono = Theme.of(context).textTheme.bodySmall?.copyWith(
       fontFamily: 'monospace',
       fontFeatures: const [FontFeature.tabularFigures()],
-      letterSpacing: 0.5,
+      letterSpacing: 0.3,
       color: scheme.onSurfaceVariant,
     );
     final words = [
@@ -370,7 +732,7 @@ class _EpcLine extends StatelessWidget {
           width: labelWidth,
           child: Text(
             label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
@@ -528,9 +890,12 @@ class _Notice extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.title});
+  const _Header({required this.title, this.trailing});
 
   final String title;
+
+  /// On the end edge, e.g. the reader's status.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -559,7 +924,7 @@ class _Header extends StatelessWidget {
               },
             ),
             const SizedBox(width: KioskTokens.spaceM),
-            Flexible(
+            Expanded(
               child: Text(
                 title,
                 maxLines: 1,
@@ -571,9 +936,75 @@ class _Header extends StatelessWidget {
                 ),
               ),
             ),
+            if (trailing case final trailing?) ...[
+              const SizedBox(width: KioskTokens.spaceM),
+              trailing,
+            ],
           ],
         ),
       ),
     );
   }
 }
+
+/// The reader's state as a pill in the header: a green dot when it is
+/// connected, red when not — what to do then is in the tooltip (long press).
+class _ReaderStatus extends StatelessWidget {
+  const _ReaderStatus({required this.connected});
+
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final color = connected ? TagRestoreScreen._green : scheme.error;
+    final label = connected
+        ? l10n.restoreTagsReaderConnected
+        : l10n.restoreTagsReaderNotConnected;
+    return Tooltip(
+      message: connected ? label : l10n.restoreTagsReaderOffline,
+      triggerMode: TooltipTriggerMode.tap,
+      child: Semantics(
+        label: connected ? label : l10n.restoreTagsReaderOffline,
+        excludeSemantics: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KioskTokens.spaceS,
+              vertical: KioskTokens.spaceXS,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  connected ? Icons.sensors_rounded : Icons.sensors_off_rounded,
+                  size: 22,
+                  color: color,
+                ),
+                const SizedBox(width: KioskTokens.spaceXS),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A finished rewrite's color: green for tags made reusable again, the
+/// primary color for tags marked sold.
+Color _doneColor(TagMarkMode mode, ColorScheme scheme) =>
+    mode == TagMarkMode.restore ? TagRestoreScreen._green : scheme.primary;

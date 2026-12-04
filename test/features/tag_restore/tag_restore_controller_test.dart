@@ -10,6 +10,7 @@ import 'package:kiosk/src/features/rfid/domain/reader_status.dart';
 import 'package:kiosk/src/features/rfid/domain/rfid_tag.dart';
 import 'package:kiosk/src/features/rfid/domain/tag_write_result.dart';
 import 'package:kiosk/src/features/tag_restore/data/tag_restore_controller.dart';
+import 'package:kiosk/src/features/tag_restore/domain/tag_mark_codec.dart';
 
 /// A connected reader with a scripted bucket: inventory reports [bucket];
 /// a rewrite streams a result per expected tag (failing those in [failing])
@@ -78,7 +79,7 @@ class _FakeReader extends RfidReaderController {
       _bus.add(ReaderWriteEvent(result: r));
       await Future<void>.delayed(Duration.zero);
       restoredDuringRewrite.add(
-        container.read(tagRestoreControllerProvider).restoredCount,
+        container.read(tagRestoreControllerProvider).rewrittenCount,
       );
     }
     return results;
@@ -132,12 +133,12 @@ void main() {
     expect(reader.expected, {_a, _b, _c});
     expect(state().phase, TagRestorePhase.done);
     expect(state().tagsSeen, 4);
-    expect(state().items.map((i) => i.restoredEpc), [
+    expect(state().items.map((i) => i.toEpc), [
       '30360396A81665B52E975001',
       '30360396A81665B52E975002',
       '30360C0000455115DDB6DBB7',
     ]);
-    expect(state().restoredCount, 3);
+    expect(state().rewrittenCount, 3);
   });
 
   test('progress updates live while the rewrite runs', () async {
@@ -153,12 +154,12 @@ void main() {
 
     await start();
 
-    expect(state().restoredCount, 1);
+    expect(state().rewrittenCount, 1);
     expect(state().failedCount, 1);
     final failed = state().items.firstWhere(
       (i) => i.status == TagRestoreItemStatus.failed,
     );
-    expect(failed.soldEpc, _b);
+    expect(failed.fromEpc, _b);
     expect(failed.message, 'Insufficient power');
   });
 
@@ -182,5 +183,61 @@ void main() {
     expect(offline.calls, isEmpty);
     expect(state().phase, TagRestorePhase.failed);
     expect(state().error, contains('not connected'));
+  });
+
+  test('deactivate marks every unmarked tag as sold in one rewrite', () async {
+    const other = '30360C0000455115DDB6DBB7';
+    const foreign = 'E2801190A5020068D7C1AB12';
+    reader.bucket = const [_unmarked, _a, other, foreign];
+    container.listen(tagDeactivateControllerProvider, (_, _) {});
+
+    await container.read(tagDeactivateControllerProvider.notifier).start();
+
+    final done = container.read(tagDeactivateControllerProvider);
+    expect(reader.calls, ['start', 'stop', 'rewrite']);
+    // Both 3036… tags get FFFF… at once; the others aren't written.
+    expect(reader.rewrites, {
+      const EpcWordRewrite(match: '3036', data: 'FFFF'),
+    });
+    expect(reader.expected, {_unmarked, other});
+    expect(done.phase, TagRestorePhase.done);
+    expect(done.toRewrite.map((i) => i.toEpc), [
+      'FFFF0396A81665B52E975004',
+      'FFFF0C0000455115DDB6DBB7',
+    ]);
+    expect(done.rewrittenCount, 2);
+    // The restore screen's pass is a separate one, untouched.
+    expect(container.read(tagMarkControllerProvider(TagMarkMode.restore)).phase,
+        TagRestorePhase.idle);
+  });
+
+  test('deactivate shows the tags that need no deactivation too', () async {
+    const foreign = 'E2801190A5020068D7C1AB12';
+    reader.bucket = const [_a, foreign];
+    container.listen(tagDeactivateControllerProvider, (_, _) {});
+
+    await container.read(tagDeactivateControllerProvider.notifier).start();
+
+    final done = container.read(tagDeactivateControllerProvider);
+    // Nothing to write: no rewrite is run at all.
+    expect(reader.calls, ['start', 'stop']);
+    expect(done.phase, TagRestorePhase.done);
+    expect(done.toRewrite, isEmpty);
+    expect(done.notNeededCount, 2);
+    final marked = done.items.firstWhere((i) => i.fromEpc == _a);
+    expect(marked.status, TagRestoreItemStatus.notNeeded);
+    expect(marked.toEpc, _a, reason: 'left as it is');
+    // Its product is named by its EPC without the mark.
+    expect(marked.productEpc, '30360396A81665B52E975001');
+    final other = done.items.firstWhere((i) => i.fromEpc == foreign);
+    expect(other.status, TagRestoreItemStatus.notNeeded);
+    expect(other.productEpc, isNull);
+  });
+
+  test('restore lists only the marked tags', () async {
+    reader.bucket = const [_a, _unmarked];
+    await start();
+    expect(state().items.map((i) => i.fromEpc), [_a]);
+    expect(state().notNeededCount, 0);
   });
 }

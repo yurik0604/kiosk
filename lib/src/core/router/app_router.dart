@@ -16,6 +16,7 @@ import '../../features/preferences/presentation/preferences_settings_screen.dart
 import '../../features/printer/presentation/printer_settings_screen.dart';
 import '../../features/rfid/presentation/reader_settings_screen.dart';
 import '../../features/session/presentation/session_screen.dart';
+import '../../features/tag_restore/domain/tag_mark_codec.dart';
 import '../../features/tag_restore/presentation/tag_restore_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/transaction/presentation/transaction_list_screen.dart';
@@ -31,6 +32,7 @@ abstract class AppRoutes {
   static const menu = '/admin/menu';
   static const readerSettings = '/admin/reader';
   static const restoreTags = '/admin/restore-tags';
+  static const deactivateTags = '/admin/deactivate-tags';
   static const printerSettings = '/admin/printer';
   static const preferences = '/admin/preferences';
   static const transactions = '/admin/transactions';
@@ -121,6 +123,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.restoreTags,
         pageBuilder: (_, st) => _slide(st, const TagRestoreScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.deactivateTags,
+        pageBuilder: (_, st) => _slide(
+          st,
+          const TagRestoreScreen(mode: TagMarkMode.deactivate),
+        ),
       ),
       GoRoute(
         path: AppRoutes.printerSettings,

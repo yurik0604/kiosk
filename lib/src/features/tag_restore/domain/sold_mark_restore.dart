@@ -1,5 +1,6 @@
 import '../../detacher/domain/detacher_config.dart';
 import '../../rfid/domain/epc_word_rewrite.dart';
+import 'tag_mark_codec.dart';
 
 /// Undoes the sold mark a detacher wrote on a tag.
 ///
@@ -8,7 +9,7 @@ import '../../rfid/domain/epc_word_rewrite.dart';
 ///   gone, so a marked tag is always restored to [originalFirstWord].
 /// - [DetacherSoldMark.filterBit]: an SGTIN-96 with filter value 0 gets its
 ///   filter set back to 1 (`3016…` → `3036…`).
-class SoldMarkRestore {
+class SoldMarkRestore implements TagMarkCodec {
   const SoldMarkRestore(this.mark);
 
   final DetacherSoldMark mark;
@@ -32,6 +33,9 @@ class SoldMarkRestore {
       word >> 8 == 0x30 && word & 0x00E0 == 0 ? word | _filterBit : null,
   };
 
+  @override
+  String? rewrittenEpc(String epc) => restoredEpc(epc);
+
   /// The EPC [epc] gets back; null when it isn't marked.
   String? restoredEpc(String epc) {
     final word = _firstWord(epc);
@@ -41,6 +45,7 @@ class SoldMarkRestore {
   }
 
   /// The first-word rewrite that restores [epc]; null when it isn't marked.
+  @override
   EpcWordRewrite? rewriteFor(String epc) {
     final word = _firstWord(epc);
     final restored = word == null ? null : _restoredWord(word);

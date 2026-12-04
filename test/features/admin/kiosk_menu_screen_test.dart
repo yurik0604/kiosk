@@ -114,6 +114,7 @@ void main() {
       'Catalog',
       'Transactions',
       'Restore tags',
+      'Deactivate tags',
       'Reader Settings',
       'Printer Setup',
       'Preferences',
