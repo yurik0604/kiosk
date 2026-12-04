@@ -650,9 +650,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreTagsNoneFound => 'No tags with the sold mark were found.';
 
   @override
-  String get restoreTagsDetected => 'Detected';
-
-  @override
   String get restoreTagsRestored => 'Restored';
 
   @override
@@ -1368,7 +1365,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deactivateTagsIntro =>
-      'Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, as the detacher marks a sold tag. Restore tags undoes it.';
+      'Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, marking it as sold. Restore tags undoes it.';
 
   @override
   String deactivateTagsDeactivating(int count) {
@@ -1398,5 +1395,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreTagsUnknownItem => 'Not in the catalog';
 
   @override
-  String get deactivateTagsNotNeeded => 'No deactivation needed';
+  String get deactivateTagsAlreadyDeactivated => 'Already deactivated';
+
+  @override
+  String get deactivateTagsCannotDeactivate => 'Can\'t be deactivated';
 }

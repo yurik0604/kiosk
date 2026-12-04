@@ -1,8 +1,9 @@
 import '../../rfid/domain/epc_word_rewrite.dart';
 
-/// Which way a tag-mark screen rewrites tags: [restore] takes the detacher's
-/// sold mark off (tags become reusable); [deactivate] puts it on (tags read as
-/// sold, as the detacher leaves them).
+/// Which way a tag-mark screen rewrites tags: [restore] takes the sold mark off
+/// (tags become reusable); [deactivate] puts it on (tags read as sold, as a
+/// sold tag is left — whether the detacher or the reader marked it at the end
+/// of the payment).
 enum TagMarkMode { restore, deactivate }
 
 /// The rewrite one [TagMarkMode] makes to a tag's first EPC word.

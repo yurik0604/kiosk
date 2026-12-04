@@ -250,7 +250,6 @@
   "restoreTagsRestoring": "משחזרים {count} תגים…",
   "restoreTagsDone": "הסתיים: {restored} שוחזרו, {failed} נכשלו",
   "restoreTagsNoneFound": "לא נמצאו תגים עם סימון נמכר.",
-  "restoreTagsDetected": "זוהו",
   "restoreTagsRestored": "שוחזרו",
   "restoreTagsRead": "תגים שנקראו",
   "restoreTagsFailed": "השחזור נכשל: {error}",
@@ -525,7 +524,7 @@
   "menuDeactivateTags": "השבתת תגים",
   "menuDeactivateTagsHint": "סימון תגים כנמכרים, בבת אחת",
   "deactivateTagsTitle": "השבתת תגים",
-  "deactivateTagsIntro": "הניחו את התגים בסל ולחצו על 'התחל'. כל תג שאין עליו סימון נמכר יקבל אותו בבת אחת, כפי שהמסיר מסמן תג שנמכר. 'שחזור תגים' מבטל זאת.",
+  "deactivateTagsIntro": "הניחו את התגים בסל ולחצו על 'התחל'. כל תג ללא סימון נמכר יקבל אותו בבת אחת, והתג יסומן כנמכר. 'שחזור תגים' מבטל זאת.",
   "deactivateTagsDeactivating": "משביתים {count} תגים…",
   "deactivateTagsDone": "הסתיים: {deactivated} הושבתו, {failed} נכשלו",
   "deactivateTagsNoneFound": "לא נמצאו תגים להשבתה.",
@@ -533,5 +532,6 @@
   "deactivateTagsFailed": "ההשבתה נכשלה: {error}",
   "restoreTagsReaderNotConnected": "הקורא לא מחובר",
   "restoreTagsUnknownItem": "לא נמצא בקטלוג",
-  "deactivateTagsNotNeeded": "לא נדרשת השבתה"
+  "deactivateTagsAlreadyDeactivated": "כבר מושבת",
+  "deactivateTagsCannotDeactivate": "לא ניתן להשבית"
 }

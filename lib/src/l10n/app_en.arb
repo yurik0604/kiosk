@@ -282,7 +282,6 @@
     }
   },
   "restoreTagsNoneFound": "No tags with the sold mark were found.",
-  "restoreTagsDetected": "Detected",
   "restoreTagsRestored": "Restored",
   "restoreTagsRead": "Tags read",
   "restoreTagsFailed": "Restore failed: {error}",
@@ -602,7 +601,7 @@
   "menuDeactivateTags": "Deactivate tags",
   "menuDeactivateTagsHint": "Mark tags as sold, all at once",
   "deactivateTagsTitle": "Deactivate tags",
-  "deactivateTagsIntro": "Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, as the detacher marks a sold tag. Restore tags undoes it.",
+  "deactivateTagsIntro": "Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, marking it as sold. Restore tags undoes it.",
   "deactivateTagsDeactivating": "Deactivating {count} tags…",
   "@deactivateTagsDeactivating": {"placeholders": {"count": {"type": "int"}}},
   "deactivateTagsDone": "Done: {deactivated} deactivated, {failed} failed",
@@ -613,5 +612,6 @@
   "@deactivateTagsFailed": {"placeholders": {"error": {"type": "String"}}},
   "restoreTagsReaderNotConnected": "Reader not connected",
   "restoreTagsUnknownItem": "Not in the catalog",
-  "deactivateTagsNotNeeded": "No deactivation needed"
+  "deactivateTagsAlreadyDeactivated": "Already deactivated",
+  "deactivateTagsCannotDeactivate": "Can't be deactivated"
 }

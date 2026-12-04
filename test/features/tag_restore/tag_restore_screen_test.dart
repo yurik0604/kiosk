@@ -40,8 +40,13 @@ class _Pass extends TagRestoreController {
       TagRestoreItem(
         fromEpc: 'FFFF0396A81665B52E975009',
         toEpc: 'FFFF0396A81665B52E975009',
-        status: TagRestoreItemStatus.notNeeded,
+        status: TagRestoreItemStatus.alreadyDeactivated,
         productEpc: '30360396A81665B52E975009',
+      ),
+      TagRestoreItem(
+        fromEpc: 'E2801190A5020068D7C1AB12',
+        toEpc: 'E2801190A5020068D7C1AB12',
+        status: TagRestoreItemStatus.cannotDeactivate,
       ),
     ],
   );
@@ -117,28 +122,50 @@ void main() {
     expect(find.text('3610232'), findsOneWidget);
     expect(find.text('6-12M'), findsOneWidget);
     expect(find.text('002 Black'), findsOneWidget);
-    // An EPC the catalog doesn't know still shows, as such.
-    expect(find.text('Not in the catalog'), findsOneWidget);
+    // An EPC the catalog doesn't know still shows, as such (the failed tag
+    // and the one that isn't a store tag).
+    expect(find.text('Not in the catalog'), findsNWidgets(2));
     expect(find.text('Insufficient power'), findsOneWidget);
-    // The status as a badge in the card's corner: ✓ rewritten, ✕ failed.
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    // The status as a badge in the card's corner: a red ⊘ deactivated (the
+    // tag is marked sold), a red ✕ failed.
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    final deactivated = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.descendant(
+              of: find.byTooltip('Deactivated'),
+              matching: find.byIcon(Icons.block_rounded),
+            ),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(
+      (deactivated.decoration! as BoxDecoration).color,
+      Theme.of(tester.element(find.byTooltip('Deactivated'))).colorScheme.error,
+    );
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
     expect(find.byTooltip('Deactivated'), findsOneWidget);
     expect(find.byTooltip('Failed'), findsOneWidget);
   });
 
-  testWidgets('a tag that needs no deactivation shows in red, with its product', (
+  testWidgets('an already deactivated tag shows in red, with its product', (
     tester,
   ) async {
     await pumpScreen(tester);
-    await tester.scrollUntilVisible(find.text('No deactivation needed'), 200);
+    await tester.scrollUntilVisible(find.text('Already deactivated'), 200);
 
     // A red minus badge and the reason, under its single EPC.
-    expect(find.byTooltip('No deactivation needed'), findsOneWidget);
+    expect(find.byTooltip('Already deactivated'), findsOneWidget);
     expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
-    expect(find.text('EPC'), findsOneWidget);
+    // One EPC line each for the tags left as they are.
+    expect(find.text('EPC'), findsNWidgets(2));
     // Named by its EPC without the mark.
     expect(find.text('Beach flip-flops'), findsOneWidget);
+    // A tag that isn't a store tag: left as is, with a red !.
+    await tester.scrollUntilVisible(find.text("Can't be deactivated"), 200);
+    expect(find.byTooltip("Can't be deactivated"), findsOneWidget);
+    expect(find.byIcon(Icons.priority_high_rounded), findsOneWidget);
     // Counted apart from the tags to deactivate.
     expect(find.text('2/2'), findsNothing);
   });
@@ -187,6 +214,19 @@ void main() {
 
     // Only the restored tag's EPC was looked up.
     expect(asked, ['30360396A81665B52E975001']);
+    // Restored: a green ✓.
+    final restored = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byIcon(Icons.check_rounded),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(
+      (restored.decoration! as BoxDecoration).color,
+      const Color(0xFF1F9D55),
+    );
     expect(find.text('Basic long leggings'), findsOneWidget);
     // The others show placeholders, not "not in the catalog".
     expect(find.text('Not in the catalog'), findsNothing);

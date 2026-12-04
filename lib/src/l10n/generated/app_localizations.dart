@@ -1170,12 +1170,6 @@ abstract class AppLocalizations {
   /// **'No tags with the sold mark were found.'**
   String get restoreTagsNoneFound;
 
-  /// No description provided for @restoreTagsDetected.
-  ///
-  /// In en, this message translates to:
-  /// **'Detected'**
-  String get restoreTagsDetected;
-
   /// No description provided for @restoreTagsRestored.
   ///
   /// In en, this message translates to:
@@ -2433,7 +2427,7 @@ abstract class AppLocalizations {
   /// No description provided for @deactivateTagsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, as the detacher marks a sold tag. Restore tags undoes it.'**
+  /// **'Put the tags in the bucket and press Start. Every tag without the sold mark gets it at once, marking it as sold. Restore tags undoes it.'**
   String get deactivateTagsIntro;
 
   /// No description provided for @deactivateTagsDeactivating.
@@ -2478,11 +2472,17 @@ abstract class AppLocalizations {
   /// **'Not in the catalog'**
   String get restoreTagsUnknownItem;
 
-  /// No description provided for @deactivateTagsNotNeeded.
+  /// No description provided for @deactivateTagsAlreadyDeactivated.
   ///
   /// In en, this message translates to:
-  /// **'No deactivation needed'**
-  String get deactivateTagsNotNeeded;
+  /// **'Already deactivated'**
+  String get deactivateTagsAlreadyDeactivated;
+
+  /// No description provided for @deactivateTagsCannotDeactivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t be deactivated'**
+  String get deactivateTagsCannotDeactivate;
 }
 
 class _AppLocalizationsDelegate

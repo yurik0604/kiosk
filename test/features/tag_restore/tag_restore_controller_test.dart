@@ -223,14 +223,14 @@ void main() {
     expect(reader.calls, ['start', 'stop']);
     expect(done.phase, TagRestorePhase.done);
     expect(done.toRewrite, isEmpty);
-    expect(done.notNeededCount, 2);
+    expect(done.leftAsIsCount, 2);
     final marked = done.items.firstWhere((i) => i.fromEpc == _a);
-    expect(marked.status, TagRestoreItemStatus.notNeeded);
+    expect(marked.status, TagRestoreItemStatus.alreadyDeactivated);
     expect(marked.toEpc, _a, reason: 'left as it is');
     // Its product is named by its EPC without the mark.
     expect(marked.productEpc, '30360396A81665B52E975001');
     final other = done.items.firstWhere((i) => i.fromEpc == foreign);
-    expect(other.status, TagRestoreItemStatus.notNeeded);
+    expect(other.status, TagRestoreItemStatus.cannotDeactivate);
     expect(other.productEpc, isNull);
   });
 
@@ -238,6 +238,6 @@ void main() {
     reader.bucket = const [_a, _unmarked];
     await start();
     expect(state().items.map((i) => i.fromEpc), [_a]);
-    expect(state().notNeededCount, 0);
+    expect(state().leftAsIsCount, 0);
   });
 }

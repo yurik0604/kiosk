@@ -37,14 +37,21 @@ enum TagRestoreItemStatus {
   rewritten,
   failed,
 
-  /// Deactivate only: a tag read that isn't rewritten — it already carries the
-  /// sold mark, or isn't one the mark can be put on (and taken off again).
-  notNeeded,
+  /// Deactivate only: a tag read that already carries the sold mark — left as
+  /// it is.
+  alreadyDeactivated,
+
+  /// Deactivate only: a tag the mark can't be put on (and taken off again) —
+  /// not a store tag; left as it is.
+  cannotDeactivate,
 }
 
 /// One tag found in the bucket: one the pass rewrites (restore takes its sold
 /// mark off, deactivate puts it on) — or, on deactivate, one it leaves as it
-/// is ([TagRestoreItemStatus.notNeeded], [fromEpc] == [toEpc]).
+/// is ([TagRestoreItemStatus.alreadyDeactivated] or
+/// [TagRestoreItemStatus.cannotDeactivate], [fromEpc] == [toEpc]).
+///
+/// [isLeftAsIs] tells the two kinds apart from the tags the pass rewrites.
 class TagRestoreItem {
   const TagRestoreItem({
     required this.fromEpc,
@@ -64,6 +71,11 @@ class TagRestoreItem {
 
   /// Why the rewrite failed (null otherwise).
   final String? message;
+
+  /// A tag the deactivate pass doesn't write (already marked, or can't be).
+  bool get isLeftAsIs =>
+      status == TagRestoreItemStatus.alreadyDeactivated ||
+      status == TagRestoreItemStatus.cannotDeactivate;
 
   /// The EPC that names the tag's product, when it is neither [fromEpc] nor
   /// [toEpc]: a tag already carrying the sold mark has its own EPC only with
@@ -105,11 +117,11 @@ class TagRestoreState {
   /// The tags the pass rewrites (all but the ones it leaves as they are).
   List<TagRestoreItem> get toRewrite => [
     for (final item in items)
-      if (item.status != TagRestoreItemStatus.notNeeded) item,
+      if (!item.isLeftAsIs) item,
   ];
 
-  int get notNeededCount =>
-      items.where((i) => i.status == TagRestoreItemStatus.notNeeded).length;
+  /// The tags the deactivate pass leaves as they are.
+  int get leftAsIsCount => items.where((i) => i.isLeftAsIs).length;
 
   int get rewrittenCount =>
       items.where((i) => i.status == TagRestoreItemStatus.rewritten).length;
@@ -243,7 +255,7 @@ class TagRestoreController extends Notifier<TagRestoreState> {
       _log.i(
         'Tag ${mode.name}: ${state.rewrittenCount}/${items.length} '
         'rewritten'
-        '${state.notNeededCount > 0 ? ', ${state.notNeededCount} not needed' : ''}'
+        '${state.leftAsIsCount > 0 ? ', ${state.leftAsIsCount} left as is' : ''}'
         '${state.failedCount > 0 ? ', ${state.failedCount} failed' : ''}',
       );
     } catch (e, st) {
@@ -276,14 +288,18 @@ class TagRestoreController extends Notifier<TagRestoreState> {
           if (rewritten != null) {
             items = [...items, TagRestoreItem(fromEpc: epc, toEpc: rewritten)];
           } else if (mode == TagMarkMode.deactivate) {
-            // Shown too, as not needing it: marked already, or not markable.
+            // Shown too, left as they are: marked already (its product named
+            // by its EPC with the mark taken off), or not a store tag.
+            final unmarked = SoldMarkRestore(soldMark).restoredEpc(epc);
             items = [
               ...items,
               TagRestoreItem(
                 fromEpc: epc,
                 toEpc: epc,
-                status: TagRestoreItemStatus.notNeeded,
-                productEpc: SoldMarkRestore(soldMark).restoredEpc(epc),
+                status: unmarked != null
+                    ? TagRestoreItemStatus.alreadyDeactivated
+                    : TagRestoreItemStatus.cannotDeactivate,
+                productEpc: unmarked,
               ),
             ];
           }
@@ -316,7 +332,7 @@ class TagRestoreController extends Notifier<TagRestoreState> {
     }
     final current = state.items[index];
     if (current.status == TagRestoreItemStatus.rewritten ||
-        current.status == TagRestoreItemStatus.notNeeded) {
+        current.isLeftAsIs) {
       return;
     }
     state = state.copyWith(

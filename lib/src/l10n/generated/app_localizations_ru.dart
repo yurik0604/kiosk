@@ -661,9 +661,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restoreTagsNoneFound => 'Метки с отметкой о продаже не найдены.';
 
   @override
-  String get restoreTagsDetected => 'Найдено';
-
-  @override
   String get restoreTagsRestored => 'Восстановлено';
 
   @override
@@ -1382,7 +1379,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deactivateTagsIntro =>
-      'Положите метки в корзину и нажмите «Старт». Все метки без отметки о продаже получают её одновременно — как при снятии на детачере. «Восстановление меток» это отменяет.';
+      'Положите метки в корзину и нажмите «Старт». Все метки без отметки о продаже получают её одновременно и считаются проданными. «Восстановление меток» это отменяет.';
 
   @override
   String deactivateTagsDeactivating(int count) {
@@ -1412,5 +1409,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restoreTagsUnknownItem => 'Нет в каталоге';
 
   @override
-  String get deactivateTagsNotNeeded => 'Деактивация не нужна';
+  String get deactivateTagsAlreadyDeactivated => 'Уже деактивирована';
+
+  @override
+  String get deactivateTagsCannotDeactivate => 'Нельзя деактивировать';
 }

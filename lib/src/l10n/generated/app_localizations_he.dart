@@ -649,9 +649,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get restoreTagsNoneFound => 'לא נמצאו תגים עם סימון נמכר.';
 
   @override
-  String get restoreTagsDetected => 'זוהו';
-
-  @override
   String get restoreTagsRestored => 'שוחזרו';
 
   @override
@@ -1363,7 +1360,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get deactivateTagsIntro =>
-      'הניחו את התגים בסל ולחצו על \'התחל\'. כל תג שאין עליו סימון נמכר יקבל אותו בבת אחת, כפי שהמסיר מסמן תג שנמכר. \'שחזור תגים\' מבטל זאת.';
+      'הניחו את התגים בסל ולחצו על \'התחל\'. כל תג ללא סימון נמכר יקבל אותו בבת אחת, והתג יסומן כנמכר. \'שחזור תגים\' מבטל זאת.';
 
   @override
   String deactivateTagsDeactivating(int count) {
@@ -1393,5 +1390,8 @@ class AppLocalizationsHe extends AppLocalizations {
   String get restoreTagsUnknownItem => 'לא נמצא בקטלוג';
 
   @override
-  String get deactivateTagsNotNeeded => 'לא נדרשת השבתה';
+  String get deactivateTagsAlreadyDeactivated => 'כבר מושבת';
+
+  @override
+  String get deactivateTagsCannotDeactivate => 'לא ניתן להשבית';
 }

@@ -664,9 +664,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get restoreTagsNoneFound => 'لم يُعثر على بطاقات تحمل علامة البيع.';
 
   @override
-  String get restoreTagsDetected => 'تم اكتشافها';
-
-  @override
   String get restoreTagsRestored => 'تمت استعادتها';
 
   @override
@@ -1384,7 +1381,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deactivateTagsIntro =>
-      'ضع البطاقات في السلة واضغط \"ابدأ\". تحصل كل بطاقة لا تحمل علامة البيع عليها دفعة واحدة، كما يَسِم المُزيل البطاقة المُباعة. \"استعادة البطاقات\" تُلغي ذلك.';
+      'ضع البطاقات في السلة واضغط \"ابدأ\". تحصل كل بطاقة لا تحمل علامة البيع عليها دفعة واحدة، فتُوسَم كمُباعة. \"استعادة البطاقات\" تُلغي ذلك.';
 
   @override
   String deactivateTagsDeactivating(int count) {
@@ -1414,5 +1411,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get restoreTagsUnknownItem => 'غير موجود في الكتالوج';
 
   @override
-  String get deactivateTagsNotNeeded => 'لا حاجة للتعطيل';
+  String get deactivateTagsAlreadyDeactivated => 'معطّلة مسبقًا';
+
+  @override
+  String get deactivateTagsCannotDeactivate => 'لا يمكن تعطيلها';
 }

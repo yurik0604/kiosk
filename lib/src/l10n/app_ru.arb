@@ -250,7 +250,6 @@
   "restoreTagsRestoring": "Восстанавливаем меток: {count}…",
   "restoreTagsDone": "Готово: восстановлено {restored}, ошибок {failed}",
   "restoreTagsNoneFound": "Метки с отметкой о продаже не найдены.",
-  "restoreTagsDetected": "Найдено",
   "restoreTagsRestored": "Восстановлено",
   "restoreTagsRead": "Считано меток",
   "restoreTagsFailed": "Ошибка восстановления: {error}",
@@ -525,7 +524,7 @@
   "menuDeactivateTags": "Деактивация меток",
   "menuDeactivateTagsHint": "Пометить метки как проданные разом",
   "deactivateTagsTitle": "Деактивация меток",
-  "deactivateTagsIntro": "Положите метки в корзину и нажмите «Старт». Все метки без отметки о продаже получают её одновременно — как при снятии на детачере. «Восстановление меток» это отменяет.",
+  "deactivateTagsIntro": "Положите метки в корзину и нажмите «Старт». Все метки без отметки о продаже получают её одновременно и считаются проданными. «Восстановление меток» это отменяет.",
   "deactivateTagsDeactivating": "Деактивируем меток: {count}…",
   "deactivateTagsDone": "Готово: деактивировано {deactivated}, ошибок {failed}",
   "deactivateTagsNoneFound": "Метки для деактивации не найдены.",
@@ -533,5 +532,6 @@
   "deactivateTagsFailed": "Ошибка деактивации: {error}",
   "restoreTagsReaderNotConnected": "Ридер не подключён",
   "restoreTagsUnknownItem": "Нет в каталоге",
-  "deactivateTagsNotNeeded": "Деактивация не нужна"
+  "deactivateTagsAlreadyDeactivated": "Уже деактивирована",
+  "deactivateTagsCannotDeactivate": "Нельзя деактивировать"
 }

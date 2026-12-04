@@ -23,8 +23,8 @@ import '../domain/tag_mark_codec.dart';
 ///
 /// - [TagMarkMode.restore] (Restore tags): takes the sold mark off detached
 ///   tags so they can be put back on items.
-/// - [TagMarkMode.deactivate] (Deactivate tags): puts the sold mark on, as the
-///   detacher marks a sold tag; Restore tags undoes it.
+/// - [TagMarkMode.deactivate] (Deactivate tags): puts the sold mark on,
+///   marking the tags as sold; Restore tags undoes it.
 class TagRestoreScreen extends ConsumerWidget {
   const TagRestoreScreen({super.key, this.mode = TagMarkMode.restore});
 
@@ -104,12 +104,8 @@ class TagRestoreScreen extends ConsumerWidget {
                               color: scheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: KioskTokens.spaceS),
-                            _Counter(
-                              label: l10n.restoreTagsDetected,
-                              value: '$detected',
-                              color: scheme.primary,
-                            ),
-                            const SizedBox(width: KioskTokens.spaceS),
+                            // Done / to do: its second number is the tags the
+                            // pass writes (no separate "detected" panel).
                             _Counter(
                               label: restore
                                   ? l10n.restoreTagsRestored
@@ -326,18 +322,23 @@ class _ItemRow extends ConsumerWidget {
         scheme.onSurfaceVariant,
         l10n.restoreTagsItemPending,
       ),
+      // The tag's state: green — active again; red — marked sold.
       TagRestoreItemStatus.rewritten => (
-        _doneColor(mode, scheme),
+        restore ? TagRestoreScreen._green : scheme.error,
         restore ? l10n.restoreTagsItemRestored : l10n.deactivateTagsDeactivated,
       ),
       TagRestoreItemStatus.failed => (scheme.error, l10n.restoreTagsItemFailed),
-      TagRestoreItemStatus.notNeeded => (
+      TagRestoreItemStatus.alreadyDeactivated => (
         scheme.error,
-        l10n.deactivateTagsNotNeeded,
+        l10n.deactivateTagsAlreadyDeactivated,
+      ),
+      TagRestoreItemStatus.cannotDeactivate => (
+        scheme.error,
+        l10n.deactivateTagsCannotDeactivate,
       ),
     };
     final message = item.message;
-    final notNeeded = item.status == TagRestoreItemStatus.notNeeded;
+    final leftAsIs = item.isLeftAsIs;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: KioskTokens.spaceS),
@@ -376,11 +377,13 @@ class _ItemRow extends ConsumerWidget {
                     ),
                     Expanded(
                       child: Padding(
+                        // The full width up to the card's edge (the price sits
+                        // there, as in the cart); only the top rows leave room
+                        // for the status badge.
                         padding: const EdgeInsetsDirectional.fromSTEB(
                           KioskTokens.spaceM,
                           KioskTokens.spaceS,
-                          // Room for the status badge in the top corner.
-                          KioskTokens.spaceM + _badgeSize,
+                          KioskTokens.spaceM,
                           KioskTokens.spaceS,
                         ),
                         child: Column(
@@ -392,15 +395,20 @@ class _ItemRow extends ConsumerWidget {
                             else if (product != null)
                               _ProductInfo(product: product)
                             else
-                              Text(
-                                l10n.restoreTagsUnknownItem,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onSurfaceVariant,
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: _badgeRoom,
+                                ),
+                                child: Text(
+                                  l10n.restoreTagsUnknownItem,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             const SizedBox(height: KioskTokens.spaceS),
-                            if (notNeeded) ...[
+                            if (leftAsIs) ...[
                               // Left as it is: one EPC, and why.
                               _EpcLine(
                                 label: 'EPC',
@@ -410,7 +418,7 @@ class _ItemRow extends ConsumerWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                l10n.deactivateTagsNotNeeded,
+                                statusLabel,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: scheme.error,
                                   fontWeight: FontWeight.w600,
@@ -458,6 +466,7 @@ class _ItemRow extends ConsumerWidget {
             end: KioskTokens.spaceS,
             child: _StatusBadge(
               status: item.status,
+              mode: mode,
               color: color,
               label: statusLabel,
               size: _badgeSize,
@@ -491,25 +500,34 @@ class _ProductInfo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (product.model.isNotEmpty)
-          Text(
-            product.model,
-            textDirection: TextDirection.ltr,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: scheme.secondary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.2,
-            ),
-          ),
-        Text(
-          product.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface.withValues(alpha: 0.8),
+        // The model and name share their row with the status badge.
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: _badgeRoom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (product.model.isNotEmpty)
+                Text(
+                  product.model,
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.secondary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2.2,
+                  ),
+                ),
+              Text(
+                product.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: KioskTokens.spaceXS),
@@ -638,18 +656,23 @@ class _DetailChip extends StatelessWidget {
   }
 }
 
-/// Where a tag stands, as a round badge: a check once rewritten, a cross when
-/// it failed, a small spinner while it waits. The label is its tooltip and
+/// Where a tag stands, as a round badge, its color the tag's state: a green
+/// check once restored, a red ⊘ once deactivated (as the Deactivate button),
+/// a red cross when the write failed, a red minus when it was deactivated
+/// already, a red ! when it can't be deactivated, a small spinner while it
+/// waits. The label is its tooltip and
 /// what screen readers say.
 class _StatusBadge extends StatelessWidget {
   const _StatusBadge({
     required this.status,
+    required this.mode,
     required this.color,
     required this.label,
     required this.size,
   });
 
   final TagRestoreItemStatus status;
+  final TagMarkMode mode;
   final Color color;
   final String label;
   final double size;
@@ -683,8 +706,14 @@ class _StatusBadge extends StatelessWidget {
                 )
               : Icon(
                   switch (status) {
-                    TagRestoreItemStatus.rewritten => Icons.check_rounded,
-                    TagRestoreItemStatus.notNeeded => Icons.remove_rounded,
+                    TagRestoreItemStatus.rewritten =>
+                      mode == TagMarkMode.restore
+                          ? Icons.check_rounded
+                          : Icons.block_rounded,
+                    TagRestoreItemStatus.alreadyDeactivated =>
+                      Icons.remove_rounded,
+                    TagRestoreItemStatus.cannotDeactivate =>
+                      Icons.priority_high_rounded,
                     _ => Icons.close_rounded,
                   },
                   size: size * 0.6,
@@ -1003,6 +1032,10 @@ class _ReaderStatus extends StatelessWidget {
     );
   }
 }
+
+/// Room the card's top rows leave on the end side for the status badge (its
+/// size, a gap, and its inset from the card's edge less the body's padding).
+const double _badgeRoom = 36 + KioskTokens.spaceXS;
 
 /// A finished rewrite's color: green for tags made reusable again, the
 /// primary color for tags marked sold.
