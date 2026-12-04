@@ -12,6 +12,8 @@ import '../../core/widgets/out_of_service_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../catalog/data/catalog_sync_controller.dart';
 import '../catalog/domain/catalog_state.dart';
+import '../kiosk/data/kiosk_controller.dart';
+import '../kiosk/domain/kiosk_preferences.dart';
 import '../member/presentation/member_lookup_dialog.dart';
 import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
@@ -640,6 +642,19 @@ class _LanguageSwitcher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final current = ref.watch(localeControllerProvider);
+    // The languages the dashboard offers on this kiosk (all four until the
+    // kiosk's settings say otherwise).
+    final shown =
+        ref
+            .watch(kioskControllerProvider.select((s) => s.kiosk?.preferences))
+            ?.shownLanguages ??
+        KioskPreferences.supportedLanguages;
+    final options = [
+      for (final option in _options)
+        if (shown.contains(option.$1.languageCode)) option,
+    ];
+    // One language: nothing to switch between.
+    if (options.length < 2) return const SizedBox.shrink();
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Container(
@@ -651,7 +666,7 @@ class _LanguageSwitcher extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (locale, code, name) in _options)
+            for (final (locale, code, name) in options)
               _LangChip(
                 label: code,
                 tooltip: name,

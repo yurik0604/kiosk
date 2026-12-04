@@ -27,6 +27,41 @@ void main() {
       }
     });
 
+    test('offers the languages the dashboard set, in the app order', () {
+      final prefs = KioskPreferences.fromJson({
+        'default_language': 'he',
+        'languages': ['ru', 'he'],
+      });
+      expect(prefs.shownLanguages, ['he', 'ru']);
+      expect(
+        prefs.toJson(),
+        {'default_language': 'he', 'languages': ['ru', 'he']},
+      );
+    });
+
+    test('always offers the default language, and drops unknown codes', () {
+      final prefs = KioskPreferences.fromJson({
+        'default_language': 'ar',
+        'languages': ['en', 'fr'],
+      });
+      expect(prefs.shownLanguages, ['en', 'ar']);
+    });
+
+    test('no list from an older backend offers every language', () {
+      final prefs = KioskPreferences.fromJson({'default_language': 'he'});
+      expect(prefs.languages, isNull);
+      expect(prefs.shownLanguages, KioskPreferences.supportedLanguages);
+    });
+
+    test('two preferences with the same languages are equal', () {
+      KioskPreferences parse() => KioskPreferences.fromJson({
+        'default_language': 'he',
+        'languages': ['en', 'he'],
+      });
+      expect(parse(), parse());
+      expect(parse().hashCode, parse().hashCode);
+    });
+
     test('an unknown color falls back to blue', () {
       expect(AccentColor.fromName('pink'), AccentColor.blue);
     });
