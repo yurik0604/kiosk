@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../domain/sale_search.dart';
 import '../domain/txn_record.dart';
 import 'transaction_repository.dart';
 
@@ -16,7 +17,6 @@ class TxnQueryState {
     this.isLoading = false,
     this.error,
     this.query = '',
-    this.byEpc = false,
   });
 
   final List<TxnRecord> results;
@@ -26,12 +26,10 @@ class TxnQueryState {
   final bool isLoading;
   final String? error;
 
-  /// The active search term (empty when listing all).
+  /// The active search term (empty when listing all). A tag's EPC
+  /// ([looksLikeEpc]) is matched against the sold items' EPCs, anything else
+  /// against the receipt number, phone and reference.
   final String query;
-
-  /// When true, [query] is matched against line-item EPCs instead of the
-  /// default receipt-number / phone fields.
-  final bool byEpc;
 
   bool get isEmpty => results.isEmpty;
   bool get isSearching => query.isNotEmpty;
@@ -45,7 +43,6 @@ class TxnQueryState {
     String? error,
     bool clearError = false,
     String? query,
-    bool? byEpc,
   }) =>
       TxnQueryState(
         results: results ?? this.results,
@@ -55,7 +52,6 @@ class TxnQueryState {
         isLoading: isLoading ?? this.isLoading,
         error: clearError ? null : (error ?? this.error),
         query: query ?? this.query,
-        byEpc: byEpc ?? this.byEpc,
       );
 }
 
@@ -65,7 +61,7 @@ final transactionQueryControllerProvider =
 );
 
 /// Drives the admin transaction browser: a single search field (matching
-/// receipt# / phone by default, or EPC when the flag is set) over a
+/// receipt# / phone / reference, or a sold tag when it is an EPC) over a
 /// cursor-paginated local ObjectBox read — mirroring the catalog list's smart
 /// pagination. All queries are fast local lookups via [TransactionRepository].
 class TransactionQueryController extends Notifier<TxnQueryState> {
@@ -78,7 +74,7 @@ class TransactionQueryController extends Notifier<TxnQueryState> {
   TxnQueryState build() => const TxnQueryState();
 
   /// Load a page. [loadMore] appends the next page; otherwise resets to page 1
-  /// under the current [TxnQueryState.query] / [TxnQueryState.byEpc].
+  /// under the current [TxnQueryState.query].
   Future<void> loadItems({bool loadMore = false}) async {
     if (state.isLoading) return;
     if (loadMore && !state.hasMore) return;
@@ -90,7 +86,7 @@ class TransactionQueryController extends Notifier<TxnQueryState> {
         cursor: cursor,
         pageSize: _pageSize,
         search: state.query,
-        byEpc: state.byEpc,
+        byEpc: looksLikeEpc(state.query),
       );
       state = state.copyWith(
         results: loadMore ? [...state.results, ...page.items] : page.items,
@@ -112,19 +108,6 @@ class TransactionQueryController extends Notifier<TxnQueryState> {
     if (normalized == state.query) return;
     state = state.copyWith(
       query: normalized,
-      results: const [],
-      nextCursor: null,
-      hasMore: true,
-      isLoading: false,
-    );
-    await loadItems();
-  }
-
-  /// Toggle EPC search on/off and reload from page 1 under the current term.
-  Future<void> setByEpc(bool byEpc) async {
-    if (byEpc == state.byEpc) return;
-    state = state.copyWith(
-      byEpc: byEpc,
       results: const [],
       nextCursor: null,
       hasMore: true,

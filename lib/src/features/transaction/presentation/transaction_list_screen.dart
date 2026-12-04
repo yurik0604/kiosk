@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/format/currency.dart';
+import '../../../core/network/connectivity_controller.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/remote_sales_controller.dart';
@@ -16,16 +17,21 @@ import '../domain/txn_record.dart';
 import 'remote_sales_view.dart';
 import 'transaction_detail_screen.dart';
 
-/// Staff browser for the kiosk's sales, in two tabs:
+/// Staff browser for the kiosk's sales: one list, from wherever the sales are.
 ///
-/// - **On this kiosk**: what the kiosk still holds — sales not yet sent to the
-///   backend, and payment attempts that never became a sale (declined,
-///   cancelled, or awaiting staff). A sale is deleted from the kiosk once the
-///   backend has its final report.
-/// - **All sales**: this kiosk's sales from the backend (`GET /v1/sales/`).
+/// - **Online**: this kiosk's sales as the backend holds them
+///   (`GET /v1/sales/`), newest first, cursor-paged as the list scrolls. The
+///   kiosk deletes a sale once the backend has it, so this is where sent sales
+///   are.
+/// - **Offline, or the server can't be reached**: what the kiosk holds — sales
+///   not sent yet and payment attempts that never became a sale (declined,
+///   cancelled, awaiting staff) — with a notice saying so.
 ///
-/// One search field filters both: receipt number or phone by default, or EPC
-/// when the "EPC" toggle is on. Both lists load page by page as they scroll.
+/// While online, records only the kiosk holds are invisible in the server's
+/// list, so a notice counts them and opens them (and goes back).
+///
+/// One search field: a receipt number, phone or reference, or a sold tag's EPC
+/// (recognized by its shape, see `looksLikeEpc`).
 class TransactionListScreen extends ConsumerStatefulWidget {
   const TransactionListScreen({super.key});
 
@@ -38,6 +44,9 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
+
+  /// Staff opened the kiosk's own records while online.
+  bool _showKioskRecords = false;
 
   @override
   void initState() {
@@ -74,11 +83,6 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
     ref.read(remoteSalesControllerProvider.notifier).setQuery('');
   }
 
-  void _setByEpc(bool byEpc) {
-    ref.read(transactionQueryControllerProvider.notifier).setByEpc(byEpc);
-    ref.read(remoteSalesControllerProvider.notifier).setByEpc(byEpc);
-  }
-
   Future<void> _refreshBoth() async {
     await Future.wait([
       ref.read(transactionQueryControllerProvider.notifier).refresh(),
@@ -103,94 +107,146 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Back online: the server's list again, fresh.
+    ref.listen(connectivityControllerProvider.select((s) => s.status), (
+      prev,
+      next,
+    ) {
+      if (prev != ConnectivityStatus.online && next.isOnline) {
+        ref.read(remoteSalesControllerProvider.notifier).refresh();
+      }
+    });
+
     final state = ref.watch(transactionQueryControllerProvider);
     final controller = ref.read(transactionQueryControllerProvider.notifier);
-    // Count DISTINCT unsynced transactions, not raw outbox rows (each sale fans
-    // out to one row per sync destination, so the row count over-reports).
-    final pendingTxns = ref
-        .watch(transactionRepositoryProvider)
-        .pendingTransactionCount();
+    final remote = ref.watch(remoteSalesControllerProvider);
+    final offline =
+        ref.watch(connectivityControllerProvider.select((s) => s.status)) ==
+        ConnectivityStatus.offline;
+    // The first page failed: nothing from the server to show.
+    final serverDown = remote.error != null && remote.isEmpty;
+    final showLocal = offline || serverDown || _showKioskRecords;
+    // Everything the kiosk holds (whatever the search): what the notice counts.
+    final heldOnKiosk = ref.watch(transactionRepositoryProvider).count();
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              _Header(onRefresh: _refreshBoth),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  KioskTokens.spaceL,
-                  0,
-                  KioskTokens.spaceL,
-                  KioskTokens.spaceS,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SearchBar(
-                      controller: _searchController,
-                      byEpc: state.byEpc,
-                      onClear: _clearSearch,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        FilterChip(
-                          label: const Text('Search EPC'),
-                          selected: state.byEpc,
-                          onSelected: _setByEpc,
-                          avatar: Icon(
-                            Icons.nfc_rounded,
-                            size: 18,
-                            color: state.byEpc
-                                ? Theme.of(
-                                    context,
-                                  ).colorScheme.onSecondaryContainer
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                          ),
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        const Spacer(),
-                        if (pendingTxns > 0)
-                          Chip(
-                            avatar: const Icon(
-                              Icons.cloud_upload_outlined,
-                              size: 16,
-                            ),
-                            label: Text('$pendingTxns not sent yet'),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+    final _Notice? notice = offline
+        ? const _Notice(
+            icon: Icons.cloud_off_rounded,
+            text: 'Offline — showing the sales saved on this kiosk.',
+          )
+        : serverDown
+        ? _Notice(
+            icon: Icons.cloud_off_rounded,
+            text: remote.refused
+                ? "The server refused this kiosk's login — showing the sales "
+                      'saved on this kiosk.'
+                : "Can't reach the server — showing the sales saved on this "
+                      'kiosk.',
+            actionLabel: 'Retry',
+            onAction: ref.read(remoteSalesControllerProvider.notifier).refresh,
+          )
+        : _showKioskRecords
+        ? _Notice(
+            icon: Icons.tablet_android_rounded,
+            text: 'Showing the records saved on this kiosk only.',
+            actionLabel: 'All sales',
+            onAction: () => setState(() => _showKioskRecords = false),
+          )
+        : heldOnKiosk > 0
+        ? _Notice(
+            icon: Icons.cloud_upload_outlined,
+            text: '$heldOnKiosk saved on this kiosk only — not sent yet, or '
+                'payment attempts.',
+            actionLabel: 'Show',
+            onAction: () => setState(() => _showKioskRecords = true),
+          )
+        : null;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            _Header(onRefresh: _refreshBoth),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KioskTokens.spaceL,
+                0,
+                KioskTokens.spaceL,
+                KioskTokens.spaceS,
               ),
-              TabBar(
-                tabs: [
-                  Tab(text: 'On this kiosk (${state.totalCount})'),
-                  const Tab(text: 'All sales'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SearchBar(
+                    controller: _searchController,
+                    onClear: _clearSearch,
+                  ),
+                  if (notice != null) ...[
+                    const SizedBox(height: 12),
+                    notice,
+                  ],
                 ],
               ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _Body(
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: showLocal
+                  ? _Body(
                       state: state,
                       scrollController: _scrollController,
                       onScroll: _onScroll,
                       onRetry: controller.loadItems,
                       onRefresh: controller.refresh,
-                    ),
-                    const RemoteSalesView(),
-                  ],
+                    )
+                  : const RemoteSalesView(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One line above the list: where it comes from (or what it leaves out), with
+/// an optional action.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-            ],
-          ),
+            ),
+            if (actionLabel != null && onAction != null)
+              TextButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
         ),
       ),
     );
@@ -263,17 +319,12 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Search field filtering transactions by receipt#/phone (or EPC when the
-/// toggle is on). Debounced by the parent; a clear button appears with text.
+/// Search field: a receipt number, phone or reference — or a sold tag's EPC.
+/// Debounced by the parent; a clear button appears with text.
 class _SearchBar extends StatelessWidget {
-  const _SearchBar({
-    required this.controller,
-    required this.byEpc,
-    required this.onClear,
-  });
+  const _SearchBar({required this.controller, required this.onClear});
 
   final TextEditingController controller;
-  final bool byEpc;
   final VoidCallback onClear;
 
   @override
@@ -295,7 +346,7 @@ class _SearchBar extends StatelessWidget {
                   tooltip: 'Clear',
                 )
               : null,
-          hintText: byEpc ? 'Search by EPC' : 'Search by receipt # or phone',
+          hintText: 'Search by receipt #, phone or EPC',
           border: const OutlineInputBorder(),
         ),
       ),
@@ -331,7 +382,7 @@ class _Body extends StatelessWidget {
         child: Text(
           state.isSearching
               ? 'Nothing on this kiosk matches.'
-              : 'Nothing waiting on this kiosk: every sale is on the server.',
+              : 'Nothing saved on this kiosk: every sale is on the server.',
         ),
       );
     }

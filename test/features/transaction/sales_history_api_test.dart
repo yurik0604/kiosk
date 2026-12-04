@@ -110,6 +110,23 @@ void main() {
     );
   });
 
+  test('a refused login is told apart from an unreachable server', () async {
+    reply = http.Response('{"code": "FORBIDDEN"}', 403);
+    await expectLater(
+      api().list(),
+      throwsA(
+        isA<SalesHistoryException>()
+            .having((e) => e.refused, 'refused', isTrue)
+            .having((e) => e.statusCode, 'statusCode', 403),
+      ),
+    );
+    reply = http.Response('oops', 503);
+    await expectLater(
+      api().list(),
+      throwsA(isA<SalesHistoryException>().having((e) => e.refused, 'refused', isFalse)),
+    );
+  });
+
   test('a server error or an unreadable answer is reported', () async {
     reply = http.Response('oops', 503);
     await expectLater(api().list(), throwsA(isA<SalesHistoryException>()));

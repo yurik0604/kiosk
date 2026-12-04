@@ -7,6 +7,7 @@ import 'package:kiosk/src/features/erp/domain/erp_sync_status.dart';
 import 'package:kiosk/src/features/transaction/data/receipt_number_service.dart';
 import 'package:kiosk/src/features/transaction/data/sale_payload.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_recorder.dart';
+import 'package:kiosk/src/features/transaction/data/transaction_query_controller.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_repository.dart';
 import 'package:kiosk/src/features/transaction/domain/transaction_enums.dart';
 import 'package:kiosk/src/features/transaction/domain/txn_snapshot.dart';
@@ -328,6 +329,42 @@ void main() {
 
       // EPC search for a missing tag is empty.
       expect(repo.page(search: 'EPC-ZZZ', byEpc: true).items, isEmpty);
+    });
+
+    test('the search box finds a sale by a sold tag EPC', () async {
+      final container = ProviderContainer(
+        overrides: [transactionRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(container.dispose);
+      const tag = 'E2801190A5020068D7C1AB12';
+      beginTxn(phone: '0500000011'); // a sale without the tag
+      final uuid = recorder.begin(
+        context: context(phone: '0500000010'),
+        lines: const [
+          TxnLineSnapshot(
+            epc: tag,
+            barcode: '333',
+            productName: 'Socks',
+            unitPrice: 20,
+            lineTotal: 20,
+          ),
+        ],
+        totals: const TxnTotalsSnapshot(subtotal: 20, grandTotal: 20),
+        sessionStartedAt: t0,
+        now: t0.add(const Duration(minutes: 4)),
+      );
+      final controller = container.read(
+        transactionQueryControllerProvider.notifier,
+      );
+
+      await controller.setQuery(tag);
+      expect(
+        container
+            .read(transactionQueryControllerProvider)
+            .results
+            .map((r) => r.uuid),
+        [uuid],
+      );
     });
   });
 

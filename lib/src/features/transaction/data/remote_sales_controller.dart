@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../domain/remote_sale.dart';
+import '../domain/sale_search.dart';
 import 'sales_history_api.dart';
 
 final _log = AppLogger.instance;
 
-/// The "All sales" tab: this kiosk's sales as the backend holds them.
+/// The Transactions screen's online list: this kiosk's sales as the backend
+/// holds them.
 class RemoteSalesState {
   const RemoteSalesState({
     this.results = const [],
@@ -15,7 +17,7 @@ class RemoteSalesState {
     this.isLoading = false,
     this.error,
     this.query = '',
-    this.byEpc = false,
+    this.refused = false,
   });
 
   final List<RemoteSale> results;
@@ -23,8 +25,13 @@ class RemoteSalesState {
   final bool hasMore;
   final bool isLoading;
   final String? error;
+
+  /// The last error was the server refusing this login, not an unreachable
+  /// server.
+  final bool refused;
+  /// The search: a receipt number, phone or uuid — or a sold tag's EPC
+  /// ([looksLikeEpc]), sent as the `epc` filter.
   final String query;
-  final bool byEpc;
 
   bool get isEmpty => results.isEmpty;
   bool get isSearching => query.isNotEmpty;
@@ -38,7 +45,7 @@ class RemoteSalesState {
     String? error,
     bool clearError = false,
     String? query,
-    bool? byEpc,
+    bool? refused,
   }) => RemoteSalesState(
     results: results ?? this.results,
     nextCursor: clearCursor ? null : (nextCursor ?? this.nextCursor),
@@ -46,7 +53,7 @@ class RemoteSalesState {
     isLoading: isLoading ?? this.isLoading,
     error: clearError ? null : (error ?? this.error),
     query: query ?? this.query,
-    byEpc: byEpc ?? this.byEpc,
+    refused: refused ?? this.refused,
   );
 }
 
@@ -72,11 +79,11 @@ class RemoteSalesController extends Notifier<RemoteSalesState> {
     if (loadMore && (!state.hasMore || state.nextCursor == null)) return;
 
     final generation = _generation;
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoading: true, clearError: true, refused: false);
     try {
       final page = await _api.list(
         search: state.query,
-        byEpc: state.byEpc,
+        byEpc: looksLikeEpc(state.query),
         cursor: loadMore ? state.nextCursor : null,
       );
       if (generation != _generation) return;
@@ -90,7 +97,11 @@ class RemoteSalesController extends Notifier<RemoteSalesState> {
     } on SalesHistoryException catch (e) {
       if (generation != _generation) return;
       _log.w('Sales history: $e');
-      state = state.copyWith(isLoading: false, error: e.message);
+      state = state.copyWith(
+        isLoading: false,
+        error: e.message,
+        refused: e.refused,
+      );
     }
   }
 
@@ -100,16 +111,11 @@ class RemoteSalesController extends Notifier<RemoteSalesState> {
     await _restart(state.copyWith(query: normalized));
   }
 
-  Future<void> setByEpc(bool byEpc) async {
-    if (byEpc == state.byEpc) return;
-    await _restart(state.copyWith(byEpc: byEpc));
-  }
-
   Future<void> refresh() => _restart(state);
 
   Future<void> _restart(RemoteSalesState from) {
     _generation++;
-    state = RemoteSalesState(query: from.query, byEpc: from.byEpc);
+    state = RemoteSalesState(query: from.query);
     return load();
   }
 }

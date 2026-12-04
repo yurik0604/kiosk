@@ -22,9 +22,15 @@ final salesHistoryApiProvider = Provider<SalesHistoryApi>((ref) {
 
 /// The backend could not answer (no network, server error, no access).
 class SalesHistoryException implements Exception {
-  const SalesHistoryException(this.message);
+  const SalesHistoryException(this.message, {this.statusCode});
 
   final String message;
+
+  /// The HTTP status the server answered with; null when it never answered.
+  final int? statusCode;
+
+  /// The server answered, but refused this login (401 / 403).
+  bool get refused => statusCode == 401 || statusCode == 403;
 
   @override
   String toString() => message;
@@ -93,6 +99,7 @@ class SalesHistoryApi {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw SalesHistoryException(
         'The server answered HTTP ${response.statusCode}.',
+        statusCode: response.statusCode,
       );
     }
     try {
