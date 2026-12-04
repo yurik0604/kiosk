@@ -82,6 +82,9 @@ void main() {
       ),
     );
 
+    // The staff screens' header: a back button and the menu's title.
+    expect(find.text('Kiosk Menu'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
     expect(find.text('Front Kiosk'), findsOneWidget);
     expect(find.text('Downtown Store · DT-01'), findsOneWidget);
     expect(find.text('Front-entrance self-checkout kiosk'), findsOneWidget);

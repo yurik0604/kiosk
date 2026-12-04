@@ -13,9 +13,10 @@ import '../../kiosk/data/kiosk_controller.dart';
 import '../../kiosk/domain/kiosk.dart';
 import '../../kiosk/domain/kiosk_location.dart';
 
-/// The staff menu, full screen: a hero card naming this kiosk (its name as
-/// the big title, the location under it, then group / id / signed-in user),
-/// followed by every menu destination as a large touch tile and sign-out.
+/// The staff menu, full screen, under the staff screens' header: a hero card
+/// naming this kiosk (its name as the big title, the location under it, then
+/// group / id / signed-in user), followed by every menu destination as a large
+/// touch tile and sign-out.
 class KioskMenuScreen extends ConsumerWidget {
   const KioskMenuScreen({super.key});
 
@@ -90,7 +91,7 @@ class KioskMenuScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const _TopRow(),
+            const _Header(),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
@@ -141,42 +142,66 @@ class KioskMenuScreen extends ConsumerWidget {
   }
 }
 
-/// The close control, on the trailing edge like a dismissible overlay.
-class _TopRow extends StatelessWidget {
-  const _TopRow();
+/// The kiosk's screen header, as the other staff screens': a large back
+/// button and the menu's title.
+class _Header extends StatelessWidget {
+  const _Header();
+
+  static const double _appBarHeight = 96;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final titleStyle = Theme.of(context).textTheme.displayMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: scheme.onSurface,
+      height: 1.0,
+    );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         KioskTokens.spaceL,
-        KioskTokens.spaceS,
-        KioskTokens.spaceS,
-        KioskTokens.spaceS,
+        KioskTokens.spaceL,
+        KioskTokens.spaceL,
+        KioskTokens.spaceM,
       ),
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: IconButton.filledTonal(
-          tooltip: l10n.menuClose,
-          iconSize: 36,
-          padding: const EdgeInsets.all(KioskTokens.spaceS),
-          icon: const Icon(Icons.close_rounded),
-          onPressed: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go(AppRoutes.home);
-            }
-          },
+      child: SizedBox(
+        height: _appBarHeight,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            IconButton(
+              iconSize: 40,
+              icon: const Icon(Icons.arrow_back_rounded),
+              color: scheme.onSurfaceVariant,
+              tooltip: l10n.menuClose,
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.home);
+                }
+              },
+            ),
+            const SizedBox(width: KioskTokens.spaceM),
+            Expanded(
+              child: Text(
+                l10n.menuTitle,
+                style: titleStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// The kiosk's identity: overline, the kiosk name as the big title, its
-/// location and description, then the group / id / signed-in user panel.
+/// The kiosk's identity: the kiosk name as the big title, its location and
+/// description, then the group / id / signed-in user panel.
 class _KioskHero extends StatelessWidget {
   const _KioskHero({required this.kiosk, required this.user});
 
@@ -239,29 +264,15 @@ class _KioskHero extends StatelessWidget {
               ),
               const SizedBox(width: KioskTokens.spaceM),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.menuTitle.toUpperCase(),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: onHero.withValues(alpha: 0.75),
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    const SizedBox(height: KioskTokens.spaceXS),
-                    Text(
-                      name.isEmpty ? l10n.appName : name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        color: onHero,
-                        fontWeight: FontWeight.w700,
-                        height: 1.05,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  name.isEmpty ? l10n.appName : name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.displayMedium?.copyWith(
+                    color: onHero,
+                    fontWeight: FontWeight.w700,
+                    height: 1.05,
+                  ),
                 ),
               ),
             ],
