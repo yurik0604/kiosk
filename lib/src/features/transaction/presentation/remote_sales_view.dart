@@ -1,18 +1,15 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/format/currency.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../erp/domain/erp_sync_status.dart';
 import '../data/remote_sales_controller.dart';
-import '../data/sales_history_api.dart';
 import '../domain/remote_sale.dart';
+import 'remote_sale_detail_screen.dart';
 
-/// The "All sales" tab: this kiosk's sales as the backend holds them, newest
-/// first, loaded page by page as the list scrolls.
+/// The Transactions screen's online list: this kiosk's sales as the backend
+/// holds them, newest first, loaded page by page as the list scrolls.
 class RemoteSalesView extends ConsumerStatefulWidget {
   const RemoteSalesView({super.key});
 
@@ -147,165 +144,6 @@ String _erpLabel(RemoteSale sale) => switch (sale.erpStatus) {
   ErpSyncStatus.failed => 'Invoice failed',
   ErpSyncStatus.notRequired => sale.status,
 };
-
-final _remoteSaleDetailProvider = FutureProvider.autoDispose
-    .family<RemoteSaleDetail, int>(
-      (ref, id) => ref.read(salesHistoryApiProvider).detail(id),
-    );
-
-/// One sale from the backend: what was sold, how it was paid, and its invoice.
-class RemoteSaleDetailScreen extends ConsumerWidget {
-  const RemoteSaleDetailScreen({super.key, required this.saleId});
-
-  final int saleId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final detail = ref.watch(_remoteSaleDetailProvider(saleId));
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(detail.value?.sale.receiptNumber ?? 'Sale'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh',
-            onPressed: () => ref.invalidate(_remoteSaleDetailProvider(saleId)),
-          ),
-        ],
-      ),
-      body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _Message(
-          icon: Icons.cloud_off_rounded,
-          text: 'Could not load this sale.\n$error',
-          action: FilledButton.icon(
-            onPressed: () => ref.invalidate(_remoteSaleDetailProvider(saleId)),
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Retry'),
-          ),
-        ),
-        data: (detail) => _RemoteSaleDetailBody(detail: detail),
-      ),
-    );
-  }
-}
-
-class _RemoteSaleDetailBody extends StatelessWidget {
-  const _RemoteSaleDetailBody({required this.detail});
-
-  final RemoteSaleDetail detail;
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).toString();
-    final sale = detail.sale;
-    final money = CurrencyFormat.of(locale, name: sale.currency);
-    final dates = DateFormat.yMMMd(locale).add_Hms();
-    String fmt(DateTime? d) => d == null ? '—' : dates.format(d);
-
-    return ListView(
-      padding: const EdgeInsets.all(KioskTokens.spaceL),
-      children: [
-        _Section(
-          title: 'Sale',
-          rows: [
-            ('Receipt #', sale.receiptNumber),
-            ('Status', sale.status),
-            ('Paid', fmt(sale.approvedAt)),
-            ('Finished', fmt(sale.completedAt)),
-            ('Total', money.format(sale.grandTotal)),
-            ('Receipt', sale.receiptDelivery),
-            if (sale.shopperPhone.isNotEmpty) ('Phone', sale.shopperPhone),
-            if (sale.memberName.isNotEmpty) ('Member', sale.memberName),
-            ('Kiosk', sale.kioskName),
-            ('UUID', sale.uuid),
-          ],
-        ),
-        _Section(
-          title: 'Invoice (ERP)',
-          rows: [
-            ('Status', sale.erpStatus.name),
-            if (sale.invoiceNumber != null) ('Invoice #', sale.invoiceNumber!),
-            if (sale.erpError != null) ('Error', sale.erpError!),
-          ],
-        ),
-        _Section(
-          title: 'Items (${detail.lines.length})',
-          rows: [
-            for (final line in detail.lines)
-              (
-                '${line.quantity} × ${line.productName}'
-                    '${line.variant.isEmpty ? '' : ' · ${line.variant}'}',
-                money.format(line.lineTotal),
-              ),
-          ],
-        ),
-        _Section(
-          title: 'Payments',
-          rows: [
-            for (final payment in detail.payments)
-              (
-                '${payment.method}${payment.approved ? '' : ' (not approved)'}',
-                money.format(payment.amount),
-              ),
-            for (final payment in detail.payments)
-              if (payment.terminalResponse.isNotEmpty)
-                (
-                  'Terminal',
-                  const JsonEncoder.withIndent(
-                    '  ',
-                  ).convert(payment.terminalResponse),
-                ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.rows});
-
-  final String title;
-  final List<(String, String)> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(bottom: KioskTokens.spaceM),
-      child: Padding(
-        padding: const EdgeInsets.all(KioskTokens.spaceM),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            for (final (label, value) in rows)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        label,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Expanded(flex: 3, child: SelectableText(value)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class _Message extends StatelessWidget {
   const _Message({required this.icon, required this.text, this.action});

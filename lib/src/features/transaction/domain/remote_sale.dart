@@ -20,6 +20,7 @@ class RemoteSale {
     this.erpStatus = ErpSyncStatus.notRequired,
     this.invoiceNumber,
     this.erpError,
+    this.invoiceSmsStatus = 'not_requested',
   });
 
   final int id;
@@ -45,8 +46,13 @@ class RemoteSale {
   final String? invoiceNumber;
   final String? erpError;
 
+  /// The invoice SMS to the shopper: `not_requested`, `pending`, `sent` or
+  /// `failed`.
+  final String invoiceSmsStatus;
+
   factory RemoteSale.fromJson(Map<String, dynamic> json) {
     final erp = _map(json['erp']);
+    final sms = _map(json['invoice_sms']);
     return RemoteSale(
       id: (json['id'] as num).toInt(),
       uuid: json['uuid'] as String? ?? '',
@@ -69,6 +75,7 @@ class RemoteSale {
       },
       invoiceNumber: _text(erp['invoice_number']),
       erpError: _text(erp['error']),
+      invoiceSmsStatus: _text(sms['status']) ?? 'not_requested',
     );
   }
 }
@@ -85,6 +92,9 @@ class RemoteSaleLine {
     this.variant = '',
     this.barcode = '',
     this.epc = '',
+    this.model = '',
+    this.color = '',
+    this.size = '',
   });
 
   final int lineNo;
@@ -96,6 +106,16 @@ class RemoteSaleLine {
   final String variant;
   final String barcode;
   final String epc;
+  final String model;
+
+  /// The color and size as named (else their codes).
+  final String color;
+  final String size;
+
+  /// Size and color: the kiosk's variant text, else the color and size fields.
+  String get variantLabel => variant.isNotEmpty
+      ? variant
+      : [color, size].where((s) => s.isNotEmpty).join(' · ');
 
   factory RemoteSaleLine.fromJson(Map<String, dynamic> json) => RemoteSaleLine(
     lineNo: (json['line_no'] as num?)?.toInt() ?? 0,
@@ -107,6 +127,9 @@ class RemoteSaleLine {
     variant: json['variant'] as String? ?? '',
     barcode: json['barcode'] as String? ?? '',
     epc: json['epc'] as String? ?? '',
+    model: json['model'] as String? ?? '',
+    color: _text(json['color_desc']) ?? _text(json['color_code']) ?? '',
+    size: _text(json['size_desc']) ?? _text(json['size_code']) ?? '',
   );
 }
 
@@ -142,11 +165,17 @@ class RemoteSaleDetail {
     required this.sale,
     required this.lines,
     required this.payments,
+    this.subtotal,
+    this.discountTotal = 0,
   });
 
   final RemoteSale sale;
   final List<RemoteSaleLine> lines;
   final List<RemoteSalePayment> payments;
+
+  /// Before discounts; null when the backend sent none.
+  final double? subtotal;
+  final double discountTotal;
 
   factory RemoteSaleDetail.fromJson(Map<String, dynamic> json) {
     List<Map<String, dynamic>> list(Object? value) => value is List
@@ -156,6 +185,8 @@ class RemoteSaleDetail {
       sale: RemoteSale.fromJson(json),
       lines: list(json['lines']).map(RemoteSaleLine.fromJson).toList(),
       payments: list(json['payments']).map(RemoteSalePayment.fromJson).toList(),
+      subtotal: json['subtotal'] == null ? null : _money(json['subtotal']),
+      discountTotal: _money(json['discount_total']),
     );
   }
 }
