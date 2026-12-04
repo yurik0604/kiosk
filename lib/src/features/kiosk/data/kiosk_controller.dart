@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/locale/locale_controller.dart';
 import '../../../core/logging/app_logger.dart';
+import '../../../core/theme/accent_color.dart';
+import '../../../core/theme/appearance_controller.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../auth/data/secure_storage.dart';
 import '../../catalog/data/catalog_sync_controller.dart';
@@ -68,6 +70,7 @@ class KioskController extends Notifier<KioskStateData> {
       _initReaderFromKiosk(cached);
       _initPrinterFromKiosk(cached);
       _initLanguageFromKiosk(cached);
+      _initAppearanceFromKiosk(cached);
     } else {
       state = const KioskStateData.loading();
     }
@@ -97,6 +100,7 @@ class KioskController extends Notifier<KioskStateData> {
       _initReaderFromKiosk(kiosk);
       _initPrinterFromKiosk(kiosk);
       _initLanguageFromKiosk(kiosk);
+      _initAppearanceFromKiosk(kiosk);
       _log.i('KioskController: kiosk ${kiosk.id} initialized');
       return true;
     } on KioskUnavailableException catch (e) {
@@ -264,6 +268,22 @@ class KioskController extends Notifier<KioskStateData> {
     ref
         .read(localeControllerProvider.notifier)
         .applyDefaultLanguage(kiosk.preferences.effectiveDefaultLanguage);
+  }
+
+  /// Applies the main color set in the dashboard (and keeps it on the device
+  /// for the next boot). None sent (an older backend): the device keeps its own.
+  void _initAppearanceFromKiosk(Kiosk kiosk) {
+    final name = kiosk.preferences.mainColor;
+    if (name == null) return;
+    final accent = AccentColor.fromName(name);
+    if (accent.name != name) {
+      _log.w(
+        'KioskController: unknown main color "$name" — using ${accent.name}',
+      );
+    }
+    unawaited(
+      ref.read(appearanceControllerProvider.notifier).setAccent(accent),
+    );
   }
 
   /// Wipe all kiosk-scoped local data when the device is (re)assigned to a
