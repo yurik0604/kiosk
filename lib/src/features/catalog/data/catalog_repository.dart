@@ -8,11 +8,6 @@ final objectBoxProvider = Provider<ObjectBox>((ref) {
   throw UnimplementedError('ObjectBox must be initialized in main()');
 });
 
-/// Model-code prefix shared by every shopping-bag catalog entry. Anything in
-/// the synced catalog whose `model` starts with this prefix is treated as a bag
-/// by the session UI (counted toward `bagCount`, listed in the bag picker).
-const String shoppingBagModelPrefix = 'BAG-';
-
 final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
   return CatalogRepository(ref.watch(objectBoxProvider));
 });
@@ -32,32 +27,34 @@ class CatalogRepository {
     }
   }
 
-  List<CatalogItem> all() => _box.catalogItems.getAll();
-
-  /// Whether a catalog item is a shopping bag (by `model` prefix).
-  static bool isBag(CatalogItem item) =>
-      item.model.startsWith(shoppingBagModelPrefix);
-
-  /// All shopping-bag items from the synced catalog, ordered by barcode for a
-  /// stable presentation in the bag picker.
-  List<CatalogItem> shoppingBags() {
+  /// The item whose main barcode is [barcode], else one listing it as an
+  /// alternate barcode (`barcode_1`…`barcode_3`), or null.
+  CatalogItem? findByAnyBarcode(String barcode) {
+    final exact = findByBarcode(barcode);
+    if (exact != null) return exact;
     final query = _box.catalogItems
-        .query(CatalogItem_.model.startsWith(shoppingBagModelPrefix))
-        .order(CatalogItem_.barcode)
+        .query(
+          CatalogItem_.barcode1
+              .equals(barcode)
+              .or(CatalogItem_.barcode2.equals(barcode))
+              .or(CatalogItem_.barcode3.equals(barcode)),
+        )
         .build();
     try {
-      return query.find();
+      return query.findFirst();
     } finally {
       query.close();
     }
   }
 
-  /// Picks a random product for the simulate-scan action. Shopping bags are
-  /// excluded — they're an intentional customer choice made via the bag picker,
-  /// not something a simulated tag scan should ever add. All catalog items are
-  /// treated as available (the catalog carries no stock quantity).
-  CatalogItem? randomAvailable() {
-    final list = all().where((p) => !isBag(p)).toList();
+  List<CatalogItem> all() => _box.catalogItems.getAll();
+
+  /// Picks a random product for the simulate-scan action, leaving out the
+  /// [exclude]d barcodes (the kiosk's shopping bags: a shopper chooses those
+  /// in the bag picker, a simulated tag scan never adds one). All catalog items
+  /// are treated as available (the catalog carries no stock quantity).
+  CatalogItem? randomAvailable({Set<String> exclude = const {}}) {
+    final list = all().where((p) => !exclude.contains(p.barcode)).toList();
     if (list.isEmpty) return null;
     list.shuffle();
     return list.first;

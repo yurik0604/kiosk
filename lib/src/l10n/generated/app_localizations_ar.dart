@@ -1276,18 +1276,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get bagPickerClose => 'إغلاق';
 
   @override
-  String get bagSmallName => 'كيس تسوّق صغير';
-
-  @override
-  String get bagSmallDescription => 'كيس مدمج — مثالي لقطعة أو قطعتين.';
-
-  @override
-  String get bagLargeName => 'كيس تسوّق كبير';
-
-  @override
-  String get bagLargeDescription => 'كيس واسع مع مقابض مقوّاة.';
-
-  @override
   String get erpPreflightTitle => 'لنستدعِ أحد الموظفين';
 
   @override

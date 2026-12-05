@@ -1258,20 +1258,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bagPickerClose => 'Close';
 
   @override
-  String get bagSmallName => 'Small Shopping Bag';
-
-  @override
-  String get bagSmallDescription =>
-      'Compact reusable bag — perfect for one or two pieces.';
-
-  @override
-  String get bagLargeName => 'Large Shopping Bag';
-
-  @override
-  String get bagLargeDescription =>
-      'Roomy reusable bag with reinforced handles.';
-
-  @override
   String get erpPreflightTitle => 'Let\'s get a staff member';
 
   @override

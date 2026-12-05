@@ -127,7 +127,10 @@ documents whose totals don't add up (§3.24 note 5).
 | `itm_colel_maam` | `"1"` |
 | `itm_teur_par` | product name, truncated to 35 |
 
-Shopping bags (`BAG-*` models) must also exist as OTECH items.
+Shopping bags (the group's `pos_settings.bags`, or a kiosk's `catalog_config.bags`
+override) must also exist as OTECH items: a
+catalog bag resolves its codes like any catalog item; a kiosk-defined bag sends its
+`model` (its barcode when left blank) as the item code, with the default color/size codes.
 
 ### 4.3 `AshraiLst` (ashrai): one per approved card tender
 

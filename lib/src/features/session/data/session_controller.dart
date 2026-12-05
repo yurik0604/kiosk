@@ -5,6 +5,8 @@ import '../../catalog/domain/catalog_item.dart';
 import '../../member/data/current_shopper_controller.dart';
 import '../../member/data/member_controller.dart';
 import '../domain/cart_item.dart';
+import '../domain/shopping_bag.dart';
+import 'shopping_bags_provider.dart';
 
 class SessionState {
   const SessionState({
@@ -60,18 +62,13 @@ class SessionState {
   bool get hasSavings => savings > 0.005;
   bool get isEmpty => items.isEmpty;
 
-  /// Whether a given catalog item is a shopping bag. Recognized by `model`
-  /// prefix so the picker auto-discovers new bag variants from the synced
-  /// catalog without needing UI code changes.
-  static bool isBag(CatalogItem item) => CatalogRepository.isBag(item);
-
   /// Total number of shopping-bag line items currently in the cart, across
-  /// all variants.
-  int get bagCount => items.where((i) => isBag(i.item)).length;
+  /// all bag types.
+  int get bagCount => items.where((i) => i.isBag).length;
 
-  /// Number of bag line items in the cart for a specific variant barcode.
+  /// Number of bag line items in the cart for one bag type's barcode.
   int countOfBagBarcode(String barcode) =>
-      items.where((i) => i.item.barcode == barcode).length;
+      items.where((i) => i.isBag && i.item.barcode == barcode).length;
 
   SessionState copyWith({
     List<CartItem>? items,
@@ -116,14 +113,16 @@ class SessionController extends Notifier<SessionState> {
     return SessionState(memberDiscountPct: initialPct);
   }
 
-  void addProduct(CatalogItem item) {
+  void addProduct(CatalogItem item) => _addLine(item);
+
+  void _addLine(CatalogItem item, {bool isBag = false}) {
     _seq += 1;
     final lineId =
         '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-$_seq';
     state = state.copyWith(
       items: [
         ...state.items,
-        CartItem(lineId: lineId, item: item),
+        CartItem(lineId: lineId, item: item, isBag: isBag),
       ],
       startedAt: state.startedAt ?? DateTime.now(),
     );
@@ -169,31 +168,29 @@ class SessionController extends Notifier<SessionState> {
   }
 
   void simulateScan() {
-    final item = ref.read(catalogRepositoryProvider).randomAvailable();
+    final item = ref
+        .read(catalogRepositoryProvider)
+        .randomAvailable(exclude: ref.read(shoppingBagBarcodesProvider));
     if (item != null) addProduct(item);
   }
 
-  /// Adds [qty] bags of the given variant barcode. No-op if the barcode isn't
-  /// found in the catalog (UI degrades safely).
-  void addBagByBarcode(String barcode, {int qty = 1}) {
-    if (qty <= 0) return;
-    final bag = ref.read(catalogRepositoryProvider).findByBarcode(barcode);
-    if (bag == null) return;
+  /// Adds [qty] lines of the shopping [bag] (one of `shoppingBagsProvider`).
+  void addBag(ShoppingBag bag, {int qty = 1}) {
     for (var i = 0; i < qty; i++) {
-      addProduct(bag);
+      _addLine(bag.item, isBag: true);
     }
   }
 
-  /// Removes [qty] bag line items of the given variant barcode (most-recently
+  /// Removes [qty] bag lines of the bag type with [barcode] (most-recently
   /// added first). Stops when no more matching bag lines remain.
-  void removeBagByBarcode(String barcode, {int qty = 1}) {
+  void removeBag(String barcode, {int qty = 1}) {
     if (qty <= 0) return;
     var toRemove = qty;
     final next = <CartItem>[];
     // Walk from the end so we drop the most recent matching line first;
     // matches typical "undo last add" intent.
     for (final item in state.items.reversed) {
-      if (toRemove > 0 && item.item.barcode == barcode) {
+      if (toRemove > 0 && item.isBag && item.item.barcode == barcode) {
         toRemove -= 1;
         continue;
       }

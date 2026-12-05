@@ -1255,18 +1255,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get bagPickerClose => 'סגור';
 
   @override
-  String get bagSmallName => 'שקית קניות קטנה';
-
-  @override
-  String get bagSmallDescription => 'שקית קומפקטית — מושלמת לפריט או שניים.';
-
-  @override
-  String get bagLargeName => 'שקית קניות גדולה';
-
-  @override
-  String get bagLargeDescription => 'שקית מרווחת עם ידיות מחוזקות.';
-
-  @override
   String get erpPreflightTitle => 'נקרא לאיש צוות';
 
   @override

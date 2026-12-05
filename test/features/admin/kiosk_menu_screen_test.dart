@@ -37,7 +37,6 @@ Kiosk _kiosk({KioskLocation? location}) => Kiosk(
   location: location,
   group: const KioskGroupRef(id: 7, name: 'Retail West', slug: 'retail-west'),
   accessCode: '5555',
-  catalogConfig: const {},
   rfidConfig: KioskRfidConfig.fromJson(const {}),
 );
 

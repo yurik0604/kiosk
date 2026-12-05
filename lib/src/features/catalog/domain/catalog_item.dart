@@ -33,7 +33,6 @@ class CatalogItem {
 
   /// Style/model code shared by all variants of a product. Indexed so the
   /// catalog can be grouped by model (mirrors the server-side `model` index).
-  /// Also used to recognise shopping bags (model prefixed `BAG-`).
   @Index()
   String model;
 

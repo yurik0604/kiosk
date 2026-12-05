@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/format/currency.dart';
 import '../../../core/format/percent.dart';
@@ -13,8 +12,6 @@ import '../../../core/widgets/cancel_session_dialog.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/idle_warning_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../catalog/data/catalog_repository.dart';
-import '../../catalog/domain/catalog_item.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../member/data/member_controller.dart';
 import '../../rfid/data/inventory_lifecycle_controller.dart';
@@ -22,7 +19,9 @@ import '../../rfid/data/rfid_reader_controller.dart';
 import '../../rfid/domain/reader_event.dart';
 import '../../rfid/domain/reader_status.dart';
 import '../data/session_controller.dart';
+import '../data/shopping_bags_provider.dart';
 import '../domain/cart_item.dart';
+import '../domain/shopping_bag.dart';
 import 'product_card.dart';
 
 class SessionScreen extends ConsumerStatefulWidget {
@@ -914,6 +913,8 @@ class _Footer extends ConsumerWidget {
     final session = ref.read(sessionControllerProvider);
     final bagCount = session.bagCount;
     final nonBagCount = itemCount - bagCount;
+    // Only a kiosk that offers bags asks about them.
+    final offersBags = ref.read(shoppingBagsProvider).isNotEmpty;
 
     final result = await showDialog<_ConfirmQtyResult>(
       context: context,
@@ -975,7 +976,7 @@ class _Footer extends ConsumerWidget {
                       height: 1.35,
                     ),
                   ),
-                  if (bagCount == 0) ...[
+                  if (offersBags && bagCount == 0) ...[
                     const SizedBox(height: KioskTokens.spaceS),
                     Text(
                       l10n.confirmQtyBagHint,
@@ -995,16 +996,17 @@ class _Footer extends ConsumerWidget {
                     bigNumber: '$nonBagCount',
                     accent: scheme.primary,
                   ),
-                  const SizedBox(height: KioskTokens.spaceM),
-                  if (bagCount > 0)
+                  if (bagCount > 0) ...[
+                    const SizedBox(height: KioskTokens.spaceM),
                     _ConfirmQtySection(
                       icon: Icons.shopping_bag_rounded,
                       sectionLabel: l10n.confirmQtyBagsSection,
                       countLabel: l10n.confirmQtyBagsLabel(bagCount),
                       bigNumber: '$bagCount',
                       accent: scheme.primary,
-                    )
-                  else
+                    ),
+                  ] else if (offersBags) ...[
+                    const SizedBox(height: KioskTokens.spaceM),
                     _ConfirmQtySection(
                       icon: Icons.shopping_bag_outlined,
                       sectionLabel: l10n.confirmQtyBagsSection,
@@ -1033,6 +1035,7 @@ class _Footer extends ConsumerWidget {
                         ),
                       ),
                     ),
+                  ],
                   const SizedBox(height: KioskTokens.spaceXL),
                   FilledButton(
                     onPressed: () =>
@@ -1245,24 +1248,6 @@ class _ConfirmQtySection extends StatelessWidget {
   }
 }
 
-/// Returns the localized display copy for a known bag variant. Falls back to
-/// the catalog's name/description if the barcode isn't one of the known
-/// variants — so new bag variants synced later still render (just without
-/// localized copy until translations are added).
-({String name, String? description}) _localizedBagCopy(
-  AppLocalizations l10n,
-  CatalogItem bag,
-) {
-  switch (bag.barcode) {
-    case 'BAG-STD-S-001':
-      return (name: l10n.bagSmallName, description: l10n.bagSmallDescription);
-    case 'BAG-STD-L-001':
-      return (name: l10n.bagLargeName, description: l10n.bagLargeDescription);
-    default:
-      return (name: bag.name, description: bag.description);
-  }
-}
-
 /// "Need a bag?" summary tile shown in the session footer. Tapping it opens
 /// a modal bottom sheet that lists every bag variant with photos and per-
 /// variant quantity steppers. When at least one bag is already in the cart
@@ -1273,18 +1258,19 @@ class _BagTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final catalog = ref.watch(catalogRepositoryProvider);
-    final bags = catalog.shoppingBags();
+    final bags = ref.watch(shoppingBagsProvider);
     if (bags.isEmpty) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final fmt = NumberFormat.simpleCurrency(
-      locale: Localizations.localeOf(context).toString(),
+    final fmt = CurrencyFormat.of(
+      Localizations.localeOf(context).toString(),
       name: 'ILS',
     );
-    final cheapest = bags.map((b) => b.price).reduce((a, b) => a < b ? a : b);
+    final cheapest = bags
+        .map((b) => b.item.price)
+        .reduce((a, b) => a < b ? a : b);
 
     final bagCount = ref.watch(
       sessionControllerProvider.select((s) => s.bagCount),
@@ -1545,13 +1531,12 @@ class _BagPickerSheet extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final fmt = NumberFormat.simpleCurrency(
-      locale: Localizations.localeOf(context).toString(),
+    final fmt = CurrencyFormat.of(
+      Localizations.localeOf(context).toString(),
       name: 'ILS',
     );
 
-    final catalog = ref.watch(catalogRepositoryProvider);
-    final bags = catalog.shoppingBags();
+    final bags = ref.watch(shoppingBagsProvider);
 
     return FractionallySizedBox(
       heightFactor: 0.85,
@@ -1672,15 +1657,15 @@ class _BagVariantCard extends ConsumerWidget {
     required this.l10n,
   });
 
-  final CatalogItem bag;
-  final NumberFormat fmt;
+  final ShoppingBag bag;
+  final CurrencyFormat fmt;
   final AppLocalizations l10n;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final copy = _localizedBagCopy(l10n, bag);
+    final item = bag.item;
     final count = ref.watch(
       sessionControllerProvider
           .select((s) => s.countOfBagBarcode(bag.barcode)),
@@ -1689,7 +1674,7 @@ class _BagVariantCard extends ConsumerWidget {
 
     Color fallback;
     try {
-      final hex = bag.colorHex.replaceFirst('#', '');
+      final hex = item.colorHex.replaceFirst('#', '');
       fallback = hex.length == 6
           ? Color(int.parse('FF$hex', radix: 16))
           : scheme.primaryContainer;
@@ -1736,9 +1721,9 @@ class _BagVariantCard extends ConsumerWidget {
                         ),
                         child: ColoredBox(
                           color: fallback.withValues(alpha: 0.18),
-                          child: bag.imgUrl.isNotEmpty
+                          child: item.imgUrl.isNotEmpty
                               ? Image.network(
-                                  bag.imgUrl,
+                                  item.imgUrl,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => Center(
                                     child: Icon(
@@ -1780,7 +1765,7 @@ class _BagVariantCard extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          copy.name,
+                          item.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.headlineLarge?.copyWith(
@@ -1789,10 +1774,10 @@ class _BagVariantCard extends ConsumerWidget {
                             height: 1.1,
                           ),
                         ),
-                        if (copy.description != null) ...[
+                        if (item.description.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           Text(
-                            copy.description!,
+                            item.description,
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
@@ -1803,7 +1788,7 @@ class _BagVariantCard extends ConsumerWidget {
                         ],
                         const SizedBox(height: KioskTokens.spaceS),
                         Text(
-                          l10n.bagTileEach(fmt.format(bag.price)),
+                          l10n.bagTileEach(fmt.format(item.price)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.headlineMedium?.copyWith(
@@ -1828,13 +1813,13 @@ class _BagVariantCard extends ConsumerWidget {
                   HapticFeedback.selectionClick();
                   ref
                       .read(sessionControllerProvider.notifier)
-                      .addBagByBarcode(bag.barcode);
+                      .addBag(bag);
                 },
                 onRemove: () {
                   HapticFeedback.selectionClick();
                   ref
                       .read(sessionControllerProvider.notifier)
-                      .removeBagByBarcode(bag.barcode);
+                      .removeBag(bag.barcode);
                 },
                 decreaseLabel: l10n.bagTileDecrease,
                 increaseLabel: l10n.bagTileIncrease,

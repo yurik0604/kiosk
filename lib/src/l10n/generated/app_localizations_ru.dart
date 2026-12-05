@@ -1274,18 +1274,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bagPickerClose => 'Закрыть';
 
   @override
-  String get bagSmallName => 'Маленький пакет';
-
-  @override
-  String get bagSmallDescription => 'Компактный пакет — для одной-двух вещей.';
-
-  @override
-  String get bagLargeName => 'Большой пакет';
-
-  @override
-  String get bagLargeDescription => 'Просторный пакет с усиленными ручками.';
-
-  @override
   String get erpPreflightTitle => 'Позовём сотрудника';
 
   @override

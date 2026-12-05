@@ -1,4 +1,5 @@
 import '../../erp/domain/sale_settings.dart';
+import 'kiosk_catalog_config.dart';
 import 'kiosk_group_ref.dart';
 import 'kiosk_location.dart';
 import 'kiosk_payment_config.dart';
@@ -21,6 +22,11 @@ import 'kiosk_rfid_config.dart';
 ///   "group": {"id": 7, "name": "Retail West", "slug": "retail-west"},
 ///   "access_code": "5555",
 ///   "catalog_config": {},
+///   "effective_bags": {
+///     "enabled": true,
+///     "items": [{"source": "catalog", "barcode": "7290012345678"}],
+///     "source": "group"
+///   },
 ///   "rfid_config": {
 ///     "vendor": "Sensormatic IDX-4000",
 ///     "ip": "192.168.1.50",
@@ -50,7 +56,8 @@ class Kiosk {
     this.location,
     this.group,
     required this.accessCode,
-    required this.catalogConfig,
+    this.catalogConfig = const KioskCatalogConfig(),
+    this.bags = KioskBagsConfig.none,
     required this.rfidConfig,
     this.printerConfig = const KioskPrinterConfig(),
     this.paymentConfig = const KioskPaymentConfig(),
@@ -81,9 +88,14 @@ class Kiosk {
   /// Access code used to unlock the kiosk app (4 to 6 digits).
   final String accessCode;
 
-  /// Catalog configuration blob. Schema is backend-defined (stored as-is), so
-  /// it's kept as a raw map.
-  final Map<String, dynamic> catalogConfig;
+  /// Catalog settings (`catalog_config`), e.g. the shopping bags offered.
+  final KioskCatalogConfig catalogConfig;
+
+  /// The shopping bags this kiosk offers (`effective_bags`): its group's
+  /// (`pos_settings.bags`), or the kiosk's own when its `catalog_config.bags`
+  /// overrides them. A backend that predates group bags sends no
+  /// `effective_bags`; the kiosk's own `catalog_config.bags` applies then.
+  final KioskBagsConfig bags;
 
   /// RFID reader configuration for this kiosk.
   final KioskRfidConfig rfidConfig;
@@ -120,6 +132,10 @@ class Kiosk {
   factory Kiosk.fromJson(Map<String, dynamic> json) {
     final location = json['location'];
     final group = json['group'];
+    final catalogConfig = KioskCatalogConfig.fromJson(
+      json['catalog_config'] as Map<String, dynamic>? ?? const {},
+    );
+    final effectiveBags = json['effective_bags'];
     return Kiosk(
       id: json['id'] as int,
       name: json['name'] as String? ?? '',
@@ -132,8 +148,10 @@ class Kiosk {
           ? KioskGroupRef.fromJson(group)
           : null,
       accessCode: json['access_code'] as String? ?? '',
-      catalogConfig:
-          (json['catalog_config'] as Map<String, dynamic>?) ?? const {},
+      catalogConfig: catalogConfig,
+      bags: effectiveBags is Map
+          ? KioskBagsConfig.fromJson(effectiveBags)
+          : catalogConfig.bags,
       rfidConfig: KioskRfidConfig.fromJson(
         json['rfid_config'] as Map<String, dynamic>? ?? const {},
       ),
@@ -163,7 +181,8 @@ class Kiosk {
       'location': location?.toJson(),
       'group': group?.toJson(),
       'access_code': accessCode,
-      'catalog_config': catalogConfig,
+      'catalog_config': catalogConfig.toJson(),
+      'effective_bags': bags.toJson(),
       'rfid_config': rfidConfig.toJson(),
       'printer_config': printerConfig.toJson(),
       'effective_payment_config': paymentConfig.toJson(),
@@ -182,7 +201,8 @@ class Kiosk {
     KioskLocation? location,
     KioskGroupRef? group,
     String? accessCode,
-    Map<String, dynamic>? catalogConfig,
+    KioskCatalogConfig? catalogConfig,
+    KioskBagsConfig? bags,
     KioskRfidConfig? rfidConfig,
     KioskPrinterConfig? printerConfig,
     KioskPaymentConfig? paymentConfig,
@@ -200,6 +220,7 @@ class Kiosk {
       group: group ?? this.group,
       accessCode: accessCode ?? this.accessCode,
       catalogConfig: catalogConfig ?? this.catalogConfig,
+      bags: bags ?? this.bags,
       rfidConfig: rfidConfig ?? this.rfidConfig,
       printerConfig: printerConfig ?? this.printerConfig,
       paymentConfig: paymentConfig ?? this.paymentConfig,
@@ -228,6 +249,8 @@ class Kiosk {
         other.location == location &&
         other.group == group &&
         other.accessCode == accessCode &&
+        other.catalogConfig == catalogConfig &&
+        other.bags == bags &&
         other.rfidConfig == rfidConfig &&
         other.printerConfig == printerConfig &&
         other.paymentConfig == paymentConfig &&
@@ -245,6 +268,8 @@ class Kiosk {
     location,
     group,
     accessCode,
+    catalogConfig,
+    bags,
     rfidConfig,
     printerConfig,
     paymentConfig,

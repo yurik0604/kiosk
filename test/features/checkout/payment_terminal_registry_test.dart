@@ -28,7 +28,6 @@ Kiosk _kiosk(KioskPaymentConfig payment) => Kiosk(
   slug: 'k',
   description: '',
   accessCode: '5555',
-  catalogConfig: const {},
   rfidConfig: KioskRfidConfig.fromJson(const {}),
   paymentConfig: payment,
 );

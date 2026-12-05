@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../catalog/data/catalog_repository.dart';
 import '../../../session/data/session_controller.dart';
+import '../../../session/data/shopping_bags_provider.dart';
 import '../../domain/tag.dart';
 import 'tag_processing_coordinator.dart';
 
@@ -90,6 +91,7 @@ class TagCartBridge extends Notifier<TagCartBridgeState> {
 
     final catalog = ref.read(catalogRepositoryProvider);
     final session = ref.read(sessionControllerProvider.notifier);
+    final bagBarcodes = ref.read(shoppingBagBarcodesProvider);
 
     var matched = state.matched;
     var unmatched = state.unmatched;
@@ -100,9 +102,9 @@ class TagCartBridge extends Notifier<TagCartBridgeState> {
         unmatched++;
         continue;
       }
-      // Shopping bags are a deliberate manual choice via the bag picker — never
-      // auto-added from a tag read (mirrors CatalogRepository.randomAvailable).
-      if (CatalogRepository.isBag(item)) {
+      // The kiosk's shopping bags are a deliberate choice in the bag picker —
+      // never auto-added from a tag read (as with simulate-scan).
+      if (bagBarcodes.contains(item.barcode)) {
         continue;
       }
       matched++;

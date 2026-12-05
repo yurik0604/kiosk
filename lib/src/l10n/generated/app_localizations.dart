@@ -2226,30 +2226,6 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get bagPickerClose;
 
-  /// No description provided for @bagSmallName.
-  ///
-  /// In en, this message translates to:
-  /// **'Small Shopping Bag'**
-  String get bagSmallName;
-
-  /// No description provided for @bagSmallDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Compact reusable bag — perfect for one or two pieces.'**
-  String get bagSmallDescription;
-
-  /// No description provided for @bagLargeName.
-  ///
-  /// In en, this message translates to:
-  /// **'Large Shopping Bag'**
-  String get bagLargeName;
-
-  /// No description provided for @bagLargeDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Roomy reusable bag with reinforced handles.'**
-  String get bagLargeDescription;
-
   /// No description provided for @erpPreflightTitle.
   ///
   /// In en, this message translates to:
