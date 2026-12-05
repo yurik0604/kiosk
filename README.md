@@ -5,8 +5,9 @@ A new Flutter project.
 ## Versioning and releases
 
 - **Never edit `version:` in `pubspec.yaml` by hand.** Bump it with
-  `./release.sh patch|minor|major|build`; the build number (Android's
-  versionCode) must rise every release and can never be reused.
+  `./release.sh patch|minor|major|build` (`./release.sh undo` takes back a
+  bump that isn't committed yet); the build number (Android's versionCode)
+  must rise every release and can never be reused.
 - Release APK: `./build-apk.sh` (needs the release keystore from
   `./setup-signing.sh`, done once).
 - Details: [docs/RELEASING.md](docs/RELEASING.md).
