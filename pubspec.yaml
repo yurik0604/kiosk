@@ -1,7 +1,7 @@
 name: kiosk
 description: "RFID self-checkout kiosk."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.11.4
@@ -56,6 +56,7 @@ dependencies:
   # Server push (FCM data messages, e.g. catalog_updated)
   firebase_core: ^4.12.1
   firebase_messaging: ^16.4.3
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:

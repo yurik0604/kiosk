@@ -808,6 +808,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deviceInfoDevice => 'Устройство';
 
   @override
+  String get deviceInfoAppVersion => 'Версия приложения';
+
+  @override
+  String get deviceInfoBuild => 'Сборка';
+
+  @override
   String get deviceInfoAndroid => 'Android';
 
   @override

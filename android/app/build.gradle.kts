@@ -1,9 +1,32 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// ---------------------------------------------------------------------------
+// RELEASE SIGNING
+//
+// The kiosk ships as an APK straight to the tablets, so the release key is the
+// distribution key: Android only upgrades an installed app with a build signed
+// by the same key. The credentials live in android/key.properties (gitignored,
+// never commit it) — create it with ./setup-signing.sh.
+//
+// Without key.properties (a fresh clone, a dev who only runs debug builds)
+// release builds fall back to the debug key so `flutter run --release` keeps
+// working. build-apk.sh refuses to produce a shippable APK that way.
+// ---------------------------------------------------------------------------
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseKeystore = keystorePropertiesFile.exists() &&
+    keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.ivis.kiosk"
@@ -20,21 +43,38 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ivis.kiosk"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 30
         targetSdk = flutter.targetSdkVersion
+        // Both come from pubspec's `version:` line, which only ./release.sh
+        // changes (docs/RELEASING.md). versionCode must rise every release.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        // Only declared when key.properties exists: a signingConfig with a null
+        // storeFile fails configuration, which would break debug builds on
+        // machines without the keystore.
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                // Resolved against android/, so key.properties can hold a path
+                // relative to that dir or an absolute one.
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
 
             // R8 shrinking is on by default in release; the LLRP Toolkit needs
             // reflection keeps + dontwarn rules or R8 fails on missing Xerces/DOM

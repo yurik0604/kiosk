@@ -298,6 +298,8 @@
   "menuTransactions": "עסקאות",
   "menuDeviceInfo": "מידע על המכשיר",
   "deviceInfoDevice": "מכשיר",
+  "deviceInfoAppVersion": "גרסת האפליקציה",
+  "deviceInfoBuild": "מזהה בנייה",
   "deviceInfoAndroid": "Android",
   "deviceInfoAndroidVersion": "{release} (API {sdk})",
   "deviceInfoScreen": "מסך",

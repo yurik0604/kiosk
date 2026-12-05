@@ -1428,6 +1428,18 @@ abstract class AppLocalizations {
   /// **'Device'**
   String get deviceInfoDevice;
 
+  /// Device info: the installed kiosk app version, e.g. 1.4.0 (12)
+  ///
+  /// In en, this message translates to:
+  /// **'App version'**
+  String get deviceInfoAppVersion;
+
+  /// Device info: the build identifier (environment, build time, git commit)
+  ///
+  /// In en, this message translates to:
+  /// **'Build'**
+  String get deviceInfoBuild;
+
   /// No description provided for @deviceInfoAndroid.
   ///
   /// In en, this message translates to:

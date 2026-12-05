@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'src/core/config/app_config.dart';
+import 'src/core/config/app_version.dart';
+import 'src/core/config/build_stamp.dart';
 import 'src/core/database/object_box.dart';
 import 'src/core/logging/app_logger.dart';
 import 'src/core/locale/locale_controller.dart';
@@ -30,7 +32,8 @@ Future<void> main() async {
 
   await dotenv.load(fileName: AppConfig.envFile);
   AppLogger.instance.i(
-    'Boot: ENV=${AppConfig.env} BASE_URL=${AppConfig.baseUrl}',
+    'Boot: ENV=${AppConfig.env} BASE_URL=${AppConfig.baseUrl} '
+    'build=$kBuildStamp',
   );
 
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -50,6 +53,16 @@ Future<void> main() async {
   // The Appearance color, before the first frame: no blue flash on a kiosk
   // set to black.
   await container.read(appearanceControllerProvider.notifier).load();
+
+  // Resolve the app version now, so a sale recorded later reads it at once.
+  unawaited(
+    container
+        .read(appVersionProvider.future)
+        .then((v) => AppLogger.instance.i('Boot: version $v'))
+        .catchError((Object e) {
+          AppLogger.instance.w('Boot: app version unavailable: $e');
+        }),
+  );
 
   // Fire-and-forget: start watching OS network status for the indicator.
   unawaited(container.read(connectivityControllerProvider.notifier).start());

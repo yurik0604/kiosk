@@ -340,6 +340,14 @@
   "menuTransactions": "Transactions",
   "menuDeviceInfo": "Device info",
   "deviceInfoDevice": "Device",
+  "deviceInfoAppVersion": "App version",
+  "@deviceInfoAppVersion": {
+    "description": "Device info: the installed kiosk app version, e.g. 1.4.0 (12)"
+  },
+  "deviceInfoBuild": "Build",
+  "@deviceInfoBuild": {
+    "description": "Device info: the build identifier (environment, build time, git commit)"
+  },
   "deviceInfoAndroid": "Android",
   "deviceInfoAndroidVersion": "{release} (API {sdk})",
   "@deviceInfoAndroidVersion": {

@@ -298,6 +298,8 @@
   "menuTransactions": "Транзакции",
   "menuDeviceInfo": "Об устройстве",
   "deviceInfoDevice": "Устройство",
+  "deviceInfoAppVersion": "Версия приложения",
+  "deviceInfoBuild": "Сборка",
   "deviceInfoAndroid": "Android",
   "deviceInfoAndroidVersion": "{release} (API {sdk})",
   "deviceInfoScreen": "Экран",

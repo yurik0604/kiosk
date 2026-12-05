@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_version.dart';
+import '../../../core/config/build_stamp.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/info_table.dart';
 import '../../../core/widgets/kiosk_sheet.dart';
@@ -47,7 +49,14 @@ class DeviceInfoSheet extends ConsumerWidget {
           : [
               InfoSection(
                 title: l10n.deviceInfoDevice,
-                child: InfoTable(rows: _deviceRows(context, l10n, info)),
+                child: InfoTable(
+                  rows: _deviceRows(
+                    context,
+                    l10n,
+                    info,
+                    ref.watch(appVersionProvider).value,
+                  ),
+                ),
               ),
               InfoSection(
                 title: l10n.graphics,
@@ -63,6 +72,7 @@ class DeviceInfoSheet extends ConsumerWidget {
     BuildContext context,
     AppLocalizations l10n,
     DeviceInfo? info,
+    AppVersion? version,
   ) {
     final scheme = Theme.of(context).colorScheme;
     final unknown = l10n.graphicsUnknown;
@@ -72,6 +82,12 @@ class DeviceInfoSheet extends ConsumerWidget {
 
     return [
       InfoRowData(l10n.deviceInfoDevice, info?.deviceName ?? unknown),
+      InfoRowData(
+        l10n.deviceInfoAppVersion,
+        version == null ? unknown : '${version.name} (${version.buildNumber})',
+        ltr: true,
+      ),
+      InfoRowData(l10n.deviceInfoBuild, kBuildStamp, ltr: true),
       InfoRowData(
         l10n.deviceInfoAndroid,
         info?.androidRelease == null

@@ -813,6 +813,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deviceInfoDevice => 'الجهاز';
 
   @override
+  String get deviceInfoAppVersion => 'إصدار التطبيق';
+
+  @override
+  String get deviceInfoBuild => 'معرّف البناء';
+
+  @override
   String get deviceInfoAndroid => 'Android';
 
   @override

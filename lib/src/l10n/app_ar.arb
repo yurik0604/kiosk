@@ -298,6 +298,8 @@
   "menuTransactions": "المعاملات",
   "menuDeviceInfo": "معلومات الجهاز",
   "deviceInfoDevice": "الجهاز",
+  "deviceInfoAppVersion": "إصدار التطبيق",
+  "deviceInfoBuild": "معرّف البناء",
   "deviceInfoAndroid": "Android",
   "deviceInfoAndroidVersion": "{release} (API {sdk})",
   "deviceInfoScreen": "الشاشة",

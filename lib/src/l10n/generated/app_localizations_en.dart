@@ -795,6 +795,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceInfoDevice => 'Device';
 
   @override
+  String get deviceInfoAppVersion => 'App version';
+
+  @override
+  String get deviceInfoBuild => 'Build';
+
+  @override
   String get deviceInfoAndroid => 'Android';
 
   @override

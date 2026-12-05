@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_version.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../checkout/domain/payment_method.dart';
@@ -197,7 +198,7 @@ class CheckoutTransactionController {
       tenantSlug: user?.tenantSlug,
       operatorUserId: user?.id.toString(),
       currencyCode: _currencyCode(),
-      appVersion: null,
+      appVersion: _ref.read(appVersionProvider).value?.full,
       memberId: member?.id,
       memberFullName: member?.fullName,
       memberTier: member?.tier,
