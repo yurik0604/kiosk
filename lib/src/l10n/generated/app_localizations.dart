@@ -330,29 +330,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Please verify 1 item is in the bin before paying.} other{Please verify {count} items are in the bin before paying.}}'**
   String confirmQtyBody(int count);
 
-  /// No description provided for @confirmQtyBagHint.
-  ///
-  /// In en, this message translates to:
-  /// **'You haven\'t chosen a shopping bag. You can add one before paying.'**
-  String get confirmQtyBagHint;
-
   /// No description provided for @confirmQtyItemsSection.
   ///
   /// In en, this message translates to:
   /// **'Items'**
   String get confirmQtyItemsSection;
-
-  /// No description provided for @confirmQtyItemsLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =0{No items} =1{1 item to verify} other{{count} items to verify}}'**
-  String confirmQtyItemsLabel(int count);
-
-  /// No description provided for @confirmQtyBagsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Shopping bags'**
-  String get confirmQtyBagsSection;
 
   /// No description provided for @confirmQtyBagsLabel.
   ///
@@ -360,29 +342,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 bag added} other{{count} bags added}}'**
   String confirmQtyBagsLabel(int count);
 
-  /// No description provided for @confirmQtyNoBagsTitle.
+  /// No description provided for @confirmQtyAddBag.
   ///
   /// In en, this message translates to:
-  /// **'No bag added'**
-  String get confirmQtyNoBagsTitle;
-
-  /// No description provided for @confirmQtyNoBagsBody.
-  ///
-  /// In en, this message translates to:
-  /// **'You haven\'t added a bag to your order.'**
-  String get confirmQtyNoBagsBody;
-
-  /// No description provided for @confirmQtyNoBagsYes.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get confirmQtyNoBagsYes;
-
-  /// No description provided for @confirmQtyNoBagsNo.
-  ///
-  /// In en, this message translates to:
-  /// **'No, continue'**
-  String get confirmQtyNoBagsNo;
+  /// **'Add a shopping bag'**
+  String get confirmQtyAddBag;
 
   /// No description provided for @confirmQtyConfirm.
   ///

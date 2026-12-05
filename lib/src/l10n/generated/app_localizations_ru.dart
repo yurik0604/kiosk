@@ -148,28 +148,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyBagHint =>
-      'Вы не выбрали пакет. Его можно добавить перед оплатой.';
-
-  @override
   String get confirmQtyItemsSection => 'Товары';
-
-  @override
-  String confirmQtyItemsLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count товара к проверке',
-      many: '$count товаров к проверке',
-      few: '$count товара к проверке',
-      one: '1 товар к проверке',
-      zero: 'Нет товаров',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get confirmQtyBagsSection => 'Пакеты';
 
   @override
   String confirmQtyBagsLabel(int count) {
@@ -185,16 +164,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyNoBagsTitle => 'Пакет не добавлен';
-
-  @override
-  String get confirmQtyNoBagsBody => 'В заказе нет пакета.';
-
-  @override
-  String get confirmQtyNoBagsYes => 'Добавить';
-
-  @override
-  String get confirmQtyNoBagsNo => 'Нет, продолжить';
+  String get confirmQtyAddBag => 'Добавить пакет';
 
   @override
   String get confirmQtyConfirm => 'Подтвердить и оплатить';

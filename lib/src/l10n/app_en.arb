@@ -53,25 +53,14 @@
       "count": {"type": "int"}
     }
   },
-  "confirmQtyBagHint": "You haven't chosen a shopping bag. You can add one before paying.",
   "confirmQtyItemsSection": "Items",
-  "confirmQtyItemsLabel": "{count, plural, =0{No items} =1{1 item to verify} other{{count} items to verify}}",
-  "@confirmQtyItemsLabel": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "confirmQtyBagsSection": "Shopping bags",
   "confirmQtyBagsLabel": "{count, plural, =1{1 bag added} other{{count} bags added}}",
   "@confirmQtyBagsLabel": {
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "confirmQtyNoBagsTitle": "No bag added",
-  "confirmQtyNoBagsBody": "You haven't added a bag to your order.",
-  "confirmQtyNoBagsYes": "Add",
-  "confirmQtyNoBagsNo": "No, continue",
+  "confirmQtyAddBag": "Add a shopping bag",
   "confirmQtyConfirm": "Confirm and pay",
   "confirmQtyBack": "Back to review",
   "keepShopping": "Keep shopping",

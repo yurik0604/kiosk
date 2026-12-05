@@ -53,25 +53,14 @@
       "count": {"type": "int"}
     }
   },
-  "confirmQtyBagHint": "לא בחרתם שקית קנייה. תוכלו להוסיף שקית לפני התשלום.",
   "confirmQtyItemsSection": "פריטים",
-  "confirmQtyItemsLabel": "{count, plural, =0{אין פריטים} =1{פריט אחד לאימות} two{{count} פריטים לאימות} other{{count} פריטים לאימות}}",
-  "@confirmQtyItemsLabel": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "confirmQtyBagsSection": "שקיות קנייה",
   "confirmQtyBagsLabel": "{count, plural, =1{שקית אחת נוספה} two{{count} שקיות נוספו} other{{count} שקיות נוספו}}",
   "@confirmQtyBagsLabel": {
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "confirmQtyNoBagsTitle": "לא נוספה שקית",
-  "confirmQtyNoBagsBody": "לא הוספתם שקית להזמנה.",
-  "confirmQtyNoBagsYes": "הוסף",
-  "confirmQtyNoBagsNo": "לא, להמשיך",
+  "confirmQtyAddBag": "הוספת שקית קנייה",
   "confirmQtyConfirm": "אישור והמשך לתשלום",
   "confirmQtyBack": "חזרה לבדיקה",
   "keepShopping": "להמשיך בקנייה",

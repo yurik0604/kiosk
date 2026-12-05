@@ -144,26 +144,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyBagHint =>
-      'You haven\'t chosen a shopping bag. You can add one before paying.';
-
-  @override
   String get confirmQtyItemsSection => 'Items';
-
-  @override
-  String confirmQtyItemsLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count items to verify',
-      one: '1 item to verify',
-      zero: 'No items',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get confirmQtyBagsSection => 'Shopping bags';
 
   @override
   String confirmQtyBagsLabel(int count) {
@@ -177,16 +158,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyNoBagsTitle => 'No bag added';
-
-  @override
-  String get confirmQtyNoBagsBody => 'You haven\'t added a bag to your order.';
-
-  @override
-  String get confirmQtyNoBagsYes => 'Add';
-
-  @override
-  String get confirmQtyNoBagsNo => 'No, continue';
+  String get confirmQtyAddBag => 'Add a shopping bag';
 
   @override
   String get confirmQtyConfirm => 'Confirm and pay';

@@ -53,25 +53,14 @@
       "count": {"type": "int"}
     }
   },
-  "confirmQtyBagHint": "Вы не выбрали пакет. Его можно добавить перед оплатой.",
   "confirmQtyItemsSection": "Товары",
-  "confirmQtyItemsLabel": "{count, plural, =0{Нет товаров} =1{1 товар к проверке} few{{count} товара к проверке} many{{count} товаров к проверке} other{{count} товара к проверке}}",
-  "@confirmQtyItemsLabel": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "confirmQtyBagsSection": "Пакеты",
   "confirmQtyBagsLabel": "{count, plural, =1{Добавлен 1 пакет} few{Добавлено {count} пакета} many{Добавлено {count} пакетов} other{Добавлено {count} пакета}}",
   "@confirmQtyBagsLabel": {
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "confirmQtyNoBagsTitle": "Пакет не добавлен",
-  "confirmQtyNoBagsBody": "В заказе нет пакета.",
-  "confirmQtyNoBagsYes": "Добавить",
-  "confirmQtyNoBagsNo": "Нет, продолжить",
+  "confirmQtyAddBag": "Добавить пакет",
   "confirmQtyConfirm": "Подтвердить и оплатить",
   "confirmQtyBack": "Назад к проверке",
   "keepShopping": "Продолжить",

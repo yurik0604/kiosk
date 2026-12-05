@@ -151,29 +151,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyBagHint =>
-      'لم تختر كيس تسوق. يمكنك إضافة كيس قبل الدفع.';
-
-  @override
   String get confirmQtyItemsSection => 'القطع';
-
-  @override
-  String confirmQtyItemsLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count قطعة للتحقق',
-      many: '$count قطعة للتحقق',
-      few: '$count قطع للتحقق',
-      two: 'قطعتان للتحقق',
-      one: 'قطعة واحدة للتحقق',
-      zero: 'لا توجد قطع',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get confirmQtyBagsSection => 'أكياس التسوق';
 
   @override
   String confirmQtyBagsLabel(int count) {
@@ -191,16 +169,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyNoBagsTitle => 'لم يُضَف كيس';
-
-  @override
-  String get confirmQtyNoBagsBody => 'لم تضف كيسًا إلى طلبك.';
-
-  @override
-  String get confirmQtyNoBagsYes => 'إضافة';
-
-  @override
-  String get confirmQtyNoBagsNo => 'لا، متابعة';
+  String get confirmQtyAddBag => 'إضافة كيس تسوق';
 
   @override
   String get confirmQtyConfirm => 'تأكيد ومتابعة الدفع';

@@ -145,27 +145,7 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyBagHint =>
-      'לא בחרתם שקית קנייה. תוכלו להוסיף שקית לפני התשלום.';
-
-  @override
   String get confirmQtyItemsSection => 'פריטים';
-
-  @override
-  String confirmQtyItemsLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count פריטים לאימות',
-      two: '$count פריטים לאימות',
-      one: 'פריט אחד לאימות',
-      zero: 'אין פריטים',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get confirmQtyBagsSection => 'שקיות קנייה';
 
   @override
   String confirmQtyBagsLabel(int count) {
@@ -180,16 +160,7 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyNoBagsTitle => 'לא נוספה שקית';
-
-  @override
-  String get confirmQtyNoBagsBody => 'לא הוספתם שקית להזמנה.';
-
-  @override
-  String get confirmQtyNoBagsYes => 'הוסף';
-
-  @override
-  String get confirmQtyNoBagsNo => 'לא, להמשיך';
+  String get confirmQtyAddBag => 'הוספת שקית קנייה';
 
   @override
   String get confirmQtyConfirm => 'אישור והמשך לתשלום';

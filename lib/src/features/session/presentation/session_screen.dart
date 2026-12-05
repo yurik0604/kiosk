@@ -915,7 +915,6 @@ class _Footer extends ConsumerWidget {
 
   Future<void> _confirmQuantity(BuildContext context, WidgetRef ref) async {
     HapticFeedback.lightImpact();
-    final l10n = AppLocalizations.of(context);
     final session = ref.read(sessionControllerProvider);
     final bagCount = session.bagCount;
     final nonBagCount = itemCount - bagCount;
@@ -925,164 +924,11 @@ class _Footer extends ConsumerWidget {
     final result = await showDialog<_ConfirmQtyResult>(
       context: context,
       barrierColor: Colors.black54,
-      builder: (ctx) {
-        final theme = Theme.of(ctx);
-        final scheme = theme.colorScheme;
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: KioskTokens.spaceXL,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
-          ),
-          backgroundColor: scheme.surface,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KioskTokens.spaceXL,
-                KioskTokens.spaceXL,
-                KioskTokens.spaceXL,
-                KioskTokens.spaceL,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.inventory_2_rounded,
-                      size: 48,
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: KioskTokens.spaceL),
-                  Text(
-                    l10n.confirmQtyTitle,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: KioskTokens.spaceM),
-                  Text(
-                    l10n.confirmQtyBody(nonBagCount),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w700,
-                      height: 1.35,
-                    ),
-                  ),
-                  if (offersBags && bagCount == 0) ...[
-                    const SizedBox(height: KioskTokens.spaceS),
-                    Text(
-                      l10n.confirmQtyBagHint,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w700,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: KioskTokens.spaceL),
-                  _ConfirmQtySection(
-                    icon: Icons.checkroom_rounded,
-                    sectionLabel: l10n.confirmQtyItemsSection,
-                    countLabel: l10n.confirmQtyItemsLabel(nonBagCount),
-                    bigNumber: '$nonBagCount',
-                    accent: scheme.primary,
-                  ),
-                  if (bagCount > 0) ...[
-                    const SizedBox(height: KioskTokens.spaceM),
-                    _ConfirmQtySection(
-                      icon: Icons.shopping_bag_rounded,
-                      sectionLabel: l10n.confirmQtyBagsSection,
-                      countLabel: l10n.confirmQtyBagsLabel(bagCount),
-                      bigNumber: '$bagCount',
-                      accent: scheme.primary,
-                    ),
-                  ] else if (offersBags) ...[
-                    const SizedBox(height: KioskTokens.spaceM),
-                    _ConfirmQtySection(
-                      icon: Icons.shopping_bag_outlined,
-                      sectionLabel: l10n.confirmQtyBagsSection,
-                      countLabel: l10n.confirmQtyNoBagsTitle,
-                      accent: scheme.primary,
-                      trailing: FilledButton(
-                        onPressed: () =>
-                            Navigator.of(ctx).pop(_ConfirmQtyResult.addBag),
-                        style: FilledButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KioskTokens.spaceXL,
-                            vertical: KioskTokens.spaceM,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        child: Text(
-                          l10n.confirmQtyNoBagsYes.toUpperCase(),
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: KioskTokens.spaceXL),
-                  FilledButton(
-                    onPressed: () =>
-                        Navigator.of(ctx).pop(_ConfirmQtyResult.confirmed),
-                    style: FilledButton.styleFrom(
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(
-                      l10n.confirmQtyConfirm.toUpperCase(),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: KioskTokens.spaceS),
-                  FilledButton(
-                    onPressed: () =>
-                        Navigator.of(ctx).pop(_ConfirmQtyResult.back),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: scheme.surfaceContainerHigh,
-                      foregroundColor: scheme.onSurface,
-                    ),
-                    child: Text(
-                      l10n.confirmQtyBack.toUpperCase(),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: scheme.onSurface,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (_) => _ConfirmQtyDialog(
+        itemCount: nonBagCount,
+        bagCount: bagCount,
+        offersBags: offersBags,
+      ),
     );
     if (!context.mounted) return;
     switch (result) {
@@ -1157,99 +1003,270 @@ class _TotalsBreakdown extends StatelessWidget {
 
 enum _ConfirmQtyResult { confirmed, back, addBag }
 
-class _ConfirmQtySection extends StatelessWidget {
-  const _ConfirmQtySection({
-    required this.icon,
-    required this.sectionLabel,
-    required this.countLabel,
-    required this.accent,
-    this.bigNumber,
-    this.trailing,
-  }) : assert(
-         bigNumber != null || trailing != null,
-         'Provide either bigNumber or trailing',
-       );
+/// "Confirm your bag" before payment. The number of items the shopper must
+/// check in the bin is the dialog's centerpiece ([_ConfirmQtyCount]); bags are
+/// one quiet line under it ([_ConfirmBagLine]). Kept at full size on compact
+/// screens too: the count is what the shopper must see.
+class _ConfirmQtyDialog extends StatelessWidget {
+  const _ConfirmQtyDialog({
+    required this.itemCount,
+    required this.bagCount,
+    required this.offersBags,
+  });
 
-  final IconData icon;
-  final String sectionLabel;
-  final String countLabel;
-  final Color accent;
-  final String? bigNumber;
-  final Widget? trailing;
+  /// Items in the cart, bags not included.
+  final int itemCount;
+  final int bagCount;
+
+  /// Whether the kiosk offers bags; when it does and none was added, the
+  /// dialog offers to add one.
+  final bool offersBags;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        KioskTokens.spaceL,
-        KioskTokens.spaceM,
-        KioskTokens.spaceL,
-        KioskTokens.spaceM,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 64,
-            height: 64,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
-            ),
-            child: Icon(icon, size: 36, color: accent),
+    final l10n = AppLocalizations.of(context);
+
+    Widget actionButton({
+      required String label,
+      required _ConfirmQtyResult result,
+      required bool primary,
+    }) {
+      final foreground = primary ? scheme.onPrimary : scheme.onSurface;
+      return SizedBox(
+        height: KioskTokens.touchTargetLarge,
+        child: FilledButton(
+          onPressed: () => Navigator.of(context).pop(result),
+          style: FilledButton.styleFrom(
+            backgroundColor: primary ? null : scheme.surfaceContainerHigh,
+            foregroundColor: foreground,
+            minimumSize: Size.zero,
+            padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
           ),
-          const SizedBox(width: KioskTokens.spaceM),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  sectionLabel.toUpperCase(),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
-                  ),
+          child: Text(
+            label.toUpperCase(),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: foreground,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: KioskTokens.spaceXL,
+        vertical: KioskTokens.spaceL,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+      ),
+      backgroundColor: scheme.surface,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            KioskTokens.spaceXL,
+            KioskTokens.spaceXL,
+            KioskTokens.spaceXL,
+            KioskTokens.spaceL,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.confirmQtyTitle,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  countLabel,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
+              ),
+              const SizedBox(height: KioskTokens.spaceL),
+              Center(child: _ConfirmQtyCount(count: itemCount)),
+              const SizedBox(height: KioskTokens.spaceL),
+              Text(
+                l10n.confirmQtyBody(itemCount),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                ),
+              ),
+              if (bagCount > 0 || offersBags) ...[
+                const SizedBox(height: KioskTokens.spaceM),
+                _ConfirmBagLine(
+                  bagCount: bagCount,
+                  onAddBag: () =>
+                      Navigator.of(context).pop(_ConfirmQtyResult.addBag),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: KioskTokens.spaceM),
-          if (trailing != null)
-            trailing!
-          else
-            Text(
-              bigNumber!,
-              style: theme.textTheme.displayLarge?.copyWith(
-                color: accent,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                height: 1,
+              const SizedBox(height: KioskTokens.spaceXL),
+              actionButton(
+                label: l10n.confirmQtyConfirm,
+                result: _ConfirmQtyResult.confirmed,
+                primary: true,
               ),
-            ),
-        ],
+              const SizedBox(height: KioskTokens.spaceS),
+              actionButton(
+                label: l10n.confirmQtyBack,
+                result: _ConfirmQtyResult.back,
+                primary: false,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The most bag types shown inline in the footer. More than this — or too
-/// little width for each — falls back to [_BagTile], which opens the picker.
+/// The number of items to check, as a large solid badge with "Items" under
+/// the number, ringed in a lighter tint so it reads first in the dialog.
+class _ConfirmQtyCount extends StatelessWidget {
+  const _ConfirmQtyCount({required this.count});
+
+  static const double _diameter = 200;
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+
+    return Semantics(
+      label: l10n.confirmQtyBody(count),
+      excludeSemantics: true,
+      child: Container(
+        width: _diameter,
+        height: _diameter,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: scheme.primaryContainer,
+            width: 10,
+            strokeAlign: BorderSide.strokeAlignOutside,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: 0.30),
+              blurRadius: 32,
+              spreadRadius: -4,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Shrinks a 3-digit count to stay inside the circle.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KioskTokens.spaceM,
+                ),
+                child: Text(
+                  '$count',
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    color: scheme.onPrimary,
+                    fontSize: 112,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: KioskTokens.spaceXS),
+            Text(
+              l10n.confirmQtyItemsSection,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: scheme.onPrimary.withValues(alpha: 0.85),
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The bags under the item count: one quiet line with how many were added,
+/// or — when none was — a full-width "Add a shopping bag" button, tinted and
+/// outlined so it reads as an option, not as the dialog's main action.
+class _ConfirmBagLine extends StatelessWidget {
+  const _ConfirmBagLine({required this.bagCount, required this.onAddBag});
+
+  final int bagCount;
+  final VoidCallback onAddBag;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+
+    if (bagCount == 0) {
+      return OutlinedButton.icon(
+        onPressed: onAddBag,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(KioskTokens.touchTargetSmall + 8),
+          padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceM),
+          backgroundColor: scheme.primary.withValues(alpha: 0.06),
+          foregroundColor: scheme.primary,
+          side: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.45),
+            width: 1.5,
+          ),
+          shape: const StadiumBorder(),
+          iconSize: 30,
+          textStyle: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        icon: const Icon(Icons.shopping_bag_outlined),
+        label: Text(
+          l10n.confirmQtyAddBag,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.shopping_bag_rounded, size: 28, color: scheme.primary),
+        const SizedBox(width: KioskTokens.spaceXS),
+        Flexible(
+          child: Text(
+            l10n.confirmQtyBagsLabel(bagCount),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The most bag types offered as pills in the footer row. More than this — or
 /// too little width for each — falls back to [_BagTile], which opens the
 /// picker.
@@ -1762,7 +1779,7 @@ class _BagTileIcon extends StatelessWidget {
                   ),
                 ],
         ),
-        borderRadius: BorderRadiusDirectional.horizontal(
+        borderRadius: const BorderRadiusDirectional.horizontal(
           start: Radius.circular(KioskTokens.radiusLarge),
         ).resolve(Directionality.of(context)),
       ),
