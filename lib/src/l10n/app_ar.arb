@@ -466,17 +466,12 @@
   "idleWarningBody": "لم نلاحظ أي نشاط منذ فترة. اضغط على الزر أدناه لمتابعة التسوّق، وإلا ستنتهي الجلسة تلقائيًا.",
   "idleWarningCta": "متابعة التسوّق",
   "bagTileTitle": "هل تحتاج إلى كيس؟",
-  "bagTileSubtitle": "اضغط للإضافة",
+  "bagTileAdd": "إضافة",
+  "bagTileEdit": "تعديل",
   "bagTileFromPrice": "ابتداءً من {amount}",
   "@bagTileFromPrice": {
     "placeholders": {
       "amount": {"type": "String"}
-    }
-  },
-  "bagTileInCartBadge": "{count, plural, =1{1 في السلة} other{{count} في السلة}}",
-  "@bagTileInCartBadge": {
-    "placeholders": {
-      "count": {"type": "int"}
     }
   },
   "bagTileEach": "{amount} للقطعة",

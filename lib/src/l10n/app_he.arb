@@ -466,17 +466,12 @@
   "idleWarningBody": "לא זוהתה פעילות במשך זמן מה. הקישו על הכפתור למטה כדי להמשיך לקנות, אחרת הסשן יסתיים אוטומטית.",
   "idleWarningCta": "המשך קניות",
   "bagTileTitle": "צריך שקית?",
-  "bagTileSubtitle": "הקישו להוספה",
+  "bagTileAdd": "הוספה",
+  "bagTileEdit": "עריכה",
   "bagTileFromPrice": "החל מ-{amount}",
   "@bagTileFromPrice": {
     "placeholders": {
       "amount": {"type": "String"}
-    }
-  },
-  "bagTileInCartBadge": "{count, plural, =1{1 בעגלה} other{{count} בעגלה}}",
-  "@bagTileInCartBadge": {
-    "placeholders": {
-      "count": {"type": "int"}
     }
   },
   "bagTileEach": "{amount} ליחידה",

@@ -1215,22 +1215,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bagTileTitle => 'Need a bag?';
 
   @override
-  String get bagTileSubtitle => 'Tap to add';
+  String get bagTileAdd => 'Add';
+
+  @override
+  String get bagTileEdit => 'Edit';
 
   @override
   String bagTileFromPrice(String amount) {
     return 'From $amount';
-  }
-
-  @override
-  String bagTileInCartBadge(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count in cart',
-      one: '1 in cart',
-    );
-    return '$_temp0';
   }
 
   @override

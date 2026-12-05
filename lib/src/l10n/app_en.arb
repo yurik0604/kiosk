@@ -533,17 +533,12 @@
   "idleWarningBody": "We haven't detected any activity for a while. Press the button below to continue shopping, otherwise the session will end automatically.",
   "idleWarningCta": "Continue shopping",
   "bagTileTitle": "Need a bag?",
-  "bagTileSubtitle": "Tap to add",
+  "bagTileAdd": "Add",
+  "bagTileEdit": "Edit",
   "bagTileFromPrice": "From {amount}",
   "@bagTileFromPrice": {
     "placeholders": {
       "amount": {"type": "String"}
-    }
-  },
-  "bagTileInCartBadge": "{count, plural, =1{1 in cart} other{{count} in cart}}",
-  "@bagTileInCartBadge": {
-    "placeholders": {
-      "count": {"type": "int"}
     }
   },
   "bagTileEach": "{amount} each",

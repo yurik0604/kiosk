@@ -1234,22 +1234,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get bagTileTitle => 'هل تحتاج إلى كيس؟';
 
   @override
-  String get bagTileSubtitle => 'اضغط للإضافة';
+  String get bagTileAdd => 'إضافة';
+
+  @override
+  String get bagTileEdit => 'تعديل';
 
   @override
   String bagTileFromPrice(String amount) {
     return 'ابتداءً من $amount';
-  }
-
-  @override
-  String bagTileInCartBadge(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count في السلة',
-      one: '1 في السلة',
-    );
-    return '$_temp0';
   }
 
   @override

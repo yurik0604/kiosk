@@ -1230,23 +1230,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get bagTileTitle => 'Нужен пакет?';
 
   @override
-  String get bagTileSubtitle => 'Нажмите, чтобы добавить';
+  String get bagTileAdd => 'Добавить';
+
+  @override
+  String get bagTileEdit => 'Изменить';
 
   @override
   String bagTileFromPrice(String amount) {
     return 'От $amount';
-  }
-
-  @override
-  String bagTileInCartBadge(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count в корзине',
-      few: '$count в корзине',
-      one: '1 в корзине',
-    );
-    return '$_temp0';
   }
 
   @override

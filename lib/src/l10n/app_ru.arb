@@ -466,17 +466,12 @@
   "idleWarningBody": "Мы не зафиксировали активности некоторое время. Нажмите кнопку ниже, чтобы продолжить покупки, иначе сессия завершится автоматически.",
   "idleWarningCta": "Продолжить покупки",
   "bagTileTitle": "Нужен пакет?",
-  "bagTileSubtitle": "Нажмите, чтобы добавить",
+  "bagTileAdd": "Добавить",
+  "bagTileEdit": "Изменить",
   "bagTileFromPrice": "От {amount}",
   "@bagTileFromPrice": {
     "placeholders": {
       "amount": {"type": "String"}
-    }
-  },
-  "bagTileInCartBadge": "{count, plural, one{1 в корзине} few{{count} в корзине} other{{count} в корзине}}",
-  "@bagTileInCartBadge": {
-    "placeholders": {
-      "count": {"type": "int"}
     }
   },
   "bagTileEach": "{amount} за штуку",

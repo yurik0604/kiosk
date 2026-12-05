@@ -2166,23 +2166,23 @@ abstract class AppLocalizations {
   /// **'Need a bag?'**
   String get bagTileTitle;
 
-  /// No description provided for @bagTileSubtitle.
+  /// No description provided for @bagTileAdd.
   ///
   /// In en, this message translates to:
-  /// **'Tap to add'**
-  String get bagTileSubtitle;
+  /// **'Add'**
+  String get bagTileAdd;
+
+  /// No description provided for @bagTileEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get bagTileEdit;
 
   /// No description provided for @bagTileFromPrice.
   ///
   /// In en, this message translates to:
   /// **'From {amount}'**
   String bagTileFromPrice(String amount);
-
-  /// No description provided for @bagTileInCartBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 in cart} other{{count} in cart}}'**
-  String bagTileInCartBadge(int count);
 
   /// No description provided for @bagTileEach.
   ///

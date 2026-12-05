@@ -1212,22 +1212,14 @@ class AppLocalizationsHe extends AppLocalizations {
   String get bagTileTitle => 'צריך שקית?';
 
   @override
-  String get bagTileSubtitle => 'הקישו להוספה';
+  String get bagTileAdd => 'הוספה';
+
+  @override
+  String get bagTileEdit => 'עריכה';
 
   @override
   String bagTileFromPrice(String amount) {
     return 'החל מ-$amount';
-  }
-
-  @override
-  String bagTileInCartBadge(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count בעגלה',
-      one: '1 בעגלה',
-    );
-    return '$_temp0';
   }
 
   @override

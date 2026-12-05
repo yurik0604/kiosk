@@ -12,7 +12,7 @@ import '../../../core/widgets/cancel_session_dialog.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/idle_warning_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../../catalog/domain/catalog_item_display.dart';
+import '../../catalog/domain/catalog_item.dart';
 import '../../member/data/member_controller.dart';
 import '../../rfid/data/inventory_lifecycle_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
@@ -798,7 +798,10 @@ class _Footer extends ConsumerWidget {
           Builder(
             builder: (context) {
               final totalStyle = Theme.of(context).textTheme.displayLarge
-                  ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w800);
+                  ?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w800,
+                  );
               // Pin the flip counter to a constant height so its rolling digits
               // (which briefly report a taller/shorter footprint mid-animation)
               // can't reflow the row or resize the totals panel — that reflow is
@@ -869,8 +872,8 @@ class _Footer extends ConsumerWidget {
             },
           ),
           const SizedBox(height: KioskTokens.spaceM),
-          const _BagTile(),
-          const SizedBox(height: KioskTokens.spaceM),
+          // Adds its own bottom gap, so a kiosk without bags leaves none.
+          const _BagOffer(),
           Row(
             children: [
               Expanded(
@@ -1085,13 +1088,7 @@ class _Footer extends ConsumerWidget {
         context.go(AppRoutes.checkout);
       case _ConfirmQtyResult.addBag:
         HapticFeedback.selectionClick();
-        showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Colors.transparent,
-          barrierColor: Colors.black.withValues(alpha: 0.55),
-          builder: (_) => const _BagPickerSheet(),
-        );
+        _showBagPicker(context);
       case _ConfirmQtyResult.back:
       case null:
         break;
@@ -1248,37 +1245,83 @@ class _ConfirmQtySection extends StatelessWidget {
   }
 }
 
-/// "Need a bag?" summary tile shown in the session footer. Tapping it opens
-/// a modal bottom sheet that lists every bag variant with photos and per-
-/// variant quantity steppers. When at least one bag is already in the cart
-/// the tile shows a count chip on the right; the modal still drives all
-/// add/remove actions.
-class _BagTile extends ConsumerWidget {
-  const _BagTile();
+/// The most bag types shown inline in the footer. More than this — or too
+/// little width for each — falls back to [_BagTile], which opens the picker.
+/// The most bag types offered as pills in the footer row. More than this — or
+/// too little width for each — falls back to [_BagTile], which opens the
+/// picker.
+const _maxInlineBagTypes = 3;
+
+/// Width kept for the row's "Need a bag?" question.
+const _bagRowTitleWidth = 160.0;
+
+/// The narrowest a bag pill may be and still show a readable name and price.
+const _minBagPillWidth = 190.0;
+
+/// Height of the footer's bag row: a bag pill at the kiosk's small touch
+/// target, the same whether the pill offers a bag or holds a count.
+const _bagPillHeight = KioskTokens.touchTargetSmall;
+
+/// Opens the [_BagPickerSheet], where every offered bag has its own stepper.
+void _showBagPicker(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.55),
+    builder: (_) => const _BagPickerSheet(),
+  );
+}
+
+/// The footer's shopping-bag offer, following the self-checkout pattern: the
+/// bags sit next to the total, each is added with a single tap, and declining
+/// takes no action at all (the confirm dialog reminds once if none was added).
+///
+/// When every offered bag fits on one row, each is a pill in
+/// [_InlineBagOffer]; otherwise [_BagTile] opens the [_BagPickerSheet].
+/// Takes no space when the kiosk offers no bags.
+class _BagOffer extends ConsumerWidget {
+  const _BagOffer();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bags = ref.watch(shoppingBagsProvider);
     if (bags.isEmpty) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final l10n = AppLocalizations.of(context);
-    final fmt = CurrencyFormat.of(
-      Localizations.localeOf(context).toString(),
-      name: 'ILS',
+    return Padding(
+      padding: const EdgeInsets.only(bottom: KioskTokens.spaceM),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final pillsWidth =
+              constraints.maxWidth -
+              2 * _InlineBagOffer.padding -
+              _bagRowTitleWidth -
+              bags.length * _InlineBagOffer.gap;
+          final pillMaxWidth = pillsWidth / bags.length;
+          final fitsInline =
+              bags.length <= _maxInlineBagTypes &&
+              pillMaxWidth >= _minBagPillWidth;
+          return fitsInline
+              ? _InlineBagOffer(bags: bags, pillMaxWidth: pillMaxWidth)
+              : _BagTile(bags: bags);
+        },
+      ),
     );
-    final cheapest = bags
-        .map((b) => b.item.price)
-        .reduce((a, b) => a < b ? a : b);
+  }
+}
 
-    final bagCount = ref.watch(
-      sessionControllerProvider.select((s) => s.bagCount),
-    );
-    final hasBags = bagCount > 0;
+/// The card the bag offer sits on; tinted and lifted once a bag is in the
+/// cart, so the shopper sees their answer was taken.
+class _BagPanel extends StatelessWidget {
+  const _BagPanel({required this.hasBags, required this.child});
 
+  final bool hasBags;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final borderRadius = BorderRadius.circular(KioskTokens.radiusLarge);
-
     return AnimatedContainer(
       duration: KioskTokens.motionFast,
       curve: Curves.easeOut,
@@ -1318,114 +1361,375 @@ class _BagTile extends ConsumerWidget {
         color: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: borderRadius),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            _openBagPicker(context);
-          },
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              0,
-              0,
-              KioskTokens.spaceM,
-              0,
+        child: child,
+      ),
+    );
+  }
+}
+
+/// One slim row: "Need a bag?" (or how many were added) on one side, a
+/// [_BagPill] per bag type on the other.
+class _InlineBagOffer extends ConsumerWidget {
+  const _InlineBagOffer({required this.bags, required this.pillMaxWidth});
+
+  /// Inner padding of the panel.
+  static const double padding = KioskTokens.spaceS;
+
+  /// Space before each bag pill.
+  static const double gap = KioskTokens.spaceXS;
+
+  final List<ShoppingBag> bags;
+
+  /// The widest a pill may grow; a longer bag name is cut short. The question
+  /// keeps the rest of the row.
+  final double pillMaxWidth;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final fmt = CurrencyFormat.of(
+      Localizations.localeOf(context).toString(),
+      name: 'ILS',
+    );
+    final bagCount = ref.watch(
+      sessionControllerProvider.select((s) => s.bagCount),
+    );
+    final hasBags = bagCount > 0;
+
+    return _BagPanel(
+      hasBags: hasBags,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: padding,
+          vertical: KioskTokens.spaceXS + 4,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              hasBags
+                  ? Icons.shopping_bag_rounded
+                  : Icons.shopping_bag_outlined,
+              color: scheme.primary,
+              size: 30,
             ),
-            child: Row(
-              children: [
-                _BagTileIcon(hasBags: hasBags),
-                const SizedBox(width: KioskTokens.spaceS),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.bagTileTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: scheme.onSurface,
-                          fontWeight: FontWeight.w800,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              l10n.bagTileSubtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: KioskTokens.spaceXS,
-                            ),
-                            child: Text(
-                              '·',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              l10n.bagTileFromPrice(fmt.format(cheapest)),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+            const SizedBox(width: KioskTokens.spaceXS),
+            Expanded(
+              child: Text(
+                hasBags
+                    ? l10n.confirmQtyBagsLabel(bagCount)
+                    : l10n.bagTileTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w800,
                 ),
-                const SizedBox(width: KioskTokens.spaceS),
-                AnimatedSwitcher(
+              ),
+            ),
+            for (final bag in bags) ...[
+              const SizedBox(width: gap),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: pillMaxWidth),
+                child: AnimatedSize(
                   duration: KioskTokens.motionFast,
-                  transitionBuilder: (child, anim) => ScaleTransition(
-                    scale: anim,
-                    child: FadeTransition(opacity: anim, child: child),
-                  ),
-                  child: hasBags
-                      ? _BagCountBadge(
-                          key: const ValueKey('count'),
-                          count: bagCount,
-                          label: l10n.bagTileInCartBadge(bagCount),
-                        )
-                      : const SizedBox.shrink(key: ValueKey('empty')),
+                  curve: Curves.easeOut,
+                  child: _BagPill(bag: bag, fmt: fmt),
                 ),
-              ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One bag type as a pill. Offering it: a light "+ name price" button that
+/// adds a bag. Once one is in: solid, "− count × name +".
+class _BagPill extends ConsumerWidget {
+  const _BagPill({required this.bag, required this.fmt});
+
+  final ShoppingBag bag;
+  final CurrencyFormat fmt;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final count = ref.watch(
+      sessionControllerProvider.select((s) => s.countOfBagBarcode(bag.barcode)),
+    );
+    final selected = count > 0;
+    final foreground = selected ? scheme.onPrimary : scheme.primary;
+    final labelStyle = theme.textTheme.titleMedium?.copyWith(
+      color: selected ? scheme.onPrimary : scheme.onSurface,
+      fontWeight: FontWeight.w700,
+    );
+
+    void add() {
+      HapticFeedback.selectionClick();
+      ref.read(sessionControllerProvider.notifier).addBag(bag);
+    }
+
+    void remove() {
+      HapticFeedback.selectionClick();
+      ref.read(sessionControllerProvider.notifier).removeBag(bag.barcode);
+    }
+
+    final Widget content;
+    if (selected) {
+      content = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _BagPillIconButton(
+            icon: Icons.remove_rounded,
+            tooltip: l10n.bagTileDecrease,
+            color: foreground,
+            onPressed: remove,
+          ),
+          // The count is its own badge, not part of the name's text, so it
+          // stays in place whatever direction the name is written in.
+          Container(
+            constraints: const BoxConstraints(minWidth: 28),
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              shape: const StadiumBorder(),
+              color: scheme.onPrimary,
             ),
+            child: Text(
+              '$count',
+              style: labelStyle?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              bag.item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          _BagPillIconButton(
+            icon: Icons.add_rounded,
+            tooltip: l10n.bagTileIncrease,
+            color: foreground,
+            onPressed: add,
+          ),
+        ],
+      );
+    } else {
+      content = InkWell(
+        onTap: add,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: KioskTokens.spaceS - 4,
+            end: KioskTokens.spaceS,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_rounded, color: foreground, size: 26),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  bag.item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: labelStyle,
+                ),
+              ),
+              const SizedBox(width: KioskTokens.spaceXS),
+              Text(
+                fmt.format(bag.item.price),
+                maxLines: 1,
+                style: labelStyle?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w800,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      button: !selected,
+      label: selected ? null : l10n.bagTileIncrease,
+      child: AnimatedContainer(
+        duration: KioskTokens.motionFast,
+        curve: Curves.easeOut,
+        height: _bagPillHeight,
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: selected
+              ? scheme.primary
+              : scheme.primary.withValues(alpha: 0.08),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
+/// A − or + inside a selected [_BagPill]: a full-height tap area around a
+/// small icon, so the pill stays slim but the target stays kiosk-sized.
+class _BagPillIconButton extends StatelessWidget {
+  const _BagPillIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        child: SizedBox(
+          width: 48,
+          height: _bagPillHeight,
+          child: Icon(icon, color: color, size: 28),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bag offer when the bags don't fit inline: "Need a bag?" with the
+/// lowest price and an explicit Add (or Edit, once bags are in) button.
+/// Tapping anywhere on it opens the [_BagPickerSheet].
+class _BagTile extends ConsumerWidget {
+  const _BagTile({required this.bags});
+
+  final List<ShoppingBag> bags;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final fmt = CurrencyFormat.of(
+      Localizations.localeOf(context).toString(),
+      name: 'ILS',
+    );
+    final cheapest = bags
+        .map((b) => b.item.price)
+        .reduce((a, b) => a < b ? a : b);
+    final bagCount = ref.watch(
+      sessionControllerProvider.select((s) => s.bagCount),
+    );
+    final hasBags = bagCount > 0;
+
+    void open() {
+      HapticFeedback.selectionClick();
+      _showBagPicker(context);
+    }
+
+    return _BagPanel(
+      hasBags: hasBags,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(end: KioskTokens.spaceS),
+          child: Row(
+            children: [
+              _BagTileIcon(hasBags: hasBags),
+              const SizedBox(width: KioskTokens.spaceS),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      hasBags
+                          ? l10n.confirmQtyBagsLabel(bagCount)
+                          : l10n.bagTileTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.bagTileFromPrice(fmt.format(cheapest)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: KioskTokens.spaceS),
+              hasBags
+                  ? OutlinedButton.icon(
+                      onPressed: open,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          KioskTokens.touchTargetSmall,
+                        ),
+                        padding: _bagTileButtonPadding,
+                        shape: const StadiumBorder(),
+                      ),
+                      icon: const Icon(Icons.edit_rounded),
+                      label: Text(l10n.bagTileEdit),
+                    )
+                  : FilledButton.icon(
+                      onPressed: open,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          KioskTokens.touchTargetSmall,
+                        ),
+                        padding: _bagTileButtonPadding,
+                        shape: const StadiumBorder(),
+                      ),
+                      icon: const Icon(Icons.add_rounded),
+                      label: Text(l10n.bagTileAdd),
+                    ),
+            ],
           ),
         ),
       ),
     );
   }
-
-  void _openBagPicker(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      builder: (_) => const _BagPickerSheet(),
-    );
-  }
 }
+
+const _bagTileButtonPadding = EdgeInsets.symmetric(
+  horizontal: KioskTokens.spaceM,
+  vertical: KioskTokens.spaceXS,
+);
 
 class _BagTileIcon extends StatelessWidget {
   const _BagTileIcon({required this.hasBags});
@@ -1458,16 +1762,6 @@ class _BagTileIcon extends StatelessWidget {
         borderRadius: BorderRadiusDirectional.horizontal(
           start: Radius.circular(KioskTokens.radiusLarge),
         ).resolve(Directionality.of(context)),
-        boxShadow: hasBags
-            ? [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: 0.35),
-                  blurRadius: 16,
-                  spreadRadius: -2,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
       ),
       child: Icon(
         hasBags ? Icons.shopping_bag_rounded : Icons.shopping_bag_outlined,
@@ -1478,47 +1772,7 @@ class _BagTileIcon extends StatelessWidget {
   }
 }
 
-class _BagCountBadge extends StatelessWidget {
-  const _BagCountBadge({super.key, required this.count, required this.label});
-
-  final int count;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KioskTokens.spaceM,
-        vertical: KioskTokens.spaceXS,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.35),
-            blurRadius: 12,
-            spreadRadius: -2,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: scheme.onPrimary,
-          fontWeight: FontWeight.w800,
-          fontFeatures: const [FontFeature.tabularFigures()],
-          letterSpacing: 0.2,
-        ),
-      ),
-    );
-  }
-}
-
-/// Modal bottom sheet listing every bag variant from the catalog with a
+/// Modal bottom sheet listing every offered bag type with a
 /// photo, name, price, and per-variant stepper. Tapping a card's +/- adds
 /// or removes that specific SKU from the cart immediately — the sheet is
 /// purely a navigational surface, no "save" step is needed since changes
@@ -1667,22 +1921,10 @@ class _BagVariantCard extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final item = bag.item;
     final count = ref.watch(
-      sessionControllerProvider
-          .select((s) => s.countOfBagBarcode(bag.barcode)),
+      sessionControllerProvider.select((s) => s.countOfBagBarcode(bag.barcode)),
     );
-    final canRemove = count > 0;
-
-    Color fallback;
-    try {
-      final hex = item.colorHex.replaceFirst('#', '');
-      fallback = hex.length == 6
-          ? Color(int.parse('FF$hex', radix: 16))
-          : scheme.primaryContainer;
-    } catch (_) {
-      fallback = scheme.primaryContainer;
-    }
-
     final hasCount = count > 0;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -1719,40 +1961,7 @@ class _BagVariantCard extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(
                           KioskTokens.radiusMedium,
                         ),
-                        child: ColoredBox(
-                          color: fallback.withValues(alpha: 0.18),
-                          child: item.imgUrl.isNotEmpty
-                              ? Image.network(
-                                  item.imgUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Center(
-                                    child: Icon(
-                                      Icons.shopping_bag_outlined,
-                                      size: 72,
-                                      color: fallback,
-                                    ),
-                                  ),
-                                  loadingBuilder: (ctx, child, p) => p == null
-                                      ? child
-                                      : Center(
-                                          child: SizedBox(
-                                            width: 32,
-                                            height: 32,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 3,
-                                              color: fallback,
-                                            ),
-                                          ),
-                                        ),
-                                )
-                              : Center(
-                                  child: Icon(
-                                    Icons.shopping_bag_outlined,
-                                    size: 72,
-                                    color: fallback,
-                                  ),
-                                ),
-                        ),
+                        child: _BagImage(item: item, iconSize: 72),
                       ),
                     ),
                   ),
@@ -1807,13 +2016,11 @@ class _BagVariantCard extends ConsumerWidget {
               width: double.infinity,
               child: _BagStepper(
                 count: count,
-                canRemove: canRemove,
+                canRemove: hasCount,
                 fullWidth: true,
                 onAdd: () {
                   HapticFeedback.selectionClick();
-                  ref
-                      .read(sessionControllerProvider.notifier)
-                      .addBag(bag);
+                  ref.read(sessionControllerProvider.notifier).addBag(bag);
                 },
                 onRemove: () {
                   HapticFeedback.selectionClick();
@@ -1828,6 +2035,49 @@ class _BagVariantCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A bag's photo on the neutral image placeholder (as product cards show
+/// theirs), or a bag icon when it has none or the photo fails to load.
+class _BagImage extends StatelessWidget {
+  const _BagImage({required this.item, required this.iconSize});
+
+  final CatalogItem item;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Center(
+      child: Icon(
+        Icons.shopping_bag_outlined,
+        size: iconSize,
+        color: KioskTokens.imagePlaceholderIcon,
+      ),
+    );
+    return ColoredBox(
+      color: KioskTokens.imagePlaceholder,
+      child: item.imgUrl.isEmpty
+          ? fallback
+          : Image.network(
+              item.imgUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+              loadingBuilder: (_, child, progress) => progress == null
+                  ? child
+                  : Center(
+                      child: SizedBox.square(
+                        dimension: iconSize / 2,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: KioskTokens.imagePlaceholderIcon.withValues(
+                            alpha: 0.4,
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
     );
   }
 }
