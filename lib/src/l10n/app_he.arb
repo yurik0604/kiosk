@@ -333,6 +333,8 @@
   "catalogSearchHint": "חיפוש לפי שם או ברקוד",
   "catalogNoResults": "אין מוצרים התואמים לחיפוש",
   "catalogSyncing": "מסנכרן קטלוג…",
+  "catalogUpdateWaitTitle": "מעדכנים את המוצרים",
+  "catalogUpdateWaitBody": "רשימת המוצרים מתעדכנת.\nזה ייקח רגע — אנא המתינו.",
   "catalogRetry": "נסה שוב",
   "catalogInfo": "סנכרון",
   "catalogSyncTitle": "סנכרון קטלוג",

@@ -923,6 +923,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get catalogSyncing => 'Синхронизация каталога…';
 
   @override
+  String get catalogUpdateWaitTitle => 'Обновляем товары';
+
+  @override
+  String get catalogUpdateWaitBody =>
+      'Список товаров обновляется.\nЭто займёт немного времени — пожалуйста, подождите.';
+
+  @override
   String get catalogRetry => 'Повторить';
 
   @override

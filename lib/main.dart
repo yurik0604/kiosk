@@ -15,8 +15,11 @@ import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/core/theme/appearance_controller.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
+import 'src/features/catalog/data/catalog_sync_controller.dart';
 import 'src/features/checkout/data/payment_recovery_service.dart';
 import 'src/features/device_info/data/device_info_service.dart';
+import 'src/features/push/data/push_controller.dart';
+import 'src/features/push/data/server_event_dispatcher.dart';
 import 'src/features/transaction/data/sale_sync_providers.dart';
 import 'src/l10n/generated/app_localizations.dart';
 
@@ -67,6 +70,15 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(container: container, child: const KioskApp()),
   );
+
+  // Keep the catalog current without staff: route server push events to the
+  // features that act on them, run a pending catalog update once the kiosk
+  // is idle, and re-check when the app resumes. Then connect to FCM (in the
+  // background: it needs the network, and the kiosk works without it).
+  container
+    ..read(serverEventDispatcherProvider)
+    ..read(catalogAutoSyncProvider);
+  unawaited(container.read(pushControllerProvider.notifier).start());
 
   // Log the device, its GPU and the rendering engine Flutter selected. Read
   // after the first frame: by then the engine has picked (and logged) it.

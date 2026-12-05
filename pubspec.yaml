@@ -53,6 +53,10 @@ dependencies:
   pointycastle: ^4.0.0
   esc_pos_utils_plus: ^2.0.4
 
+  # Server push (FCM data messages, e.g. catalog_updated)
+  firebase_core: ^4.12.1
+  firebase_messaging: ^16.4.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

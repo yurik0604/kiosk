@@ -1638,6 +1638,18 @@ abstract class AppLocalizations {
   /// **'Syncing catalog…'**
   String get catalogSyncing;
 
+  /// Shown to a shopper who taps Start while the kiosk is importing a new catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating products'**
+  String get catalogUpdateWaitTitle;
+
+  /// No description provided for @catalogUpdateWaitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The product list is being updated.\nThis takes a moment — please wait.'**
+  String get catalogUpdateWaitBody;
+
   /// No description provided for @catalogRetry.
   ///
   /// In en, this message translates to:

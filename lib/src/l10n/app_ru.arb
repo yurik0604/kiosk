@@ -333,6 +333,8 @@
   "catalogSearchHint": "Поиск по названию или штрих-коду",
   "catalogNoResults": "Нет товаров по вашему запросу",
   "catalogSyncing": "Синхронизация каталога…",
+  "catalogUpdateWaitTitle": "Обновляем товары",
+  "catalogUpdateWaitBody": "Список товаров обновляется.\nЭто займёт немного времени — пожалуйста, подождите.",
   "catalogRetry": "Повторить",
   "catalogInfo": "Синхр.",
   "catalogSyncTitle": "Синхронизация каталога",

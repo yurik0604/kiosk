@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppConfig {
@@ -63,6 +64,43 @@ class AppConfig {
   static String catalogEndpoint(int groupId) => 'v1/groups/$groupId/catalog/';
   static String catalogDownloadUrlEndpoint(int groupId) =>
       'v1/groups/$groupId/catalog/download-url/';
+
+  /// Registers this device's FCM token for the logged-in user
+  /// (`POST`, idempotent on the token). Tenant-agnostic: the device table is
+  /// global and the tenant comes from the JWT.
+  static const String registerFcmEndpoint = 'v1/devices/register-fcm/';
+
+  /// The `client_type` this app registers its FCM token as.
+  static const String fcmClientType = 'kiosk';
+
+  /// Firebase options for server push, from the environment file
+  /// (`FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_MESSAGING_SENDER_ID`,
+  /// `FIREBASE_PROJECT_ID` — the kiosk's Android app in the environment's
+  /// Firebase project). Null when any is missing: push is then off and the
+  /// kiosk relies on its startup / resume catalog checks.
+  static FirebaseOptions? get firebaseOptions {
+    String? value(String key) {
+      final v = dotenv.maybeGet(key)?.trim();
+      return v == null || v.isEmpty ? null : v;
+    }
+
+    final apiKey = value('FIREBASE_API_KEY');
+    final appId = value('FIREBASE_APP_ID');
+    final senderId = value('FIREBASE_MESSAGING_SENDER_ID');
+    final projectId = value('FIREBASE_PROJECT_ID');
+    if (apiKey == null ||
+        appId == null ||
+        senderId == null ||
+        projectId == null) {
+      return null;
+    }
+    return FirebaseOptions(
+      apiKey: apiKey,
+      appId: appId,
+      messagingSenderId: senderId,
+      projectId: projectId,
+    );
+  }
 
   static const String tokenStorageKey = 'kiosk_token_data';
   static const String userStorageKey = 'kiosk_user_data';

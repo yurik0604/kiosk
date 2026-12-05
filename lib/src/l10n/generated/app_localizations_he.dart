@@ -909,6 +909,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get catalogSyncing => 'מסנכרן קטלוג…';
 
   @override
+  String get catalogUpdateWaitTitle => 'מעדכנים את המוצרים';
+
+  @override
+  String get catalogUpdateWaitBody =>
+      'רשימת המוצרים מתעדכנת.\nזה ייקח רגע — אנא המתינו.';
+
+  @override
   String get catalogRetry => 'נסה שוב';
 
   @override

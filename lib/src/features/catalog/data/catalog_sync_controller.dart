@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/router/kiosk_idle_provider.dart';
 import '../../auth/data/auth_controller.dart';
 import '../../group/data/group_controller.dart';
 import '../domain/catalog.dart';
@@ -12,14 +14,15 @@ import 'catalog_service.dart';
 
 final _log = AppLogger.instance;
 
-/// Owns the catalog sync lifecycle for the kiosk. Consolidates what the field
-/// app splits across CatalogManager + CatalogSyncCoordinator + CatalogSyncController
-/// (the app's split existed for FCM events / count-refresh / UI projection —
-/// none of which the kiosk needs).
+/// Owns the catalog sync lifecycle for the kiosk.
 ///
 /// Responsibilities:
 ///  - (re)initialize when the group changes (login / restore),
 ///  - fetch catalog metadata and decide whether a sync is needed,
+///  - keep the catalog current automatically ([requestAutoSync]): on startup,
+///    on the server's `catalog_updated` push and when the app resumes — but
+///    only while the kiosk is idle, since an import empties the catalog before
+///    refilling it,
 ///  - run the download + import (with an etag "file unchanged" gate),
 ///  - persist sync metadata so restarts skip a redundant re-download.
 class CatalogSyncController extends Notifier<CatalogState> {
@@ -48,6 +51,13 @@ class CatalogSyncController extends Notifier<CatalogState> {
     return CatalogState.initial();
   }
 
+  /// A newer catalog is waiting for the kiosk to become idle.
+  bool _autoSyncPending = false;
+
+  /// The update check of the running [requestAutoSync], shared by requests
+  /// that arrive meanwhile.
+  Future<void>? _autoSyncCheck;
+
   int? get _groupId => ref.read(groupControllerProvider).groupId;
   String? get _slug => ref.read(authControllerProvider).user?.tenantSlug;
 
@@ -62,8 +72,10 @@ class CatalogSyncController extends Notifier<CatalogState> {
 
     try {
       final localCount = _service.itemCount();
-      final catalogInfo =
-          await _service.getCatalog(groupId: groupId, tenantSlug: _slug);
+      final catalogInfo = await _service.getCatalog(
+        groupId: groupId,
+        tenantSlug: _slug,
+      );
       final localSyncDate = await _service.getLastSyncDate();
 
       state = CatalogState(
@@ -75,10 +87,8 @@ class CatalogSyncController extends Notifier<CatalogState> {
         syncProgress: CatalogSyncData.inactive,
       );
 
-      // Only fetch metadata + compute whether an update is available; the
-      // actual download/import is user-initiated (the "Sync Now" button in the
-      // catalog sync modal). We intentionally do NOT auto-start a sync here.
-      await checkForUpdates(silent: true);
+      // Download a newer catalog now if the kiosk is idle, else once it is.
+      await requestAutoSync(reason: 'startup');
     } catch (e, st) {
       _log.e('Failed to initialize catalog', error: e, stackTrace: st);
       state = state.copyWith(error: 'Failed to initialize catalog: $e');
@@ -94,8 +104,10 @@ class CatalogSyncController extends Notifier<CatalogState> {
       state = state.copyWith(isCheckingForUpdates: true);
     }
     try {
-      final catalogInfo =
-          await _service.getCatalog(groupId: groupId, tenantSlug: _slug);
+      final catalogInfo = await _service.getCatalog(
+        groupId: groupId,
+        tenantSlug: _slug,
+      );
       final localSyncDate = await _service.getLastSyncDate();
       final localUpdatedAt = await _service.getCatalogUpdatedAt();
 
@@ -106,7 +118,8 @@ class CatalogSyncController extends Notifier<CatalogState> {
       // doesn't report "up to date" over an empty catalog.
       final localCount = _service.itemCount();
       final missingItems = catalogInfo.hasItems && localCount == 0;
-      final needsUpdate = missingItems ||
+      final needsUpdate =
+          missingItems ||
           _service.needsSyncWithValues(
             catalogInfo.updatedAt,
             localSyncDate,
@@ -120,8 +133,10 @@ class CatalogSyncController extends Notifier<CatalogState> {
         isUpdateAvailable: needsUpdate,
         isCheckingForUpdates: false,
       );
-      _log.i('Update check: needsUpdate=$needsUpdate '
-          '(localItems=$localCount, missingItems=$missingItems)');
+      _log.i(
+        'Update check: needsUpdate=$needsUpdate '
+        '(localItems=$localCount, missingItems=$missingItems)',
+      );
     } catch (e, st) {
       _log.e('Failed to check for updates', error: e, stackTrace: st);
       state = state.copyWith(
@@ -129,6 +144,41 @@ class CatalogSyncController extends Notifier<CatalogState> {
         error: 'Failed to check for updates: $e',
       );
     }
+  }
+
+  /// Bring the catalog up to date without staff: check the server's version
+  /// and, when it's newer, download it — right away if the kiosk is idle
+  /// (see [kioskIdleProvider]), otherwise as soon as it becomes idle
+  /// ([runPendingAutoSync]). Requests that arrive while one is checking share
+  /// it. Never throws; [reason] is for the log.
+  Future<void> requestAutoSync({required String reason}) {
+    if (_groupId == null) return Future.value();
+    final running = _autoSyncCheck;
+    if (running != null) return running;
+    _log.i('Auto catalog sync requested ($reason)');
+    return _autoSyncCheck = () async {
+      try {
+        await checkForUpdates(silent: true);
+        if (state.isUpdateAvailable) {
+          _autoSyncPending = true;
+          runPendingAutoSync();
+        }
+      } finally {
+        _autoSyncCheck = null;
+      }
+    }();
+  }
+
+  /// Start a pending automatic sync if the kiosk is idle now. Called when it
+  /// becomes idle (see [catalogAutoSyncProvider]).
+  void runPendingAutoSync() {
+    if (!_autoSyncPending || state.isSyncing) return;
+    if (!ref.read(kioskIdleProvider)) {
+      _log.i('Newer catalog waits until the kiosk is idle');
+      return;
+    }
+    _autoSyncPending = false;
+    unawaited(syncCatalog());
   }
 
   /// Run the sync: fresh metadata → etag gate → download + import → persist.
@@ -155,8 +205,10 @@ class CatalogSyncController extends Notifier<CatalogState> {
       // Always refetch fresh metadata so post-sync data reflects the new file.
       Catalog catalogInfo;
       try {
-        catalogInfo =
-            await _service.getCatalog(groupId: groupId, tenantSlug: _slug);
+        catalogInfo = await _service.getCatalog(
+          groupId: groupId,
+          tenantSlug: _slug,
+        );
         state = state.copyWith(
           catalogInfo: catalogInfo,
           serverLastUpdate: catalogInfo.updatedAt,
@@ -185,15 +237,16 @@ class CatalogSyncController extends Notifier<CatalogState> {
       // "up to date"; require the local count to be non-empty so we re-download
       // instead of leaving the catalog empty.
       final serverNorm = _normalizeEtag(catalogInfo.fileInfo?.etag);
-      final storedNorm =
-          _normalizeEtag((await _service.getStoredFileInfo())?.etag);
+      final storedNorm = _normalizeEtag(
+        (await _service.getStoredFileInfo())?.etag,
+      );
       final localCount = _service.itemCount();
       final localItemsPresent = localCount > 0;
-      if (serverNorm != null &&
-          serverNorm == storedNorm &&
-          localItemsPresent) {
-        _log.i('Catalog file unchanged (etag match, $localCount local items) — '
-            'skipping download');
+      if (serverNorm != null && serverNorm == storedNorm && localItemsPresent) {
+        _log.i(
+          'Catalog file unchanged (etag match, $localCount local items) — '
+          'skipping download',
+        );
         await _service.savePostSyncMetadata(
           catalogInfo.updatedAt,
           catalogInfo.fileInfo,
@@ -212,9 +265,13 @@ class CatalogSyncController extends Notifier<CatalogState> {
         return;
       }
 
-      if (serverNorm != null && serverNorm == storedNorm && !localItemsPresent) {
-        _log.w('Catalog etag matches but local box is empty ($localCount '
-            'items) — forcing re-download to recover the missing catalog');
+      if (serverNorm != null &&
+          serverNorm == storedNorm &&
+          !localItemsPresent) {
+        _log.w(
+          'Catalog etag matches but local box is empty ($localCount '
+          'items) — forcing re-download to recover the missing catalog',
+        );
       }
 
       final downloadInfo = await _service.getCatalogDownloadUrl(
@@ -304,6 +361,7 @@ class CatalogSyncController extends Notifier<CatalogState> {
   /// sync metadata on disk. Used on logout: the session ends but the synced
   /// catalog is preserved for the next login (see [AuthController.logout]).
   void resetState() {
+    _autoSyncPending = false;
     state = CatalogState.initial();
   }
 
@@ -311,6 +369,7 @@ class CatalogSyncController extends Notifier<CatalogState> {
   /// in-memory state. Used only when the device is (re)assigned to a different
   /// kiosk (see [KioskController]).
   Future<void> reset() async {
+    _autoSyncPending = false;
     await _service.clearAllSyncMetadata();
     await _service.deleteCatalog();
     state = CatalogState.initial();
@@ -332,8 +391,23 @@ class CatalogSyncController extends Notifier<CatalogState> {
 
 final catalogSyncControllerProvider =
     NotifierProvider<CatalogSyncController, CatalogState>(
-  CatalogSyncController.new,
-);
+      CatalogSyncController.new,
+    );
+
+/// Starts the automatic catalog updates' triggers that aren't server events:
+/// a pending update runs when the kiosk becomes idle, and the catalog is
+/// re-checked whenever the app resumes (events that arrived while it wasn't
+/// running are never delivered to it). Read once at boot.
+final catalogAutoSyncProvider = Provider<void>((ref) {
+  final controller = ref.read(catalogSyncControllerProvider.notifier);
+  ref.listen(kioskIdleProvider, (_, idle) {
+    if (idle) controller.runPendingAutoSync();
+  });
+  final lifecycle = AppLifecycleListener(
+    onResume: () => controller.requestAutoSync(reason: 'app resumed'),
+  );
+  ref.onDispose(lifecycle.dispose);
+});
 
 /// Convenience: current sync progress as a 0..1 fraction.
 final catalogSyncProgressProvider = Provider<double>((ref) {

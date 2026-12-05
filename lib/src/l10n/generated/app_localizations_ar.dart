@@ -928,6 +928,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get catalogSyncing => 'جارٍ مزامنة الكتالوج…';
 
   @override
+  String get catalogUpdateWaitTitle => 'جارٍ تحديث المنتجات';
+
+  @override
+  String get catalogUpdateWaitBody =>
+      'يجري تحديث قائمة المنتجات.\nسيستغرق ذلك لحظة — يرجى الانتظار.';
+
+  @override
   String get catalogRetry => 'أعد المحاولة';
 
   @override

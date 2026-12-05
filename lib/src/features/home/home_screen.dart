@@ -12,6 +12,7 @@ import '../../core/widgets/out_of_service_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../catalog/data/catalog_sync_controller.dart';
 import '../catalog/domain/catalog_state.dart';
+import '../catalog/presentation/catalog_update_wait_dialog.dart';
 import '../kiosk/data/kiosk_controller.dart';
 import '../kiosk/domain/kiosk_preferences.dart';
 import '../member/presentation/member_lookup_dialog.dart';
@@ -30,12 +31,19 @@ Future<void> _startSession(BuildContext context, WidgetRef ref) async {
     await showOutOfServiceDialog(context);
     return;
   }
+  // A catalog update empties the catalog while it imports: let it finish
+  // before the shopper starts (and again after the member step, in case one
+  // started meanwhile — the kiosk counts as idle while the modal is open).
+  await waitForCatalogUpdate(context, ref);
+  if (!context.mounted) return;
   // Reset before showing the modal so the member controller is in a clean
   // state for the new shopper.
   ref.read(sessionControllerProvider.notifier).reset();
   final outcome = await showMemberLookupDialog(context);
   if (!context.mounted) return;
   if (outcome == MemberLookupOutcome.cancelled) return;
+  await waitForCatalogUpdate(context, ref);
+  if (!context.mounted) return;
   context.go(AppRoutes.session);
 }
 

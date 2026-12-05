@@ -394,6 +394,11 @@
   "catalogSearchHint": "Search by name or barcode",
   "catalogNoResults": "No products match your search",
   "catalogSyncing": "Syncing catalog…",
+  "catalogUpdateWaitTitle": "Updating products",
+  "@catalogUpdateWaitTitle": {
+    "description": "Shown to a shopper who taps Start while the kiosk is importing a new catalog."
+  },
+  "catalogUpdateWaitBody": "The product list is being updated.\nThis takes a moment — please wait.",
   "catalogRetry": "Try again",
   "catalogInfo": "Sync",
   "catalogSyncTitle": "Catalog Sync",

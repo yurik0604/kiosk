@@ -333,6 +333,8 @@
   "catalogSearchHint": "ابحث بالاسم أو الباركود",
   "catalogNoResults": "لا توجد منتجات مطابقة لبحثك",
   "catalogSyncing": "جارٍ مزامنة الكتالوج…",
+  "catalogUpdateWaitTitle": "جارٍ تحديث المنتجات",
+  "catalogUpdateWaitBody": "يجري تحديث قائمة المنتجات.\nسيستغرق ذلك لحظة — يرجى الانتظار.",
   "catalogRetry": "أعد المحاولة",
   "catalogInfo": "مزامنة",
   "catalogSyncTitle": "مزامنة الكتالوج",

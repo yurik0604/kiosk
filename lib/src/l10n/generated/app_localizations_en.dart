@@ -910,6 +910,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogSyncing => 'Syncing catalog…';
 
   @override
+  String get catalogUpdateWaitTitle => 'Updating products';
+
+  @override
+  String get catalogUpdateWaitBody =>
+      'The product list is being updated.\nThis takes a moment — please wait.';
+
+  @override
   String get catalogRetry => 'Try again';
 
   @override
