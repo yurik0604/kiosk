@@ -183,6 +183,7 @@ class _TopBar extends ConsumerWidget {
                   icon: _catalogIcon(catalog),
                   color: _catalogColor(catalog, scheme),
                   tooltip: _catalogTooltip(catalog, l10n),
+                  spinning: _catalogBusy(catalog),
                 ),
                 _StatusGlyph(
                   icon: Icons.sensors_rounded,
@@ -287,13 +288,18 @@ class _TopBar extends ConsumerWidget {
   /// (the window between login and group init). The icon renders gray here.
   bool _catalogUninitialized(CatalogState c) => c.currentGroupId == null;
 
-  // Always the product-catalog glyph (matches the menu's "Catalog" entry); the
-  // sync state is conveyed by color + tooltip, not by swapping the icon.
-  IconData _catalogIcon(CatalogState c) => Icons.category_rounded;
+  /// A check or download is running.
+  bool _catalogBusy(CatalogState c) => c.isSyncing || c.isCheckingForUpdates;
+
+  // The product-catalog glyph (matches the menu's "Catalog" entry), swapped
+  // for a spinning sync glyph while a check or download runs; the other
+  // states are conveyed by color + tooltip.
+  IconData _catalogIcon(CatalogState c) =>
+      _catalogBusy(c) ? Icons.autorenew_rounded : Icons.category_rounded;
 
   Color _catalogColor(CatalogState c, ColorScheme scheme) {
     if (_catalogUninitialized(c)) return scheme.outline; // no status yet (gray)
-    if (c.isSyncing || c.isCheckingForUpdates) return scheme.secondary;
+    if (_catalogBusy(c)) return scheme.secondary;
     if (c.hasError || _catalogNeverSynced(c)) {
       return KioskTokens.statusOffline; // failed / not synced yet (red)
     }
@@ -303,7 +309,7 @@ class _TopBar extends ConsumerWidget {
 
   String _catalogTooltip(CatalogState c, AppLocalizations l10n) {
     if (_catalogUninitialized(c)) return l10n.catalogStatusInitializing;
-    if (c.isSyncing || c.isCheckingForUpdates) return l10n.catalogStatusSyncing;
+    if (_catalogBusy(c)) return l10n.catalogStatusSyncing;
     if (c.hasError) return l10n.catalogStatusFailed;
     if (_catalogNeverSynced(c)) return l10n.catalogPressSyncToStart;
     if (c.needsSync) return l10n.catalogStatusUpdateAvailable;
@@ -345,21 +351,65 @@ class _StatusGlyph extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.tooltip,
+    this.spinning = false,
   });
 
   final IconData icon;
   final Color color;
   final String tooltip;
 
+  /// Rotates the icon clockwise, for work in progress.
+  final bool spinning;
+
   static const double _size = 16;
 
   @override
   Widget build(BuildContext context) {
+    final glyph = Icon(icon, size: _size, color: color);
     return Tooltip(
       message: tooltip,
-      child: Icon(icon, size: _size, color: color),
+      child: spinning ? _Spinning(child: glyph) : glyph,
     );
   }
+}
+
+/// Turns [child] clockwise, once a second, while it is shown. Holds still
+/// when the system asks for reduced motion.
+class _Spinning extends StatefulWidget {
+  const _Spinning({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Spinning> createState() => _SpinningState();
+}
+
+class _SpinningState extends State<_Spinning>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _turns = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _turns.stop();
+    } else if (!_turns.isAnimating) {
+      _turns.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _turns.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RotationTransition(turns: _turns, child: widget.child);
 }
 
 class _Hero extends StatelessWidget {
