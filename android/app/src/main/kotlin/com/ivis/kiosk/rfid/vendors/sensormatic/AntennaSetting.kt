@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 /**
  * Per-antenna RF settings parsed from the Dart channel payload.

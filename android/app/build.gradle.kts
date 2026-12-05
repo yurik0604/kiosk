@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.kiosk.kiosk"
+    namespace = "com.ivis.kiosk"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.kiosk.kiosk"
+        applicationId = "com.ivis.kiosk"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 30

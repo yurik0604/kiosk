@@ -1,10 +1,10 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 import android.util.Log
-import com.example.kiosk.kiosk.rfid.DutyCycle
-import com.example.kiosk.kiosk.rfid.EpcWordRewrite
-import com.example.kiosk.kiosk.rfid.ReaderEventSink
-import com.example.kiosk.kiosk.rfid.TagWriteResult
+import com.ivis.kiosk.rfid.DutyCycle
+import com.ivis.kiosk.rfid.EpcWordRewrite
+import com.ivis.kiosk.rfid.ReaderEventSink
+import com.ivis.kiosk.rfid.TagWriteResult
 import org.llrp.ltk.generated.enumerations.GetReaderCapabilitiesRequestedData
 import org.llrp.ltk.generated.enumerations.KeepaliveTriggerType
 import org.llrp.ltk.generated.enumerations.ROSpecState

@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 /**
  * Reader-side EPC inventory filter parsed from the channel payload

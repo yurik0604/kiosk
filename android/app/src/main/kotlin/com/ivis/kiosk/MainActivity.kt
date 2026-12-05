@@ -1,7 +1,7 @@
-package com.example.kiosk.kiosk
+package com.ivis.kiosk
 
-import com.example.kiosk.kiosk.device.DeviceInfoPlugin
-import com.example.kiosk.kiosk.rfid.RfidPlugin
+import com.ivis.kiosk.device.DeviceInfoPlugin
+import com.ivis.kiosk.rfid.RfidPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 

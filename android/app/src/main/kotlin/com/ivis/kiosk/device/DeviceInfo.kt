@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.device
+package com.ivis.kiosk.device
 
 import android.app.ActivityManager
 import android.content.Context

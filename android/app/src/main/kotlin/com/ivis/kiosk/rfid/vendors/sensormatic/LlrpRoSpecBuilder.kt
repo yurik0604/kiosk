@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 import org.llrp.ltk.generated.enumerations.AISpecStopTriggerType
 import org.llrp.ltk.generated.enumerations.AirProtocols

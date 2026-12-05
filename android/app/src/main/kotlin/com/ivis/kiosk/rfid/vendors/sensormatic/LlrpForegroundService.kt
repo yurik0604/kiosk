@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -12,10 +12,10 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
-import com.example.kiosk.kiosk.rfid.DutyCycle
-import com.example.kiosk.kiosk.rfid.EpcWordRewrite
-import com.example.kiosk.kiosk.rfid.ReaderEventSink
-import com.example.kiosk.kiosk.rfid.TagWriteResult
+import com.ivis.kiosk.rfid.DutyCycle
+import com.ivis.kiosk.rfid.EpcWordRewrite
+import com.ivis.kiosk.rfid.ReaderEventSink
+import com.ivis.kiosk.rfid.TagWriteResult
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 

@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 /**
  * Gen2 singulation controls parsed from the channel `singulation` payload:

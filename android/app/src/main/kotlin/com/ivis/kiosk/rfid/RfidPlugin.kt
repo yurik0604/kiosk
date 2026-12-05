@@ -1,10 +1,10 @@
-package com.example.kiosk.kiosk.rfid
+package com.ivis.kiosk.rfid
 
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.example.kiosk.kiosk.rfid.vendors.sensormatic.SensormaticIdx4000Driver
+import com.ivis.kiosk.rfid.vendors.sensormatic.SensormaticIdx4000Driver
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall

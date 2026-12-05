@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid.vendors.sensormatic
+package com.ivis.kiosk.rfid.vendors.sensormatic
 
 import android.content.ComponentName
 import android.content.Context
@@ -6,11 +6,11 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Build
 import android.os.IBinder
-import com.example.kiosk.kiosk.rfid.DutyCycle
-import com.example.kiosk.kiosk.rfid.EpcWordRewrite
-import com.example.kiosk.kiosk.rfid.ReaderEventSink
-import com.example.kiosk.kiosk.rfid.TagWriteResult
-import com.example.kiosk.kiosk.rfid.VendorDriver
+import com.ivis.kiosk.rfid.DutyCycle
+import com.ivis.kiosk.rfid.EpcWordRewrite
+import com.ivis.kiosk.rfid.ReaderEventSink
+import com.ivis.kiosk.rfid.TagWriteResult
+import com.ivis.kiosk.rfid.VendorDriver
 
 /**
  * Driver for the Sensormatic IDX-4000 (and family) — communicates over

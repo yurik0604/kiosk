@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid
+package com.ivis.kiosk.rfid
 
 /**
  * One bulk-rewrite group: every tag whose EPC word (at the pass's word pointer)

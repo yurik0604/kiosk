@@ -1,4 +1,4 @@
-package com.example.kiosk.kiosk.rfid
+package com.ivis.kiosk.rfid
 
 /**
  * Periodic "cart activation" duty cycle passed as `startInventory` arguments:
