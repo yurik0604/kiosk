@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/modal_scale.dart';
 import '../../../core/widgets/barcode_scanner_listener.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../session/domain/cart_item.dart';
@@ -563,7 +564,7 @@ class _Body extends StatelessWidget {
           // +1 for the trailing load-more indicator when more pages remain.
           itemCount: pagination.items.length + (pagination.hasMore ? 1 : 0),
           separatorBuilder: (_, _) =>
-              const SizedBox(height: KioskTokens.spaceS),
+              SizedBox(height: ModalScale.of(context)(KioskTokens.spaceS)),
           itemBuilder: (context, index) {
             if (index >= pagination.items.length) {
               return const Padding(

@@ -6,12 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/currency.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/modal_scale.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../data/session_controller.dart';
 import '../domain/cart_item.dart';
 import 'product_details_sheet.dart';
 
+// The card's geometry (heights, widths, padding, gaps, radius) is designed
+// for a full-size kiosk and scaled down on compact screens through
+// [ModalScale], so a 10" tablet fits more cards. The name and price shrink
+// with the theme's title scale; the small labels (model, barcode, chips) keep
+// their size so they stay readable.
 const double _kCardMinHeight = 144;
 const double _kImageWidth = 160;
 
@@ -28,12 +34,7 @@ const double _kPriceScale = 1.3;
 const double _kBarcodeFontSize = 13;
 
 class ProductCard extends StatelessWidget {
-  const ProductCard({
-    super.key,
-    required this.item,
-    this.onRemove,
-    this.onTap,
-  });
+  const ProductCard({super.key, required this.item, this.onRemove, this.onTap});
 
   final CartItem item;
 
@@ -53,10 +54,13 @@ class ProductCard extends StatelessWidget {
       name: 'ILS',
     );
     final p = item.item;
+    final s = ModalScale.of(context);
+    final radius = BorderRadius.circular(s(KioskTokens.radiusLarge));
+    final imageWidth = s(_kImageWidth);
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -74,7 +78,7 @@ class ProductCard extends StatelessWidget {
       ),
       child: Material(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
@@ -90,7 +94,7 @@ class ProductCard extends StatelessWidget {
             }
           },
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _kCardMinHeight),
+            constraints: BoxConstraints(minHeight: s(_kCardMinHeight)),
             // The card height is driven by the content Row. The image is
             // painted behind it, filling the leading image column via
             // Positioned — so a tall/portrait photo can't stretch the card
@@ -104,7 +108,7 @@ class ProductCard extends StatelessWidget {
                   top: 0,
                   bottom: 0,
                   start: 0,
-                  width: _kImageWidth,
+                  width: imageWidth,
                   child: _ProductImage(
                     imageUrl: p.imgUrl,
                     category: p.category,
@@ -115,12 +119,12 @@ class ProductCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // Spacer reserving the image column's width.
-                    const SizedBox(width: _kImageWidth),
+                    SizedBox(width: imageWidth),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KioskTokens.spaceM,
-                          vertical: KioskTokens.spaceS,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: s(KioskTokens.spaceM),
+                          vertical: s(KioskTokens.spaceS),
                         ),
                         child: _ProductBody(item: item, fmt: fmt),
                       ),
@@ -146,6 +150,7 @@ class _ProductBody extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final product = item.item;
+    final s = ModalScale.of(context);
 
     final chips = _FadingChipRow(
       children: [
@@ -214,7 +219,7 @@ class _ProductBody extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: s(6)),
         ],
         // Row 2 — product name spanning the full width on a single line,
         // cut with an ellipsis when too long.
@@ -232,7 +237,7 @@ class _ProductBody extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           softWrap: false,
         ),
-        const SizedBox(height: KioskTokens.spaceXS),
+        SizedBox(height: s(KioskTokens.spaceXS)),
         // Row 3 — a 2-column grid whose rows are aligned pairwise with the
         // price column: the attribute chips always sit on the final-price row,
         // and the barcode sits on the discount row (or directly above the
@@ -299,6 +304,7 @@ class _DetailsPriceGrid extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final product = item.item;
+    final s = ModalScale.of(context);
 
     final session = ref.watch(sessionControllerProvider);
     final memberSaves = session.memberSavingsFor(item);
@@ -355,7 +361,7 @@ class _DetailsPriceGrid extends ConsumerWidget {
         TableCell(
           verticalAlignment: valign,
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(end: KioskTokens.spaceS),
+            padding: EdgeInsetsDirectional.only(end: s(KioskTokens.spaceS)),
             child: left,
           ),
         ),
@@ -423,13 +429,13 @@ class _DetailsPriceGrid extends ConsumerWidget {
           ),
           valign: TableCellVerticalAlignment.middle,
         ),
-        gap(KioskTokens.spaceS),
+        gap(s(KioskTokens.spaceS)),
         priceRow(chips, finalPrice(fmt.format(discount.to))),
       ];
     } else {
       tableRows = [
         priceRow(barcode, const SizedBox.shrink()),
-        gap(KioskTokens.spaceS),
+        gap(s(KioskTokens.spaceS)),
         priceRow(chips, finalPrice(fmt.format(product.price))),
       ];
     }
@@ -455,6 +461,7 @@ class _ProductImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconSize = ModalScale.of(context)(48);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -471,7 +478,9 @@ class _ProductImage extends StatelessWidget {
                   height: 24,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: KioskTokens.imagePlaceholderIcon.withValues(alpha: 0.4),
+                    color: KioskTokens.imagePlaceholderIcon.withValues(
+                      alpha: 0.4,
+                    ),
                   ),
                 ),
               );
@@ -479,7 +488,7 @@ class _ProductImage extends StatelessWidget {
             errorBuilder: (_, _, _) => Center(
               child: Icon(
                 productFallbackIcon(category, subCategory),
-                size: 48,
+                size: iconSize,
                 color: KioskTokens.imagePlaceholderIcon,
               ),
             ),
@@ -488,7 +497,7 @@ class _ProductImage extends StatelessWidget {
           Center(
             child: Icon(
               productFallbackIcon(category, subCategory),
-              size: 48,
+              size: iconSize,
               color: KioskTokens.imagePlaceholderIcon,
             ),
           ),
@@ -512,15 +521,20 @@ class _FadingChipRow extends StatelessWidget {
   /// Width of the trailing fade, in logical pixels.
   static const double _fadeWidth = 24.0;
 
+  /// Space between two chips, scaled to the screen.
+  static double _spacing(BuildContext context) =>
+      ModalScale.of(context)(KioskTokens.spaceXS);
+
   @override
   Widget build(BuildContext context) {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final spacing = _spacing(context);
 
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(width: KioskTokens.spaceXS),
+          if (i > 0) SizedBox(width: spacing),
           children[i],
         ],
       ],
@@ -540,8 +554,10 @@ class _FadingChipRow extends StatelessWidget {
         // available width — otherwise a fully-visible chip (the one nearest the
         // price column) would be needlessly dimmed. A dry layout of the row at
         // unbounded width tells us its intrinsic extent.
-        final needsFade = constraints.maxWidth.isFinite &&
-            _intrinsicRowWidth(context) + _fadeWidth > constraints.maxWidth + 0.5;
+        final needsFade =
+            constraints.maxWidth.isFinite &&
+            _intrinsicRowWidth(context) + _fadeWidth >
+                constraints.maxWidth + 0.5;
         if (!needsFade) return scroller;
 
         return ShaderMask(
@@ -570,9 +586,10 @@ class _FadingChipRow extends StatelessWidget {
   /// Intrinsic width of the chip row (chips + inter-chip gaps) measured against
   /// the current text scale, without the trailing fade padding.
   double _intrinsicRowWidth(BuildContext context) {
+    final spacing = _spacing(context);
     var total = 0.0;
     for (var i = 0; i < children.length; i++) {
-      if (i > 0) total += KioskTokens.spaceXS;
+      if (i > 0) total += spacing;
       final chip = children[i];
       if (chip is _InfoChip) total += chip.intrinsicWidth(context);
     }
@@ -589,6 +606,7 @@ class _InfoChip extends StatelessWidget {
   // Layout constants — kept in sync with build() so the row can predict its
   // own extent without a real layout pass.
   static const double _hPadding = 10;
+  static const double _vPadding = 4;
   static const double _leadingGap = 6;
   static const double _swatchSize = 12;
   static const double _iconSize = 14;
@@ -597,24 +615,30 @@ class _InfoChip extends StatelessWidget {
   /// the structure built in [build]: horizontal padding + leading glyph + gap +
   /// text. Used by [_FadingChipRow] to decide whether the row overflows.
   double intrinsicWidth(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        );
+    final style = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 13);
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
     final leading = swatchColor != null ? _swatchSize : _iconSize;
-    return _hPadding * 2 + leading + _leadingGap + painter.width;
+    return ModalScale.of(context)(_hPadding) * 2 +
+        leading +
+        _leadingGap +
+        painter.width;
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final s = ModalScale.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: s(_hPadding),
+        vertical: s(_vPadding),
+      ),
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: BorderRadius.circular(999),

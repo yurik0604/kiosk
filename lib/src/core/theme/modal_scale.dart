@@ -4,7 +4,8 @@ import 'package:flutter/widgets.dart';
 
 import 'app_theme.dart';
 
-/// Proportional sizing for kiosk modals (member lookup, phone entry, …).
+/// Proportional sizing for kiosk modals (member lookup, phone entry, …) and
+/// dense screen content such as the product cards.
 ///
 /// The fixed design sizes in [KioskTokens] target a full-size kiosk; on a
 /// compact screen (e.g. an 800×1280 10" tablet) they made a keypad modal fill

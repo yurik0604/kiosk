@@ -8,6 +8,7 @@ import '../../../core/format/currency.dart';
 import '../../../core/format/percent.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/modal_scale.dart';
 import '../../../core/widgets/cancel_session_dialog.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/idle_warning_dialog.dart';
@@ -663,14 +664,16 @@ class _ProductList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final s = ModalScale.of(context);
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(
+      // The sides stay at full size to line up with the footer.
+      padding: EdgeInsets.symmetric(
         horizontal: KioskTokens.spaceL,
-        vertical: KioskTokens.spaceS,
+        vertical: s(KioskTokens.spaceS),
       ),
       itemCount: items.length,
       separatorBuilder: (context, index) =>
-          const SizedBox(height: KioskTokens.spaceS),
+          SizedBox(height: s(KioskTokens.spaceS)),
       itemBuilder: (_, index) {
         final item = items[index];
         return ProductCard(
