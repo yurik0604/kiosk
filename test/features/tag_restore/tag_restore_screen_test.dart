@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kiosk/src/features/catalog/data/variant_fields_provider.dart';
 import 'package:kiosk/src/features/catalog/domain/catalog_item.dart';
+import 'package:kiosk/src/features/catalog/domain/variant_fields.dart';
 import 'package:kiosk/src/features/rfid/data/rfid_reader_controller.dart';
 import 'package:kiosk/src/features/rfid/domain/reader_status.dart';
 import 'package:kiosk/src/features/tag_restore/data/tag_product.dart';
@@ -91,6 +93,13 @@ Future<void> pumpScreen(
       overrides: [
         rfidReaderControllerProvider.overrideWith(() => _Reader(reader)),
         tagDeactivateControllerProvider.overrideWith(_Pass.new),
+        // The group's catalog names the size and colour keys.
+        variantFieldsProvider.overrideWithValue(
+          const VariantFields(
+            color: VariantField(name: 'color'),
+            size: VariantField(name: 'size'),
+          ),
+        ),
         // The tag's own EPC (before the mark) names the product.
         tagProductProvider.overrideWith(
           (ref, epc) async => switch (epc) {
@@ -121,7 +130,7 @@ void main() {
     expect(find.text('Basic long leggings'), findsOneWidget);
     expect(find.text('3610232'), findsOneWidget);
     expect(find.text('6-12M'), findsOneWidget);
-    expect(find.text('002 Black'), findsOneWidget);
+    expect(find.text('Black'), findsOneWidget, reason: 'its code dropped');
     // An EPC the catalog doesn't know still shows, as such (the failed tag
     // and the one that isn't a store tag).
     expect(find.text('Not in the catalog'), findsNWidgets(2));

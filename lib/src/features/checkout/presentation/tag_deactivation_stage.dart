@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../session/data/session_controller.dart';
 import '../data/deactivation_controller.dart';
@@ -97,6 +98,7 @@ class TagDeactivationStage extends ConsumerWidget {
   /// the EPC as the name if the line can't be found.
   List<_FailedItem> _resolveFailedItems(WidgetRef ref, List<String> epcs) {
     final items = ref.read(sessionControllerProvider).items;
+    final variantFields = ref.read(variantFieldsProvider);
     return epcs.map((epc) {
       final line = items
           .where((i) => i.epc?.toUpperCase() == epc.toUpperCase())
@@ -109,7 +111,7 @@ class TagDeactivationStage extends ConsumerWidget {
         barcode: product?.barcode ?? '',
         epc: epc,
         imgUrl: product?.imgUrl ?? '',
-        colorHex: product?.colorHex ?? '',
+        colorHex: product?.colorSwatchHex(variantFields) ?? '',
       );
     }).toList();
   }

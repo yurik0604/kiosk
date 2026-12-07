@@ -8,6 +8,7 @@ import '../../../core/format/currency.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/modal_scale.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../data/session_controller.dart';
 import '../domain/cart_item.dart';
@@ -140,25 +141,29 @@ class ProductCard extends StatelessWidget {
   }
 }
 
-class _ProductBody extends StatelessWidget {
+class _ProductBody extends ConsumerWidget {
   const _ProductBody({required this.item, required this.fmt});
   final CartItem item;
   final CurrencyFormat fmt;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final product = item.item;
     final s = ModalScale.of(context);
+    final variantFields = ref.watch(variantFieldsProvider);
 
     final chips = _FadingChipRow(
       children: [
-        _InfoChip(icon: Icons.straighten_rounded, label: product.size),
+        _InfoChip(
+          icon: Icons.straighten_rounded,
+          label: product.sizeText(variantFields),
+        ),
         _InfoChip(
           icon: Icons.palette_outlined,
-          label: product.color,
-          swatchColor: _parseHex(product.colorHex),
+          label: product.colorText(variantFields),
+          swatchColor: _parseHex(product.colorSwatchHex(variantFields)),
         ),
         if (product.subCategory.isNotEmpty)
           _InfoChip(icon: Icons.category_outlined, label: product.subCategory),

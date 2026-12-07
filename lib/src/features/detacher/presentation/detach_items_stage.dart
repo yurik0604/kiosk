@@ -8,7 +8,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/idle_warning_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
+import '../../catalog/domain/variant_fields.dart';
 import '../../session/data/session_controller.dart';
 import '../../session/domain/cart_item.dart';
 import '../data/detach_controller.dart';
@@ -131,15 +133,21 @@ class _DetachItemsStageState extends ConsumerState<DetachItemsStage> {
   /// Each hard-tagged paid item, resolved to its cart line for display.
   List<_Line> _resolveLines(DetachState state) {
     final cart = ref.read(sessionControllerProvider).items;
+    final variantFields = ref.read(variantFieldsProvider);
     return [
       for (final item in state.hardTagItems)
-        _lineFor(item, state.cartEpcFor(item.epc), cart),
+        _lineFor(item, state.cartEpcFor(item.epc), cart, variantFields),
     ];
   }
 
   /// [item] shown with the product of the cart line added under [cartEpc];
   /// the EPC stands in for the name when the line can't be found.
-  static _Line _lineFor(DetachItem item, String cartEpc, List<CartItem> cart) {
+  static _Line _lineFor(
+    DetachItem item,
+    String cartEpc,
+    List<CartItem> cart,
+    VariantFields variantFields,
+  ) {
     final wanted = cartEpc.toUpperCase();
     final product = cart
         .where((c) => c.epc?.toUpperCase() == wanted)
@@ -151,7 +159,7 @@ class _DetachItemsStageState extends ConsumerState<DetachItemsStage> {
       retries: item.retries,
       name: name.isEmpty ? item.epc : name,
       imgUrl: product?.imgUrl ?? '',
-      colorHex: product?.colorHex ?? '',
+      colorHex: product?.colorSwatchHex(variantFields) ?? '',
       status: item.status,
     );
   }

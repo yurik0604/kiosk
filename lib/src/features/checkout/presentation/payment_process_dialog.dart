@@ -9,6 +9,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/phone_entry_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../detacher/data/detach_controller.dart';
 import '../../detacher/presentation/detach_items_stage.dart';
@@ -522,17 +523,14 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         ? group!.name
         : (kiosk?.name ?? '');
     final storeLocation = kiosk?.location?.label ?? '';
+    final variantFields = ref.read(variantFieldsProvider);
 
     final lines = session.items
         .map((cartItem) {
           final item = cartItem.item;
-          final variantParts = <String>[
-            if (item.size.isNotEmpty) item.size,
-            if (item.color.isNotEmpty) item.color,
-          ];
           return ReceiptLine(
             name: item.name,
-            variant: variantParts.join(' · '),
+            variant: item.variantLabel(variantFields),
             barcode: item.barcode,
             // Print the list (pre-discount) price so the lines sum to the printed
             // subtotal; the member discount is shown as its own line and the final

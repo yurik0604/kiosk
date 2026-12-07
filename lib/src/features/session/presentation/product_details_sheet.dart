@@ -9,6 +9,7 @@ import '../../../core/format/currency.dart';
 import '../../../core/format/percent.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../data/session_controller.dart';
 import '../domain/cart_item.dart';
@@ -185,7 +186,7 @@ class _HeroImage extends StatelessWidget {
   }
 }
 
-class _DetailsBody extends StatelessWidget {
+class _DetailsBody extends ConsumerWidget {
   const _DetailsBody({
     required this.item,
     required this.fmt,
@@ -197,9 +198,10 @@ class _DetailsBody extends StatelessWidget {
   final AppLocalizations l10n;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final product = item.item;
+    final variantFields = ref.watch(variantFieldsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,11 +262,14 @@ class _DetailsBody extends StatelessWidget {
           spacing: KioskTokens.spaceS,
           runSpacing: KioskTokens.spaceS,
           children: [
-            _DetailChip(icon: Icons.straighten_rounded, label: product.size),
+            _DetailChip(
+              icon: Icons.straighten_rounded,
+              label: product.sizeText(variantFields),
+            ),
             _DetailChip(
               icon: Icons.palette_outlined,
-              label: product.color,
-              swatchColor: _parseHex(product.colorHex),
+              label: product.colorText(variantFields),
+              swatchColor: _parseHex(product.colorSwatchHex(variantFields)),
             ),
             if (product.subCategory.isNotEmpty)
               _DetailChip(

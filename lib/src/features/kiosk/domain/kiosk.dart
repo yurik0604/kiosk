@@ -1,3 +1,4 @@
+import '../../catalog/domain/variant_fields.dart';
 import '../../erp/domain/sale_settings.dart';
 import 'kiosk_catalog_config.dart';
 import 'kiosk_group_ref.dart';
@@ -43,6 +44,10 @@ import 'kiosk_rfid_config.dart';
 ///     "erp": true, "invoice_sms": false, "tenders": ["credit_card"],
 ///     "item_code_map": {}
 ///   },
+///   "variant_fields": {
+///     "color": {"name": "color_desc", "code": "color_code"},
+///     "size": {"name": "size", "code": null}
+///   },
 ///   "preferences": {"default_language": "he"},
 ///   "created_at": "2026-07-26T12:34:56Z"
 /// }
@@ -63,6 +68,7 @@ class Kiosk {
     this.paymentConfig = const KioskPaymentConfig(),
     this.preferences = const KioskPreferences(),
     this.saleSettings = SaleSettings.none,
+    this.variantFields = VariantFields.none,
     this.lastReceiptSeq = 0,
     this.createdAt,
   });
@@ -117,6 +123,11 @@ class Kiosk {
   /// read-only, no credentials). The backend tells the ERP about the sales.
   final SaleSettings saleSettings;
 
+  /// Which catalog `attrs` keys hold an item's colour and size, as shown
+  /// (`variant_fields`, from the group catalog's config; read-only). None from
+  /// an older backend or a catalog without it: no colour / size is shown.
+  final VariantFields variantFields;
+
   /// The highest receipt count the backend holds for this kiosk
   /// (`last_receipt_seq`, read-only; 0 when none). The kiosk's receipt counter
   /// never issues a number at or below it, so a wiped or replaced device
@@ -167,6 +178,7 @@ class Kiosk {
       saleSettings: SaleSettings.fromJson(
         json['sale_settings'] as Map<String, dynamic>? ?? const {},
       ),
+      variantFields: VariantFields.fromJson(json['variant_fields']),
       lastReceiptSeq: (json['last_receipt_seq'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
@@ -188,6 +200,7 @@ class Kiosk {
       'effective_payment_config': paymentConfig.toJson(),
       'preferences': preferences.toJson(),
       'sale_settings': saleSettings.toJson(),
+      'variant_fields': variantFields.toJson(),
       'last_receipt_seq': lastReceiptSeq,
       'created_at': createdAt?.toIso8601String(),
     };
@@ -208,6 +221,7 @@ class Kiosk {
     KioskPaymentConfig? paymentConfig,
     KioskPreferences? preferences,
     SaleSettings? saleSettings,
+    VariantFields? variantFields,
     int? lastReceiptSeq,
     DateTime? createdAt,
   }) {
@@ -226,6 +240,7 @@ class Kiosk {
       paymentConfig: paymentConfig ?? this.paymentConfig,
       preferences: preferences ?? this.preferences,
       saleSettings: saleSettings ?? this.saleSettings,
+      variantFields: variantFields ?? this.variantFields,
       lastReceiptSeq: lastReceiptSeq ?? this.lastReceiptSeq,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -256,6 +271,7 @@ class Kiosk {
         other.paymentConfig == paymentConfig &&
         other.preferences == preferences &&
         other.saleSettings == saleSettings &&
+        other.variantFields == variantFields &&
         other.createdAt == createdAt;
   }
 
@@ -275,6 +291,7 @@ class Kiosk {
     paymentConfig,
     preferences,
     saleSettings,
+    variantFields,
     createdAt,
   );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/format/currency.dart';
@@ -7,8 +8,10 @@ import '../../../core/widgets/info_table.dart';
 import '../../../core/widgets/kiosk_sheet.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../session/presentation/product_card.dart' show productFallbackIcon;
+import '../data/variant_fields_provider.dart';
 import '../domain/catalog_item.dart';
 import '../domain/catalog_item_display.dart';
+import '../domain/variant_fields.dart';
 
 /// Opens a read-only bottom sheet with everything the catalog holds for
 /// [item]: photo, names and price, every identifier (all barcodes, model), the
@@ -23,17 +26,20 @@ Future<void> showCatalogItemDetails({
   );
 }
 
-class CatalogItemDetailsSheet extends StatelessWidget {
+class CatalogItemDetailsSheet extends ConsumerWidget {
   const CatalogItemDetailsSheet({super.key, required this.item});
 
   final CatalogItem item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toString();
-    final attributeRows = _attributeRows(l10n);
+    final attributeRows = _attributeRows(
+      l10n,
+      ref.watch(variantFieldsProvider),
+    );
 
     final sections = <Widget>[
       if (item.description.trim().isNotEmpty)
@@ -92,8 +98,15 @@ class CatalogItemDetailsSheet extends StatelessWidget {
   }
 
   /// Every non-empty attribute: the known keys first, in a fixed order and
-  /// with translated labels, then any other key the server sent, as-is.
-  List<InfoRowData> _attributeRows(AppLocalizations l10n) {
+  /// with translated labels, then any other key the server sent, as-is. The
+  /// size and colour rows are the item's size and colour as resolved with
+  /// [variantFields] (none when it sets no such role); the keys they are read
+  /// from get no rows of their own. Without a configured role, a literal
+  /// `size` / `color` attribute is an ordinary attribute row.
+  List<InfoRowData> _attributeRows(
+    AppLocalizations l10n,
+    VariantFields variantFields,
+  ) {
     final attrs = item.attrs;
     final known = <String, String>{
       'brand': l10n.catalogAttrBrand,
@@ -107,18 +120,33 @@ class CatalogItemDetailsSheet extends StatelessWidget {
       'origin': l10n.sectionOrigin,
       'careInstructions': l10n.sectionCare,
     };
-    // Shown as the color row's swatch, not as a row of its own.
-    const hidden = {'colorHex'};
+    // colorHex is the color row's swatch; the configured keys are the size and
+    // color rows. A literal size / color key is left out only while its role is
+    // configured, so it never shows next to the resolved row under its label.
+    final hidden = {
+      'colorHex',
+      ...variantFields.keys,
+      if (variantFields.size != null) 'size',
+      if (variantFields.color != null) 'color',
+    };
+    // The roles' rows are resolved, never read from these keys directly.
+    const roles = {'size', 'color'};
 
     final rows = <InfoRowData>[];
     for (final MapEntry(:key, value: label) in known.entries) {
-      final value = attrs[key]?.trim() ?? '';
+      final value = switch (key) {
+        'size' => item.sizeText(variantFields),
+        'color' => item.colorText(variantFields),
+        _ => attrs[key] ?? '',
+      }.trim();
       if (value.isEmpty) continue;
       rows.add(
         InfoRowData(
           label,
           key == 'gender' ? localizedGender(l10n, value) : value,
-          swatch: key == 'color' ? colorFromHex(item.colorHex) : null,
+          swatch: key == 'color'
+              ? colorFromHex(item.colorSwatchHex(variantFields))
+              : null,
         ),
       );
     }
@@ -126,7 +154,7 @@ class CatalogItemDetailsSheet extends StatelessWidget {
         attrs.entries
             .where(
               (e) =>
-                  !known.containsKey(e.key) &&
+                  (!known.containsKey(e.key) || roles.contains(e.key)) &&
                   !hidden.contains(e.key) &&
                   e.value.trim().isNotEmpty,
             )

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_version.dart';
 import '../../auth/data/auth_controller.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../checkout/domain/payment_method.dart';
 import '../../erp/data/erp_catalog_source.dart';
@@ -218,20 +219,17 @@ class CheckoutTransactionController {
   List<TxnLineSnapshot> _buildLines() {
     final session = _ref.read(sessionControllerProvider);
     final resolver = _ref.read(saleSettingsProvider).resolver;
+    final variantFields = _ref.read(variantFieldsProvider);
     return session.items
         .map((cartItem) {
           final item = cartItem.item;
-          final variantParts = <String>[
-            if (item.size.isNotEmpty) item.size,
-            if (item.color.isNotEmpty) item.color,
-          ];
           return TxnLineSnapshot(
             epc: cartItem.epc,
             barcode: item.barcode,
             catalogId: item.catalogId,
             productName: item.name,
             model: item.model,
-            variantLabel: variantParts.join(' · '),
+            variantLabel: item.variantLabel(variantFields),
             attrsJson: item.attrsJson,
             erpCodes: _codesFor(resolver, item.toErpSource()),
             quantity: 1,

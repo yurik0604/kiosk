@@ -10,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../detacher/domain/detacher_config.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
 import '../../rfid/domain/reader_status.dart';
+import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../session/presentation/product_card.dart' show productFallbackIcon;
@@ -480,23 +481,24 @@ class _ItemRow extends ConsumerWidget {
 
 /// The product as the cart card shows it: the model code, the name, size and
 /// color chips, and the price.
-class _ProductInfo extends StatelessWidget {
+class _ProductInfo extends ConsumerWidget {
   const _ProductInfo({required this.product});
 
   final CatalogItem product;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final money = CurrencyFormat.of(
       Localizations.localeOf(context).toString(),
       name: 'ILS',
     );
+    final variantFields = ref.watch(variantFieldsProvider);
     final chips = [
-      if (product.size.isNotEmpty) product.size,
-      if (product.color.isNotEmpty) product.color,
-    ];
+      product.sizeText(variantFields),
+      product.colorText(variantFields),
+    ].where((chip) => chip.isNotEmpty).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
