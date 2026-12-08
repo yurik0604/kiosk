@@ -2,6 +2,12 @@
 
 A new Flutter project.
 
+## Running against a local backend
+
+`./run-local.sh` points `.env.local`'s `BASE_URL` at this Mac's current LAN IP
+and runs the kiosk with `ENV=local` (`--ip`, `--port`, `--no-run`, `-h`; other
+args go to `flutter run`, e.g. `-d <device-id>`).
+
 ## Versioning and releases
 
 - **Never edit `version:` in `pubspec.yaml` by hand.** Bump it with

@@ -46,7 +46,7 @@ STAMP="${ENV_NAME}-$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD 2>/de
 die() { printf '\n!!  %s\n' "$*" >&2; exit 1; }
 say() { printf '\n==> %s\n' "$*"; }
 
-# flutter: PATH first, then the fvm default (same order as scripts/run_local.sh).
+# flutter: PATH first, then the fvm default (same order as run-local.sh).
 if command -v flutter >/dev/null 2>&1; then
   FLUTTER=(flutter)
 elif [ -x "$HOME/fvm/default/bin/flutter" ]; then
