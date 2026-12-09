@@ -540,5 +540,14 @@
   "paymentPlanEqualLabel": "{count, plural, =1{دفعة واحدة بقيمة} other{{count} دفعات بقيمة}}",
   "paymentPlanCreditLabel": "{count, plural, =1{دفعة واحدة بقيمة تقريبية} other{{count} دفعات بقيمة تقريبية}}",
   "paymentPlanInterestNote": "+ فائدة شركة البطاقة",
-  "paymentPlanFreeUpTo": "حتى {count} دفعات بدون فائدة"
+  "paymentPlanFreeUpTo": "حتى {count} دفعات بدون فائدة",
+  "txnNoticeOffline": "غير متصل — يتم عرض المبيعات المحفوظة على هذا الكشك.",
+  "txnNoticeRefused": "رفض الخادم تسجيل دخول هذا الكشك — يتم عرض المبيعات المحفوظة على هذا الكشك.",
+  "txnNoticeUnreachable": "تعذّر الوصول إلى الخادم — يتم عرض المبيعات المحفوظة على هذا الكشك.",
+  "txnNoticeKioskOnly": "يتم عرض السجلات المحفوظة على هذا الكشك فقط.",
+  "txnNoticeNeedsAction": "سجلات على هذا الكشك فقط: {count} — لم تُرسل بعد أو بانتظار الموظفين.",
+  "txnNoticeAttempts": "محاولات دفع غير ناجحة: {count} — تُحفظ على هذا الكشك لمدة {days} يومًا.",
+  "txnNoticeShow": "عرض",
+  "txnNoticeAllSales": "كل المبيعات",
+  "txnNoticeRetry": "إعادة المحاولة"
 }

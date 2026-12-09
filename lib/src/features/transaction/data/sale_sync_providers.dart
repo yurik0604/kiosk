@@ -66,9 +66,14 @@ class SaleSyncWorker {
 
   static const Duration interval = Duration(minutes: 1);
 
+  /// How often old payment attempts are cleared while the app keeps running
+  /// (a kiosk can go weeks without a restart).
+  static const Duration attemptCleanupInterval = Duration(days: 1);
+
   Timer? _timer;
   bool _draining = false;
   bool _started = false;
+  DateTime? _lastAttemptCleanup;
 
   void start() {
     if (_started) return;
@@ -77,8 +82,28 @@ class SaleSyncWorker {
     service.recoverInflight();
     service.parkLegacyRows();
     service.removeSyncedSales();
-    _timer = Timer.periodic(interval, (_) => unawaited(drain()));
+    _removeOldAttemptsIfDue();
+    _timer = Timer.periodic(interval, (_) {
+      _removeOldAttemptsIfDue();
+      unawaited(drain());
+    });
     unawaited(drain());
+  }
+
+  void _removeOldAttemptsIfDue() {
+    final now = DateTime.now();
+    final last = _lastAttemptCleanup;
+    if (last != null && now.difference(last) < attemptCleanupInterval) return;
+    _lastAttemptCleanup = now;
+    try {
+      _ref.read(saleSyncServiceProvider).removeOldAttempts();
+    } catch (e, st) {
+      _log.e(
+        'Sale sync worker: attempt cleanup failed',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// One pass; overlapping triggers are coalesced. No-op before [start] or

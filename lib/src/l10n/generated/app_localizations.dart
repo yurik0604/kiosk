@@ -2585,6 +2585,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Up to {count} payments without interest'**
   String paymentPlanFreeUpTo(int count);
+
+  /// No description provided for @txnNoticeOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline — showing the sales saved on this kiosk.'**
+  String get txnNoticeOffline;
+
+  /// No description provided for @txnNoticeRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server refused this kiosk\'s login — showing the sales saved on this kiosk.'**
+  String get txnNoticeRefused;
+
+  /// No description provided for @txnNoticeUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the server — showing the sales saved on this kiosk.'**
+  String get txnNoticeUnreachable;
+
+  /// No description provided for @txnNoticeKioskOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the records saved on this kiosk only.'**
+  String get txnNoticeKioskOnly;
+
+  /// Staff transactions screen: records only the kiosk holds that need action (unsent sales, payments awaiting staff review).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record on this kiosk only — not sent yet or waiting for staff.} other{{count} records on this kiosk only — not sent yet or waiting for staff.}}'**
+  String txnNoticeNeedsAction(int count);
+
+  /// Staff transactions screen: declined/failed/voided payment attempts, never sent, deleted after {days} days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unsuccessful payment attempt is kept on this kiosk for {days} days.} other{{count} unsuccessful payment attempts are kept on this kiosk for {days} days.}}'**
+  String txnNoticeAttempts(int count, int days);
+
+  /// No description provided for @txnNoticeShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get txnNoticeShow;
+
+  /// No description provided for @txnNoticeAllSales.
+  ///
+  /// In en, this message translates to:
+  /// **'All sales'**
+  String get txnNoticeAllSales;
+
+  /// No description provided for @txnNoticeRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get txnNoticeRetry;
 }
 
 class _AppLocalizationsDelegate

@@ -1523,4 +1523,39 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get txnNoticeOffline =>
+      'Нет сети — показаны продажи, сохранённые на этом киоске.';
+
+  @override
+  String get txnNoticeRefused =>
+      'Сервер отклонил вход киоска — показаны продажи, сохранённые на этом киоске.';
+
+  @override
+  String get txnNoticeUnreachable =>
+      'Сервер недоступен — показаны продажи, сохранённые на этом киоске.';
+
+  @override
+  String get txnNoticeKioskOnly =>
+      'Показаны только записи, сохранённые на этом киоске.';
+
+  @override
+  String txnNoticeNeedsAction(int count) {
+    return 'Записей только на этом киоске: $count — ещё не отправлены или ждут сотрудника.';
+  }
+
+  @override
+  String txnNoticeAttempts(int count, int days) {
+    return 'Неудачных попыток оплаты: $count. Хранятся на этом киоске $days дн.';
+  }
+
+  @override
+  String get txnNoticeShow => 'Показать';
+
+  @override
+  String get txnNoticeAllSales => 'Все продажи';
+
+  @override
+  String get txnNoticeRetry => 'Повторить';
 }

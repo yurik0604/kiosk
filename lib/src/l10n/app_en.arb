@@ -709,5 +709,16 @@
         "type": "int"
       }
     }
-  }
+  },
+  "txnNoticeOffline": "Offline — showing the sales saved on this kiosk.",
+  "txnNoticeRefused": "The server refused this kiosk's login — showing the sales saved on this kiosk.",
+  "txnNoticeUnreachable": "Can't reach the server — showing the sales saved on this kiosk.",
+  "txnNoticeKioskOnly": "Showing the records saved on this kiosk only.",
+  "txnNoticeNeedsAction": "{count, plural, =1{1 record on this kiosk only — not sent yet or waiting for staff.} other{{count} records on this kiosk only — not sent yet or waiting for staff.}}",
+  "@txnNoticeNeedsAction": {"description": "Staff transactions screen: records only the kiosk holds that need action (unsent sales, payments awaiting staff review).", "placeholders": {"count": {"type": "int"}}},
+  "txnNoticeAttempts": "{count, plural, =1{1 unsuccessful payment attempt is kept on this kiosk for {days} days.} other{{count} unsuccessful payment attempts are kept on this kiosk for {days} days.}}",
+  "@txnNoticeAttempts": {"description": "Staff transactions screen: declined/failed/voided payment attempts, never sent, deleted after {days} days.", "placeholders": {"count": {"type": "int"}, "days": {"type": "int"}}},
+  "txnNoticeShow": "Show",
+  "txnNoticeAllSales": "All sales",
+  "txnNoticeRetry": "Retry"
 }

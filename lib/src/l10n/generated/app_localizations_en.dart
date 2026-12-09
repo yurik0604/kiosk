@@ -1490,4 +1490,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String paymentPlanFreeUpTo(int count) {
     return 'Up to $count payments without interest';
   }
+
+  @override
+  String get txnNoticeOffline =>
+      'Offline — showing the sales saved on this kiosk.';
+
+  @override
+  String get txnNoticeRefused =>
+      'The server refused this kiosk\'s login — showing the sales saved on this kiosk.';
+
+  @override
+  String get txnNoticeUnreachable =>
+      'Can\'t reach the server — showing the sales saved on this kiosk.';
+
+  @override
+  String get txnNoticeKioskOnly =>
+      'Showing the records saved on this kiosk only.';
+
+  @override
+  String txnNoticeNeedsAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count records on this kiosk only — not sent yet or waiting for staff.',
+      one: '1 record on this kiosk only — not sent yet or waiting for staff.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txnNoticeAttempts(int count, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count unsuccessful payment attempts are kept on this kiosk for $days days.',
+      one:
+          '1 unsuccessful payment attempt is kept on this kiosk for $days days.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txnNoticeShow => 'Show';
+
+  @override
+  String get txnNoticeAllSales => 'All sales';
+
+  @override
+  String get txnNoticeRetry => 'Retry';
 }

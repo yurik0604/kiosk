@@ -540,5 +540,14 @@
   "paymentPlanEqualLabel": "{count, plural, =1{תשלום אחד של} other{{count} תשלומים של}}",
   "paymentPlanCreditLabel": "{count, plural, =1{תשלום אחד של בערך} other{{count} תשלומים של בערך}}",
   "paymentPlanInterestNote": "+ ריבית של חברת האשראי",
-  "paymentPlanFreeUpTo": "עד {count} תשלומים ללא ריבית"
+  "paymentPlanFreeUpTo": "עד {count} תשלומים ללא ריבית",
+  "txnNoticeOffline": "אין חיבור — מוצגות המכירות השמורות בעמדה זו.",
+  "txnNoticeRefused": "השרת דחה את התחברות העמדה — מוצגות המכירות השמורות בעמדה זו.",
+  "txnNoticeUnreachable": "אין גישה לשרת — מוצגות המכירות השמורות בעמדה זו.",
+  "txnNoticeKioskOnly": "מוצגות רק הרשומות השמורות בעמדה זו.",
+  "txnNoticeNeedsAction": "{count, plural, =1{רשומה אחת שמורה רק בעמדה זו — טרם נשלחה או ממתינה לצוות.} two{{count} רשומות שמורות רק בעמדה זו — טרם נשלחו או ממתינות לצוות.} other{{count} רשומות שמורות רק בעמדה זו — טרם נשלחו או ממתינות לצוות.}}",
+  "txnNoticeAttempts": "{count, plural, =1{ניסיון תשלום אחד שלא הצליח נשמר בעמדה זו למשך {days} ימים.} two{{count} ניסיונות תשלום שלא הצליחו נשמרים בעמדה זו למשך {days} ימים.} other{{count} ניסיונות תשלום שלא הצליחו נשמרים בעמדה זו למשך {days} ימים.}}",
+  "txnNoticeShow": "הצגה",
+  "txnNoticeAllSales": "כל המכירות",
+  "txnNoticeRetry": "ניסיון חוזר"
 }

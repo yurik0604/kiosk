@@ -1485,4 +1485,52 @@ class AppLocalizationsHe extends AppLocalizations {
   String paymentPlanFreeUpTo(int count) {
     return 'עד $count תשלומים ללא ריבית';
   }
+
+  @override
+  String get txnNoticeOffline => 'אין חיבור — מוצגות המכירות השמורות בעמדה זו.';
+
+  @override
+  String get txnNoticeRefused =>
+      'השרת דחה את התחברות העמדה — מוצגות המכירות השמורות בעמדה זו.';
+
+  @override
+  String get txnNoticeUnreachable =>
+      'אין גישה לשרת — מוצגות המכירות השמורות בעמדה זו.';
+
+  @override
+  String get txnNoticeKioskOnly => 'מוצגות רק הרשומות השמורות בעמדה זו.';
+
+  @override
+  String txnNoticeNeedsAction(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count רשומות שמורות רק בעמדה זו — טרם נשלחו או ממתינות לצוות.',
+      two: '$count רשומות שמורות רק בעמדה זו — טרם נשלחו או ממתינות לצוות.',
+      one: 'רשומה אחת שמורה רק בעמדה זו — טרם נשלחה או ממתינה לצוות.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String txnNoticeAttempts(int count, int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count ניסיונות תשלום שלא הצליחו נשמרים בעמדה זו למשך $days ימים.',
+      two: '$count ניסיונות תשלום שלא הצליחו נשמרים בעמדה זו למשך $days ימים.',
+      one: 'ניסיון תשלום אחד שלא הצליח נשמר בעמדה זו למשך $days ימים.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get txnNoticeShow => 'הצגה';
+
+  @override
+  String get txnNoticeAllSales => 'כל המכירות';
+
+  @override
+  String get txnNoticeRetry => 'ניסיון חוזר';
 }

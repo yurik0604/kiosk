@@ -540,5 +540,14 @@
   "paymentPlanEqualLabel": "{count, plural, one{{count} платёж по} few{{count} платежа по} many{{count} платежей по} other{{count} платежа по}}",
   "paymentPlanCreditLabel": "{count, plural, one{{count} платёж примерно по} few{{count} платежа примерно по} many{{count} платежей примерно по} other{{count} платежа примерно по}}",
   "paymentPlanInterestNote": "+ проценты компании-эмитента",
-  "paymentPlanFreeUpTo": "{count, plural, one{До {count} платежа без процентов} other{До {count} платежей без процентов}}"
+  "paymentPlanFreeUpTo": "{count, plural, one{До {count} платежа без процентов} other{До {count} платежей без процентов}}",
+  "txnNoticeOffline": "Нет сети — показаны продажи, сохранённые на этом киоске.",
+  "txnNoticeRefused": "Сервер отклонил вход киоска — показаны продажи, сохранённые на этом киоске.",
+  "txnNoticeUnreachable": "Сервер недоступен — показаны продажи, сохранённые на этом киоске.",
+  "txnNoticeKioskOnly": "Показаны только записи, сохранённые на этом киоске.",
+  "txnNoticeNeedsAction": "Записей только на этом киоске: {count} — ещё не отправлены или ждут сотрудника.",
+  "txnNoticeAttempts": "Неудачных попыток оплаты: {count}. Хранятся на этом киоске {days} дн.",
+  "txnNoticeShow": "Показать",
+  "txnNoticeAllSales": "Все продажи",
+  "txnNoticeRetry": "Повторить"
 }

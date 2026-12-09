@@ -264,6 +264,64 @@ void main() {
     },
   );
 
+  String failedAttempt(DateTime at) {
+    final uuid = recorder.begin(
+      context: const TxnContextSnapshot(kioskSlug: 'kiosk5'),
+      lines: const [TxnLineSnapshot(unitPrice: 50, lineTotal: 50)],
+      totals: const TxnTotalsSnapshot(subtotal: 50, grandTotal: 50),
+      sessionStartedAt: at,
+      now: at,
+    );
+    recorder.markFailed(uuid: uuid, reason: 'declined', now: at);
+    return uuid;
+  }
+
+  test('payment attempts are cleared once older than the retention', () {
+    final old = failedAttempt(
+      now.subtract(SaleSyncService.attemptRetention + const Duration(hours: 1)),
+    );
+    final recent = failedAttempt(now.subtract(const Duration(days: 1)));
+    final unsent = paidSale();
+
+    expect(sync.removeOldAttempts(), 1);
+    expect(repo.findByUuid(old), isNull);
+    expect(repo.findByUuid(recent), isNotNull);
+    expect(repo.findByUuid(unsent), isNotNull);
+  });
+
+  test('an old attempt with an unconfirmed sale report stays', () {
+    final at = now.subtract(
+      SaleSyncService.attemptRetention + const Duration(days: 1),
+    );
+    final voided = recorder.begin(
+      context: const TxnContextSnapshot(kioskSlug: 'kiosk5'),
+      lines: const [TxnLineSnapshot(unitPrice: 50, lineTotal: 50)],
+      totals: const TxnTotalsSnapshot(subtotal: 50, grandTotal: 50),
+      sessionStartedAt: at,
+      now: at,
+    );
+    recorder.markApproved(
+      uuid: voided,
+      now: at,
+      payments: const [TxnPaymentSnapshot(amount: 50, approved: true)],
+      erpExpected: true,
+    );
+    recorder.markVoided(uuid: voided, reason: 'voided', now: at);
+
+    expect(sync.removeOldAttempts(), 0);
+    expect(repo.findByUuid(voided), isNotNull);
+  });
+
+  test('held counts tell what needs action from payment attempts', () {
+    failedAttempt(now);
+    failedAttempt(now);
+    paidSale();
+
+    final held = repo.heldCounts();
+    expect(held.needsAction, 1);
+    expect(held.attempts, 2);
+  });
+
   test('a finished sale stays on the kiosk until the backend has it', () async {
     final uuid = paidSale();
     recorder.finalize(

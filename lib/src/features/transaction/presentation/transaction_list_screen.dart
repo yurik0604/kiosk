@@ -9,7 +9,9 @@ import '../../../core/format/currency.dart';
 import '../../../core/network/connectivity_controller.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../l10n/generated/app_localizations.dart';
 import '../data/remote_sales_controller.dart';
+import '../data/sale_sync_service.dart';
 import '../data/transaction_query_controller.dart';
 import '../data/transaction_repository.dart';
 import '../domain/transaction_enums.dart';
@@ -29,7 +31,10 @@ import '../../../core/widgets/button_label.dart';
 ///   cancelled, awaiting staff) — with a notice saying so.
 ///
 /// While online, records only the kiosk holds are invisible in the server's
-/// list, so a notice counts them and opens them (and goes back).
+/// list, so a notice counts them and opens them (and goes back). It tells what
+/// needs action (not sent yet, waiting for staff) apart from unsuccessful
+/// payment attempts, which are never sent and are cleared after
+/// `SaleSyncService.attemptRetention`.
 ///
 /// One search field: a receipt number, phone or reference, or a sold tag's EPC
 /// (recognized by its shape, see `looksLikeEpc`).
@@ -127,39 +132,47 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
     // The first page failed: nothing from the server to show.
     final serverDown = remote.error != null && remote.isEmpty;
     final showLocal = offline || serverDown || _showKioskRecords;
-    // Everything the kiosk holds (whatever the search): what the notice counts.
-    final heldOnKiosk = ref.watch(transactionRepositoryProvider).count();
+    // What the kiosk holds (whatever the search): what the notice counts.
+    final held = ref.watch(transactionRepositoryProvider).heldCounts();
+    final l10n = AppLocalizations.of(context);
+    final attemptsText = l10n.txnNoticeAttempts(
+      held.attempts,
+      SaleSyncService.attemptRetention.inDays,
+    );
 
     final _Notice? notice = offline
-        ? const _Notice(
-            icon: Icons.cloud_off_rounded,
-            text: 'Offline — showing the sales saved on this kiosk.',
-          )
+        ? _Notice(icon: Icons.cloud_off_rounded, text: l10n.txnNoticeOffline)
         : serverDown
         ? _Notice(
             icon: Icons.cloud_off_rounded,
             text: remote.refused
-                ? "The server refused this kiosk's login — showing the sales "
-                      'saved on this kiosk.'
-                : "Can't reach the server — showing the sales saved on this "
-                      'kiosk.',
-            actionLabel: 'Retry',
+                ? l10n.txnNoticeRefused
+                : l10n.txnNoticeUnreachable,
+            actionLabel: l10n.txnNoticeRetry,
             onAction: ref.read(remoteSalesControllerProvider.notifier).refresh,
           )
         : _showKioskRecords
         ? _Notice(
             icon: Icons.tablet_android_rounded,
-            text: 'Showing the records saved on this kiosk only.',
-            actionLabel: 'All sales',
+            text: l10n.txnNoticeKioskOnly,
+            actionLabel: l10n.txnNoticeAllSales,
             onAction: () => setState(() => _showKioskRecords = false),
           )
-        : heldOnKiosk > 0
+        : held.needsAction > 0
         ? _Notice(
             icon: Icons.cloud_upload_outlined,
-            text:
-                '$heldOnKiosk saved on this kiosk only — not sent yet, or '
-                'payment attempts.',
-            actionLabel: 'Show',
+            text: [
+              l10n.txnNoticeNeedsAction(held.needsAction),
+              if (held.attempts > 0) attemptsText,
+            ].join(' '),
+            actionLabel: l10n.txnNoticeShow,
+            onAction: () => setState(() => _showKioskRecords = true),
+          )
+        : held.attempts > 0
+        ? _Notice(
+            icon: Icons.history_rounded,
+            text: attemptsText,
+            actionLabel: l10n.txnNoticeShow,
             onAction: () => setState(() => _showKioskRecords = true),
           )
         : null;

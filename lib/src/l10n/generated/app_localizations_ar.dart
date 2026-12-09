@@ -1508,4 +1508,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String paymentPlanFreeUpTo(int count) {
     return 'حتى $count دفعات بدون فائدة';
   }
+
+  @override
+  String get txnNoticeOffline =>
+      'غير متصل — يتم عرض المبيعات المحفوظة على هذا الكشك.';
+
+  @override
+  String get txnNoticeRefused =>
+      'رفض الخادم تسجيل دخول هذا الكشك — يتم عرض المبيعات المحفوظة على هذا الكشك.';
+
+  @override
+  String get txnNoticeUnreachable =>
+      'تعذّر الوصول إلى الخادم — يتم عرض المبيعات المحفوظة على هذا الكشك.';
+
+  @override
+  String get txnNoticeKioskOnly =>
+      'يتم عرض السجلات المحفوظة على هذا الكشك فقط.';
+
+  @override
+  String txnNoticeNeedsAction(int count) {
+    return 'سجلات على هذا الكشك فقط: $count — لم تُرسل بعد أو بانتظار الموظفين.';
+  }
+
+  @override
+  String txnNoticeAttempts(int count, int days) {
+    return 'محاولات دفع غير ناجحة: $count — تُحفظ على هذا الكشك لمدة $days يومًا.';
+  }
+
+  @override
+  String get txnNoticeShow => 'عرض';
+
+  @override
+  String get txnNoticeAllSales => 'كل المبيعات';
+
+  @override
+  String get txnNoticeRetry => 'إعادة المحاولة';
 }

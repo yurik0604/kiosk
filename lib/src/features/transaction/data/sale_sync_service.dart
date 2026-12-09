@@ -173,6 +173,26 @@ class SaleSyncService {
     return removed;
   }
 
+  /// How long the kiosk keeps an unsuccessful payment attempt (declined,
+  /// failed, voided) for the audit trail. They are never sent anywhere, so
+  /// without a limit they would pile up for good.
+  static const Duration attemptRetention = Duration(days: 30);
+
+  /// Deletes unsuccessful payment attempts older than [attemptRetention].
+  /// Returns how many.
+  int removeOldAttempts() {
+    final removed = _repo.deleteUnsuccessfulAttempts(
+      before: _now().subtract(attemptRetention),
+    );
+    if (removed > 0) {
+      _log.i(
+        'Sale sync: removed $removed payment attempt(s) older than '
+        '${attemptRetention.inDays} days',
+      );
+    }
+    return removed;
+  }
+
   /// Re-queues reports left `inflight` by a crash. Call once at startup.
   int recoverInflight() {
     final rows = _repo

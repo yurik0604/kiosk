@@ -244,6 +244,73 @@ class TransactionRepository {
 
   int count() => _box.txnRecords.count();
 
+  /// Payment attempts that never became a sale: nothing to send, kept on the
+  /// kiosk for the audit trail only.
+  static const List<TxnStatus> unsuccessfulAttempts = [
+    TxnStatus.declined,
+    TxnStatus.failed,
+    TxnStatus.voided,
+  ];
+
+  static final Condition<TxnRecord> _isUnsuccessfulAttempt = TxnRecord_
+      .statusIndex
+      .oneOf([for (final s in unsuccessfulAttempts) s.index]);
+
+  /// What the kiosk holds, split by whether it needs anything: [needsAction]
+  /// are sales not sent yet, payments under way and payments waiting for staff;
+  /// [attempts] are unsuccessful payment attempts kept for the audit trail.
+  ({int needsAction, int attempts}) heldCounts() {
+    final q = _box.txnRecords.query(_isUnsuccessfulAttempt).build();
+    try {
+      final attempts = q.count();
+      return (
+        needsAction: _box.txnRecords.count() - attempts,
+        attempts: attempts,
+      );
+    } finally {
+      q.close();
+    }
+  }
+
+  /// Deletes unsuccessful payment attempts created before [before] — the audit
+  /// window is over. An attempt whose sale report the backend hasn't confirmed
+  /// yet (any outbox row not `synced`) stays. Returns how many were deleted.
+  int deleteUnsuccessfulAttempts({required DateTime before}) {
+    return _box.store.runInTransaction(TxMode.write, () {
+      final q = _box.txnRecords
+          .query(
+            _isUnsuccessfulAttempt & TxnRecord_.createdAt.lessThanDate(before),
+          )
+          .build();
+      final List<String> uuids;
+      try {
+        uuids = q.property(TxnRecord_.uuid).find();
+      } finally {
+        q.close();
+      }
+      var deleted = 0;
+      for (final uuid in uuids) {
+        if (_hasUnconfirmedOutbox(uuid)) continue;
+        if (deleteSale(uuid)) deleted++;
+      }
+      return deleted;
+    });
+  }
+
+  bool _hasUnconfirmedOutbox(String txnUuid) {
+    final q = _box.txnOutbox
+        .query(
+          TxnOutbox_.txnUuid.equals(txnUuid) &
+              TxnOutbox_.statusIndex.notEquals(OutboxStatus.synced.index),
+        )
+        .build();
+    try {
+      return q.count() > 0;
+    } finally {
+      q.close();
+    }
+  }
+
   // --- Writes ---------------------------------------------------------------
 
   /// Persists a record and its owned children (line items + payments) in one
