@@ -1512,4 +1512,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get paymentPlanInterestNote => '+ проценты компании-эмитента';
+
+  @override
+  String paymentPlanFreeUpTo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'До $count платежей без процентов',
+      one: 'До $count платежа без процентов',
+    );
+    return '$_temp0';
+  }
 }

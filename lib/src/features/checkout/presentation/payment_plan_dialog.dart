@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -60,6 +61,12 @@ class _PaymentPlanDialogState extends State<PaymentPlanDialog> {
 
   PaymentPlan get _plan => widget.plans[_index];
 
+  /// The most interest-free payments on offer (1: none — splitting is credit
+  /// only).
+  int get _mostFree => widget.plans
+      .where((plan) => plan.kind != PaymentPlanKind.credit)
+      .fold(1, (most, plan) => math.max(most, plan.payments));
+
   bool get _canFewer => _index > 0;
   bool get _canMore => _index < widget.plans.length - 1;
 
@@ -115,9 +122,14 @@ class _PaymentPlanDialogState extends State<PaymentPlanDialog> {
               ),
               const SizedBox(height: KioskTokens.spaceXS),
               // The subtitle: what kind of split this is, in its colour.
+              // The store's offer while on one payment or an interest-free
+              // split ("up to 3 payments without interest"); the credit terms
+              // once the shopper steps past it.
               _KindSubtitle(
                 text: isCredit
                     ? l10n.paymentPlanCreditTag
+                    : _mostFree >= 2
+                    ? l10n.paymentPlanFreeUpTo(_mostFree)
                     : l10n.paymentPlanFreeSection,
                 color: accent,
               ),

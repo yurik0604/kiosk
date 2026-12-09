@@ -2579,6 +2579,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'+ the card company\'s interest'**
   String get paymentPlanInterestNote;
+
+  /// Payment-count dialog subtitle while one payment or an interest-free split is selected: the most interest-free payments offered
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} payments without interest'**
+  String paymentPlanFreeUpTo(int count);
 }
 
 class _AppLocalizationsDelegate

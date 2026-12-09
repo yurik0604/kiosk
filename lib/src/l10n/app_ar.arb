@@ -539,5 +539,6 @@
   "paymentPlanRestLabel": "{count, plural, =1{ثم دفعة واحدة بقيمة} other{ثم {count} دفعات بقيمة}}",
   "paymentPlanEqualLabel": "{count, plural, =1{دفعة واحدة بقيمة} other{{count} دفعات بقيمة}}",
   "paymentPlanCreditLabel": "{count, plural, =1{دفعة واحدة بقيمة تقريبية} other{{count} دفعات بقيمة تقريبية}}",
-  "paymentPlanInterestNote": "+ فائدة شركة البطاقة"
+  "paymentPlanInterestNote": "+ فائدة شركة البطاقة",
+  "paymentPlanFreeUpTo": "حتى {count} دفعات بدون فائدة"
 }

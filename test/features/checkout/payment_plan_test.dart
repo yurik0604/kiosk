@@ -201,12 +201,13 @@ void main() {
       expect(find.text('TOTAL TO PAY'), findsOneWidget);
       expect(find.text('₪1,200.00'), findsOneWidget);
       expect(find.text('One payment'), findsOneWidget);
+      expect(find.text('Up to 3 payments without interest'), findsOneWidget);
 
       await more(tester, 2);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('3 payments of'), findsOneWidget);
       expect(find.text('₪400.00'), findsOneWidget);
-      expect(find.text('No interest'), findsOneWidget);
+      expect(find.text('Up to 3 payments without interest'), findsOneWidget);
 
       await more(tester, 9);
       expect(find.text('12'), findsOneWidget);

@@ -539,5 +539,6 @@
   "paymentPlanRestLabel": "{count, plural, =1{ועוד תשלום אחד של} other{ועוד {count} תשלומים של}}",
   "paymentPlanEqualLabel": "{count, plural, =1{תשלום אחד של} other{{count} תשלומים של}}",
   "paymentPlanCreditLabel": "{count, plural, =1{תשלום אחד של בערך} other{{count} תשלומים של בערך}}",
-  "paymentPlanInterestNote": "+ ריבית של חברת האשראי"
+  "paymentPlanInterestNote": "+ ריבית של חברת האשראי",
+  "paymentPlanFreeUpTo": "עד {count} תשלומים ללא ריבית"
 }

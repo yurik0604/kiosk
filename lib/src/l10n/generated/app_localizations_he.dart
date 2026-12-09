@@ -1480,4 +1480,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get paymentPlanInterestNote => '+ ריבית של חברת האשראי';
+
+  @override
+  String paymentPlanFreeUpTo(int count) {
+    return 'עד $count תשלומים ללא ריבית';
+  }
 }

@@ -700,5 +700,14 @@
   "paymentPlanInterestNote": "+ the card company's interest",
   "@paymentPlanInterestNote": {
     "description": "Under a credit payment amount: the card company adds interest"
+  },
+  "paymentPlanFreeUpTo": "Up to {count} payments without interest",
+  "@paymentPlanFreeUpTo": {
+    "description": "Payment-count dialog subtitle while one payment or an interest-free split is selected: the most interest-free payments offered",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

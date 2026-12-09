@@ -1485,4 +1485,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paymentPlanInterestNote => '+ the card company\'s interest';
+
+  @override
+  String paymentPlanFreeUpTo(int count) {
+    return 'Up to $count payments without interest';
+  }
 }

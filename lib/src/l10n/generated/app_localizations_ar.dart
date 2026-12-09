@@ -1503,4 +1503,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paymentPlanInterestNote => '+ فائدة شركة البطاقة';
+
+  @override
+  String paymentPlanFreeUpTo(int count) {
+    return 'حتى $count دفعات بدون فائدة';
+  }
 }
