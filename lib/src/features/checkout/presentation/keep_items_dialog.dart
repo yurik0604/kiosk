@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// A one-time "keep your items in place" reminder shown when the payment screen
 /// opens. It tells the shopper not to remove any items until instructed —
@@ -105,10 +106,9 @@ class _KeepItemsDialog extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: FilledButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
+                child: ButtonLabel(
                   l10n.cartLeaveConfirm.toUpperCase(),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,

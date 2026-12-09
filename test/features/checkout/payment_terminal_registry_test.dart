@@ -104,9 +104,7 @@ void main() {
     test('a vendor with settings missing is not used', () {
       final s = PaymentTerminalSelection.select(
         const KioskPaymentConfig(vendor: 'acme-pay', missing: ['host']),
-        adapters: {
-          'acme-pay': (_) => fail('must not build the adapter'),
-        },
+        adapters: {'acme-pay': (_) => fail('must not build the adapter')},
       );
       expect(s.status, PaymentTerminalSelectionStatus.incomplete);
       expect(s.isAvailable, isFalse);

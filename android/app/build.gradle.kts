@@ -103,4 +103,8 @@ dependencies {
     }
     implementation("org.slf4j:log4j-over-slf4j:2.0.13")
     implementation("org.slf4j:slf4j-android:1.7.36")
+
+    // Synqpay Driver — JSON-RPC transport (TCP / TLS) to the Synqpay payment
+    // terminal on the store network. See payment/synqpay/SynqpayPlugin.kt.
+    implementation("com.synqpay:sqp-driver-android:0.4")
 }

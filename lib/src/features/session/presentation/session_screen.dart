@@ -24,6 +24,7 @@ import '../data/shopping_bags_provider.dart';
 import '../domain/cart_item.dart';
 import '../domain/shopping_bag.dart';
 import 'product_card.dart';
+import '../../../core/widgets/button_label.dart';
 
 class SessionScreen extends ConsumerStatefulWidget {
   const SessionScreen({super.key});
@@ -228,9 +229,9 @@ class _OutOfServiceOverlay extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: onBackToHome,
                   icon: const Icon(Icons.home_rounded, size: 28),
-                  label: Text(
+                  label: ButtonLabel(
                     l10n.backToHome.toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
                     ),
@@ -885,7 +886,7 @@ class _Footer extends ConsumerWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: scheme.onSurfaceVariant,
                   ),
-                  child: Text(l10n.cancel.toUpperCase()),
+                  child: ButtonLabel(l10n.cancel.toUpperCase()),
                 ),
               ),
               const SizedBox(width: KioskTokens.spaceS),
@@ -895,7 +896,7 @@ class _Footer extends ConsumerWidget {
                   onPressed: isEmpty
                       ? null
                       : () => _confirmQuantity(context, ref),
-                  child: Text(l10n.checkout.toUpperCase()),
+                  child: ButtonLabel(l10n.checkout.toUpperCase()),
                 ),
               ),
             ],
@@ -1044,11 +1045,10 @@ class _ConfirmQtyDialog extends StatelessWidget {
             minimumSize: Size.zero,
             padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
           ),
-          child: Text(
+          child: ButtonLabel(
             label.toUpperCase(),
-            style: theme.textTheme.titleLarge?.copyWith(
+            style: TextStyle(
               color: foreground,
-              fontSize: 26,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.5,
             ),
@@ -1205,8 +1205,9 @@ class _ConfirmQtyCount extends StatelessWidget {
 }
 
 /// The bags under the item count: one quiet line with how many were added,
-/// or — when none was — a full-width "Add a shopping bag" button, tinted and
-/// outlined so it reads as an option, not as the dialog's main action.
+/// or — when none was — a reminder card ("No bag added yet — tap to add"),
+/// in the warm secondary tint so it reads as a gentle nudge, not as one of the
+/// dialog's action buttons. The whole card adds a bag.
 class _ConfirmBagLine extends StatelessWidget {
   const _ConfirmBagLine({required this.bagCount, required this.onAddBag});
 
@@ -1220,28 +1221,96 @@ class _ConfirmBagLine extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     if (bagCount == 0) {
-      return OutlinedButton.icon(
-        onPressed: onAddBag,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(KioskTokens.touchTargetSmall + 8),
-          padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceM),
-          backgroundColor: scheme.primary.withValues(alpha: 0.06),
-          foregroundColor: scheme.primary,
-          side: BorderSide(
-            color: scheme.primary.withValues(alpha: 0.45),
-            width: 1.5,
+      final accent = scheme.secondary;
+      final radius = BorderRadius.circular(KioskTokens.radiusMedium);
+      return Semantics(
+        button: true,
+        label: '${l10n.confirmQtyNoBagTitle}. ${l10n.confirmQtyNoBagHint}',
+        excludeSemantics: true,
+        child: Material(
+          color: accent.withValues(alpha: 0.12),
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onAddBag,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KioskTokens.spaceS,
+                vertical: KioskTokens.spaceS,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.shopping_bag_rounded,
+                      size: 30,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: KioskTokens.spaceS),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.confirmQtyNoBagTitle,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.confirmQtyNoBagHint,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: KioskTokens.spaceS),
+                  // The visible "+ Add" cue; the tap is the card's.
+                  Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KioskTokens.spaceS,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 26,
+                          color: scheme.onPrimary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          l10n.confirmQtyAddBagAction,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: scheme.onPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          shape: const StadiumBorder(),
-          iconSize: 30,
-          textStyle: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        icon: const Icon(Icons.shopping_bag_outlined),
-        label: Text(
-          l10n.confirmQtyAddBag,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
       );
     }
@@ -1723,7 +1792,7 @@ class _BagTile extends ConsumerWidget {
                         shape: const StadiumBorder(),
                       ),
                       icon: const Icon(Icons.edit_rounded),
-                      label: Text(l10n.bagTileEdit),
+                      label: ButtonLabel(l10n.bagTileEdit),
                     )
                   : FilledButton.icon(
                       onPressed: open,
@@ -1736,7 +1805,7 @@ class _BagTile extends ConsumerWidget {
                         shape: const StadiumBorder(),
                       ),
                       icon: const Icon(Icons.add_rounded),
-                      label: Text(l10n.bagTileAdd),
+                      label: ButtonLabel(l10n.bagTileAdd),
                     ),
             ],
           ),
@@ -1904,11 +1973,10 @@ class _BagPickerSheet extends ConsumerWidget {
                     style: FilledButton.styleFrom(
                       foregroundColor: Colors.white,
                     ),
-                    child: Text(
+                    child: ButtonLabel(
                       l10n.bagPickerDone.toUpperCase(),
-                      style: theme.textTheme.titleLarge?.copyWith(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 26,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
                       ),

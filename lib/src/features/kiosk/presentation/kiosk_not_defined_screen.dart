@@ -6,6 +6,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../auth/data/auth_controller.dart';
 import '../data/kiosk_controller.dart';
 import '../data/kiosk_service.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Shown when the device's kiosk can't be resolved after login. The kiosk model
 /// is essential to kiosk functionality, so the home screen is blocked until a
@@ -113,12 +114,11 @@ class KioskNotDefinedScreen extends ConsumerWidget {
                       Text(
                         body,
                         textAlign: TextAlign.center,
-                        style:
-                            Theme.of(context).textTheme.titleLarge?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w400,
-                                  height: 1.4,
-                                ),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w400,
+                          height: 1.4,
+                        ),
                       ),
                       const SizedBox(height: KioskTokens.spaceXL),
                       SizedBox(
@@ -135,11 +135,9 @@ class KioskNotDefinedScreen extends ConsumerWidget {
                           ),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
+                            child: ButtonLabel(
                               l10n.kioskNotDefinedClose.toUpperCase(),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineLarge
+                              style: Theme.of(context).textTheme.headlineLarge
                                   ?.copyWith(
                                     color: scheme.onPrimary,
                                     fontWeight: FontWeight.w800,

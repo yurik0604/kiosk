@@ -14,6 +14,7 @@ import '../../catalog/domain/catalog_item_display.dart';
 import '../data/session_controller.dart';
 import '../domain/cart_item.dart';
 import 'product_card.dart';
+import '../../../core/widgets/button_label.dart';
 
 Future<void> showProductDetailsSheet({
   required BuildContext context,
@@ -94,11 +95,7 @@ class _ProductDetailsSheet extends StatelessWidget {
                       KioskTokens.spaceM,
                     ),
                     sliver: SliverToBoxAdapter(
-                      child: _DetailsBody(
-                        item: item,
-                        fmt: fmt,
-                        l10n: l10n,
-                      ),
+                      child: _DetailsBody(item: item, fmt: fmt, l10n: l10n),
                     ),
                   ),
                 ],
@@ -209,19 +206,19 @@ class _DetailsBody extends ConsumerWidget {
         Text(
           product.brand.toUpperCase(),
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: scheme.secondary,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2.2,
-              ),
+            color: scheme.secondary,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2.2,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
           product.name,
           style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                height: 1.1,
-              ),
+            fontWeight: FontWeight.w800,
+            height: 1.1,
+          ),
         ),
         const SizedBox(height: KioskTokens.spaceS),
         Builder(
@@ -241,11 +238,11 @@ class _DetailsBody extends ConsumerWidget {
                     child: Text(
                       barcodeText,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            letterSpacing: 0.6,
-                          ),
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        letterSpacing: 0.6,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -297,10 +294,10 @@ class _DetailsBody extends ConsumerWidget {
         Text(
           product.description,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: scheme.onSurface,
-                height: 1.55,
-                fontWeight: FontWeight.w500,
-              ),
+            color: scheme.onSurface,
+            height: 1.55,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         const SizedBox(height: KioskTokens.spaceL),
         _DetailSection(title: l10n.sectionMaterial, body: product.material),
@@ -396,7 +393,8 @@ class _PriceBlock extends ConsumerWidget {
       double original,
       double savings,
       TextStyle? labelStyle,
-    })? discount;
+    })?
+    discount;
     if (hasMemberDiscount) {
       discount = (
         label: l10n.memberDiscountLineLabel(
@@ -520,9 +518,9 @@ class _DetailChip extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -544,20 +542,20 @@ class _DetailSection extends StatelessWidget {
         Text(
           title.toUpperCase(),
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: scheme.secondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 2.0,
-              ),
+            color: scheme.secondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2.0,
+          ),
         ),
         const SizedBox(height: 8),
         Text(
           body,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: scheme.onSurface,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-              ),
+            color: scheme.onSurface,
+            fontWeight: FontWeight.w500,
+            height: 1.5,
+          ),
         ),
       ],
     );
@@ -573,7 +571,6 @@ class _Actions extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -626,17 +623,14 @@ class _Actions extends StatelessWidget {
           Expanded(
             child: FilledButton(
               onPressed: onClose,
-              style: FilledButton.styleFrom(
-                foregroundColor: Colors.white,
-              ),
-              child: Text(
+              style: FilledButton.styleFrom(foregroundColor: Colors.white),
+              child: ButtonLabel(
                 l10n.keepShopping.toUpperCase(),
-                style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
           ),
@@ -694,33 +688,31 @@ Future<bool> _confirmRemove(BuildContext context) async {
                   l10n.removeFromBagTitle,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onSurface,
-                      ),
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
                 ),
                 const SizedBox(height: KioskTokens.spaceM),
                 Text(
                   l10n.removeFromBagBody,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        height: 1.4,
-                        fontWeight: FontWeight.w500,
-                      ),
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const SizedBox(height: KioskTokens.spaceXL),
                 FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  style: FilledButton.styleFrom(
-                    foregroundColor: Colors.white,
-                  ),
-                  child: Text(
+                  style: FilledButton.styleFrom(foregroundColor: Colors.white),
+                  child: ButtonLabel(
                     l10n.keepShopping.toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
                 const SizedBox(height: KioskTokens.spaceS),
@@ -730,13 +722,13 @@ Future<bool> _confirmRemove(BuildContext context) async {
                     backgroundColor: scheme.error,
                     foregroundColor: Colors.white,
                   ),
-                  child: Text(
+                  child: ButtonLabel(
                     l10n.removeFromBagConfirm.toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ],

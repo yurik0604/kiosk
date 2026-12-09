@@ -10,11 +10,6 @@ enum PaymentMethod {
     PaymentMethod.giftCard => l10n.paymentMethodGiftCard,
   };
 
-  String subtitle(AppLocalizations l10n) => switch (this) {
-    PaymentMethod.creditCard => l10n.paymentMethodCardHint,
-    PaymentMethod.giftCard => l10n.paymentMethodGiftCardSubtitle,
-  };
-
   /// The transaction module's (persisted) counterpart of this method.
   TxnPaymentMethod get txnMethod => switch (this) {
     PaymentMethod.creditCard => TxnPaymentMethod.creditCard,

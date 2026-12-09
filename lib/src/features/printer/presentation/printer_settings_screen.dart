@@ -15,6 +15,7 @@ import '../domain/printer_vendor.dart';
 import '../domain/receipt_document.dart';
 import '../domain/sample_receipt.dart';
 import 'receipt_preview.dart';
+import '../../../core/widgets/button_label.dart';
 
 class PrinterSettingsScreen extends ConsumerStatefulWidget {
   const PrinterSettingsScreen({super.key});
@@ -73,7 +74,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      ref.read(printerControllerProvider.notifier).applyConfig(_configFromForm());
+      ref
+          .read(printerControllerProvider.notifier)
+          .applyConfig(_configFromForm());
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -103,9 +106,9 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       await notifier.refreshStatus();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Print failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Print failed: $e')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -150,12 +153,12 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
   /// staff see matches what the printer emits. Timestamp is captured once (in
   /// [initState]) to stay stable across rebuilds.
   ReceiptDocument _sampleDocument() => buildSampleReceipt(
-        timestamp: _sampleTimestamp,
-        storeName: _storeName,
-        storeLocation:
-            ref.read(kioskControllerProvider).kiosk?.location?.label ?? '',
-        currency: _currency,
-      );
+    timestamp: _sampleTimestamp,
+    storeName: _storeName,
+    storeLocation:
+        ref.read(kioskControllerProvider).kiosk?.location?.label ?? '',
+    currency: _currency,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -278,14 +281,15 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                                       vertical: 18,
                                     ),
                                   ),
-                                  child: const Text('SAVE'),
+                                  child: const ButtonLabel('SAVE'),
                                 ),
                               ),
                               const SizedBox(width: KioskTokens.spaceM),
                               Expanded(
                                 child: FilledButton.icon(
-                                  onPressed:
-                                      (_busy || !_enabled) ? null : _printTest,
+                                  onPressed: (_busy || !_enabled)
+                                      ? null
+                                      : _printTest,
                                   style: FilledButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
                                       vertical: 18,
@@ -297,7 +301,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                                         ? Icons.hourglass_top_rounded
                                         : Icons.print_rounded,
                                   ),
-                                  label: Text(
+                                  label: ButtonLabel(
                                     _busy ? 'WORKING…' : 'PRINT TEST',
                                   ),
                                 ),
@@ -306,14 +310,15 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                           ),
                           const SizedBox(height: KioskTokens.spaceM),
                           OutlinedButton.icon(
-                            onPressed:
-                                (_busy || !_enabled) ? null : _checkStatus,
+                            onPressed: (_busy || !_enabled)
+                                ? null
+                                : _checkStatus,
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               foregroundColor: scheme.primary,
                             ),
                             icon: const Icon(Icons.help_outline_rounded),
-                            label: const Text('CHECK STATUS'),
+                            label: const ButtonLabel('CHECK STATUS'),
                           ),
                           const SizedBox(height: KioskTokens.spaceXL),
                           _SectionLabel(label: 'Receipt Preview'),
@@ -343,10 +348,10 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final titleStyle = Theme.of(context).textTheme.displayMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurface,
-          height: 1.0,
-        );
+      fontWeight: FontWeight.w600,
+      color: scheme.onSurface,
+      height: 1.0,
+    );
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -397,9 +402,9 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       label.toUpperCase(),
       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            letterSpacing: 2,
-            color: Theme.of(context).colorScheme.secondary,
-          ),
+        letterSpacing: 2,
+        color: Theme.of(context).colorScheme.secondary,
+      ),
     );
   }
 }
@@ -459,24 +464,23 @@ class _StatusCard extends StatelessWidget {
                     Text(
                       status.name.toUpperCase(),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
-                          ),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     if (message != null && message!.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
                         message!,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: scheme.error),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: scheme.error),
                       ),
                     ],
                   ],
@@ -509,25 +513,31 @@ class _StatusCard extends StatelessWidget {
 
     final chips = <Widget>[];
     if (hw.blockReason != null) {
-      chips.add(_HwChip(
-        label: hw.blockReason!,
-        color: scheme.error,
-        icon: Icons.error_outline_rounded,
-      ));
+      chips.add(
+        _HwChip(
+          label: hw.blockReason!,
+          color: scheme.error,
+          icon: Icons.error_outline_rounded,
+        ),
+      );
     }
     if (hw.advisory != null) {
-      chips.add(_HwChip(
-        label: hw.advisory!,
-        color: scheme.tertiary,
-        icon: Icons.warning_amber_rounded,
-      ));
+      chips.add(
+        _HwChip(
+          label: hw.advisory!,
+          color: scheme.tertiary,
+          icon: Icons.warning_amber_rounded,
+        ),
+      );
     }
     if (hw.isHealthy) {
-      chips.add(_HwChip(
-        label: 'Paper OK · Cover closed',
-        color: scheme.tertiary,
-        icon: Icons.check_circle_outline_rounded,
-      ));
+      chips.add(
+        _HwChip(
+          label: 'Paper OK · Cover closed',
+          color: scheme.tertiary,
+          icon: Icons.check_circle_outline_rounded,
+        ),
+      );
     }
 
     return [
@@ -538,11 +548,7 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _HwChip extends StatelessWidget {
-  const _HwChip({
-    required this.label,
-    required this.color,
-    required this.icon,
-  });
+  const _HwChip({required this.label, required this.color, required this.icon});
 
   final String label;
   final Color color;
@@ -565,9 +571,9 @@ class _HwChip extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+              color: color,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

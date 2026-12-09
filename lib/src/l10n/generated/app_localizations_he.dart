@@ -104,7 +104,22 @@ class AppLocalizationsHe extends AppLocalizations {
   String get totalToPay => 'סה״כ לתשלום';
 
   @override
-  String get piecesSuffix => 'יח׳';
+  String checkoutItemsInBag(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'פריטים בסל',
+      two: 'פריטים בסל',
+      one: 'פריט בסל',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get checkoutItemsShow => 'הצגת פריטים';
+
+  @override
+  String get checkoutItemsHide => 'הסתרה';
 
   @override
   String get subtotal => 'מחיר מקורי';
@@ -160,7 +175,13 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyAddBag => 'הוספת שקית קנייה';
+  String get confirmQtyNoBagTitle => 'עדיין לא הוספתם שקית';
+
+  @override
+  String get confirmQtyNoBagHint => 'צריכים שקית? הקישו כאן להוספה';
+
+  @override
+  String get confirmQtyAddBagAction => 'הוספה';
 
   @override
   String get confirmQtyConfirm => 'אישור והמשך לתשלום';
@@ -240,16 +261,13 @@ class AppLocalizationsHe extends AppLocalizations {
   String get paymentSelectMethods => 'בחרו אמצעי תשלום';
 
   @override
+  String get paymentSplitHint => 'ניתן לפצל את החשבון ולשלם בכמה אמצעי תשלום.';
+
+  @override
   String get paymentMethodCreditCard => 'כרטיס אשראי';
 
   @override
   String get paymentMethodGiftCard => 'כרטיס מתנה';
-
-  @override
-  String get paymentMethodCardHint => 'הצמדה או הכנסה';
-
-  @override
-  String get paymentMethodGiftCardSubtitle => 'מימוש כרטיס מתנה או שובר';
 
   @override
   String giftCardSoonTitle(String brand) {
@@ -257,8 +275,7 @@ class AppLocalizationsHe extends AppLocalizations {
   }
 
   @override
-  String get giftCardSoonBody =>
-      'תשלום בכרטיס מתנה זה בעמדה יתאפשר בקרוב. לא חויבת — אפשר לשלם בכרטיס אשראי או לפנות לאיש צוות לעזרה.';
+  String get giftCardSoonBody => 'תשלום בכרטיס מתנה זה בעמדה יתאפשר בקרוב.';
 
   @override
   String get giftCardSoonDismiss => 'הבנתי';
@@ -325,9 +342,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get paymentApprovedBody => 'הכרטיס אושר.';
 
   @override
-  String get paymentSuccessReceiptPrompt => 'התשלום אושר.';
-
-  @override
   String get receiptSectionTitle => 'איך תרצו לקבל את הקבלה?';
 
   @override
@@ -357,7 +371,7 @@ class AppLocalizationsHe extends AppLocalizations {
   String get exchangeSlipSectionLabel => 'כלולים';
 
   @override
-  String get exchangeSlipYes => 'כללו פתק החלפה';
+  String get exchangeSlipYes => 'סמנו לקבלת פתק החלפה';
 
   @override
   String get exchangeSlipNo => 'לא, תודה';
@@ -657,11 +671,6 @@ class AppLocalizationsHe extends AppLocalizations {
   String get restoreTagsAfter => 'אחרי';
 
   @override
-  String receiptAutoContinue(int seconds) {
-    return 'ממשיכים ללא קבלה בעוד $seconds שניות';
-  }
-
-  @override
   String get thankYouTitle => 'תודה רבה!';
 
   @override
@@ -776,6 +785,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get menuPrinterSettings => 'הגדרות מדפסת';
+
+  @override
+  String get menuPaymentTerminal => 'מסוף תשלום';
 
   @override
   String get printerStatusReady => 'המדפסת מוכנה';
@@ -1079,7 +1091,7 @@ class AppLocalizationsHe extends AppLocalizations {
       'הזינו מספר טלפון או מספר חבר כדי ליהנות מההטבות — או דלגו והמשיכו כאורח.';
 
   @override
-  String get memberInputPlaceholder => 'טלפון או מספר חבר';
+  String get memberInputPlaceholder => 'מספר טלפון';
 
   @override
   String get memberSkip => 'דלג';
@@ -1289,6 +1301,9 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get menuPrinterSettingsHint => 'חיבור מדפסת הקבלות';
+
+  @override
+  String get menuPaymentTerminalHint => 'צימוד מסוף האשראי ומצבו';
 
   @override
   String get menuPreferencesHint => 'שפה ומראה';

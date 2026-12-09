@@ -17,6 +17,7 @@ import '../../session/presentation/product_card.dart' show productFallbackIcon;
 import '../data/tag_product.dart';
 import '../data/tag_restore_controller.dart';
 import '../domain/tag_mark_codec.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Staff screen: put tags in the bucket, press Start, and every tag the [mode]
 /// applies to is rewritten in one parallel pass — with live counts of the tags
@@ -151,7 +152,7 @@ class TagRestoreScreen extends ConsumerWidget {
                   restore ? Icons.restore_rounded : Icons.block_rounded,
                   size: 32,
                 ),
-                label: Text(
+                label: ButtonLabel(
                   state.phase == TagRestorePhase.idle
                       ? l10n.restoreTagsStart
                       : l10n.restoreTagsStartAgain,

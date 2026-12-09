@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../domain/gift_card_program.dart';
 import 'payment_logo.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Tells the shopper that paying with [program] at this kiosk is coming soon.
 /// Gift-card redemption isn't implemented yet, so the tile only shows this —
@@ -81,9 +82,9 @@ class _GiftCardSoonDialog extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: FilledButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
+                child: ButtonLabel(
                   l10n.giftCardSoonDismiss.toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,

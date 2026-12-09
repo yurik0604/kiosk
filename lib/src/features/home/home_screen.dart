@@ -551,6 +551,17 @@ class _StartSessionButton extends StatefulWidget {
 
 class _StartSessionButtonState extends State<_StartSessionButton>
     with SingleTickerProviderStateMixin {
+  /// The button's height as a share of the screen's shortest side (120 on an
+  /// 800-wide tablet), within a comfortable range for any kiosk screen.
+  static const double _heightShare = 0.15;
+  static const double _minHeight = 96;
+  static const double _maxHeight = 160;
+
+  /// The label's size as a share of the button's height, so the text keeps
+  /// the same weight inside the button on every screen (a long translation
+  /// still shrinks to fit the width).
+  static const double _labelShare = 0.36;
+
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
@@ -564,6 +575,8 @@ class _StartSessionButtonState extends State<_StartSessionButton>
 
   @override
   Widget build(BuildContext context) {
+    final height = (MediaQuery.sizeOf(context).shortestSide * _heightShare)
+        .clamp(_minHeight, _maxHeight);
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, child) {
@@ -584,7 +597,7 @@ class _StartSessionButtonState extends State<_StartSessionButton>
       },
       child: SizedBox(
         width: double.infinity,
-        height: KioskTokens.touchTargetHero,
+        height: height,
         child: FilledButton(
           onPressed: widget.onTap,
           style: FilledButton.styleFrom(
@@ -600,8 +613,10 @@ class _StartSessionButtonState extends State<_StartSessionButton>
               maxLines: 1,
               style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                 color: Theme.of(context).colorScheme.onPrimary,
+                fontSize: height * _labelShare,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.5,
+                height: 1.1,
               ),
             ),
           ),

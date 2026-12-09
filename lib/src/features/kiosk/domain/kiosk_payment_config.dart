@@ -10,7 +10,8 @@ import 'package:flutter/foundation.dart';
 ///
 /// [giftCards] lists the gift-card programs whose tiles the checkout shows
 /// (wire ids, e.g. `dreamcard`); it is independent of [enabled], which is about
-/// the card terminal only.
+/// the card terminal only. [cardBrands] lists the card brands whose logos the
+/// card tile shows (e.g. `visa`); null from a backend that predates it.
 ///
 /// A backend that predates the setting sends nothing: that keeps the simulator,
 /// which is what every kiosk used before (a `prod` build refuses it).
@@ -21,6 +22,7 @@ class KioskPaymentConfig {
     this.config = const {},
     this.missing = const [],
     this.giftCards = const [],
+    this.cardBrands,
   });
 
   /// The backend's id of the simulated terminal.
@@ -42,11 +44,17 @@ class KioskPaymentConfig {
   /// order; empty when none (or from a backend that predates them).
   final List<String> giftCards;
 
+  /// Wire ids of the card brands whose logos the card tile shows, in the
+  /// backend's order (may be empty: no logos). Null when the backend predates
+  /// the setting — the tile then shows every brand, as it always did.
+  final List<String>? cardBrands;
+
   factory KioskPaymentConfig.fromJson(Map<String, dynamic> json) {
     if (json.isEmpty) return const KioskPaymentConfig();
     final config = json['config'];
     final missing = json['missing'];
     final giftCards = json['gift_cards'];
+    final cardBrands = json['card_brands'];
     return KioskPaymentConfig(
       enabled: json['enabled'] == true,
       vendor: json['vendor'] as String? ?? '',
@@ -57,6 +65,31 @@ class KioskPaymentConfig {
       giftCards: giftCards is List
           ? giftCards.whereType<String>().toList(growable: false)
           : const [],
+      cardBrands: cardBrands is List
+          ? cardBrands.whereType<String>().toList(growable: false)
+          : null,
+    );
+  }
+
+  /// This config with settings made on the kiosk itself laid over it (e.g. the
+  /// API key from pairing with the terminal): each non-empty [local] value
+  /// replaces the backend's and is no longer [missing].
+  KioskPaymentConfig withLocalOverrides(Map<String, dynamic>? local) {
+    final set = {
+      for (final entry in (local ?? const <String, dynamic>{}).entries)
+        if (entry.value != null && entry.value != '') entry.key: entry.value,
+    };
+    if (set.isEmpty) return this;
+    return KioskPaymentConfig(
+      enabled: enabled,
+      vendor: vendor,
+      config: {...config, ...set},
+      missing: [
+        for (final name in missing)
+          if (!set.containsKey(name)) name,
+      ],
+      giftCards: giftCards,
+      cardBrands: cardBrands,
     );
   }
 
@@ -66,6 +99,7 @@ class KioskPaymentConfig {
     'config': config,
     'missing': missing,
     'gift_cards': giftCards,
+    'card_brands': ?cardBrands,
   };
 
   @override
@@ -75,7 +109,8 @@ class KioskPaymentConfig {
       other.vendor == vendor &&
       mapEquals(other.config, config) &&
       listEquals(other.missing, missing) &&
-      listEquals(other.giftCards, giftCards);
+      listEquals(other.giftCards, giftCards) &&
+      listEquals(other.cardBrands, cardBrands);
 
   @override
   int get hashCode => Object.hash(
@@ -86,6 +121,7 @@ class KioskPaymentConfig {
     ),
     Object.hashAll(missing),
     Object.hashAll(giftCards),
+    cardBrands == null ? null : Object.hashAll(cardBrands!),
   );
 
   /// Setting names only — never their values.
@@ -93,5 +129,6 @@ class KioskPaymentConfig {
   String toString() =>
       'KioskPaymentConfig{vendor: $vendor, enabled: $enabled, '
       'settings: ${config.keys.join(',')}, missing: ${missing.join(',')}, '
-      'gift cards: ${giftCards.join(',')}}';
+      'gift cards: ${giftCards.join(',')}, '
+      'card brands: ${cardBrands?.join(',') ?? 'all'}}';
 }

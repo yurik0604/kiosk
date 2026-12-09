@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/detach_controller.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Tells the shopper that an item they put on the detacher is not on their
 /// receipt, so its tag will not come off. Shown over the detach modal.
@@ -100,7 +101,7 @@ class UnpaidTagDialog extends ConsumerWidget {
                     vertical: KioskTokens.spaceM,
                   ),
                 ),
-                child: Text(l10n.detachUnexpectedClose),
+                child: ButtonLabel(l10n.detachUnexpectedClose),
               ),
             ],
           ),

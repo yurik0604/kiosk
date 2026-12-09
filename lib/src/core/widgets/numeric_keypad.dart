@@ -161,27 +161,43 @@ class _KeyButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(ms(KioskTokens.radiusMedium)),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        // A key acts the moment it is touched, and every touch counts: a tap
+        // (which fires on release, and ignores a second finger on the same key
+        // until the first lifts) made fast typing lag and drop repeated
+        // digits. The ink is feedback only; screen readers still activate the
+        // key through its semantics.
+        child: Semantics(
+          button: true,
+          enabled: enabled,
           onTap: onPressed,
-          child: Center(
-            child: isDigit
-                ? Text(
-                    label!,
-                    style: ms
-                        .text(theme.textTheme.displaySmall)
-                        ?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                  )
-                : Icon(
-                    icon,
-                    size: ms.font(32),
-                    color: enabled
-                        ? scheme.onSurfaceVariant
-                        : scheme.onSurfaceVariant.withValues(alpha: 0.35),
-                  ),
+          child: Listener(
+            onPointerDown: enabled ? (_) => onPressed!() : null,
+            child: InkWell(
+              onTap: enabled ? () {} : null,
+              excludeFromSemantics: true,
+              child: Center(
+                child: isDigit
+                    ? Text(
+                        label!,
+                        style: ms
+                            .text(theme.textTheme.displaySmall)
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      )
+                    : Icon(
+                        icon,
+                        size: ms.font(32),
+                        color: enabled
+                            ? scheme.onSurfaceVariant
+                            : scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                      ),
+              ),
+            ),
           ),
         ),
       ),

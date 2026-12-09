@@ -16,6 +16,7 @@ import '../domain/transaction_enums.dart';
 import '../domain/txn_line_item.dart';
 import '../domain/txn_payment.dart';
 import '../domain/txn_record.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Full drill-down for a single transaction — the "restore any operation" view.
 /// Shows identity, timing, customer, money, line items (with EPCs), and the
@@ -280,7 +281,10 @@ class _RowData {
 /// rules: no charge → failed; charged but sale unfinished → voided (or review
 /// if the terminal can't void).
 class _PaymentRecoverySection extends ConsumerStatefulWidget {
-  const _PaymentRecoverySection({required this.record, required this.onChanged});
+  const _PaymentRecoverySection({
+    required this.record,
+    required this.onChanged,
+  });
 
   final TxnRecord record;
   final VoidCallback onChanged;
@@ -378,7 +382,7 @@ class _PaymentRecoverySectionState
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.manage_search_rounded),
-            label: Text(
+            label: ButtonLabel(
               canLookup
                   ? 'Check with terminal'
                   : 'This terminal cannot report past charges — check its report',
@@ -464,8 +468,10 @@ class _SaleSyncSectionState extends ConsumerState<_SaleSyncSection> {
           rows: [
             _RowData('Server', row == null ? 'not queued' : row.status.name),
             if (row != null) _RowData('Attempts', '${row.attemptCount}'),
-            if (row?.lastError != null) _RowData('Server error', row!.lastError!),
-            if (row?.syncedAt != null) _RowData('Delivered', fmt(row!.syncedAt)),
+            if (row?.lastError != null)
+              _RowData('Server error', row!.lastError!),
+            if (row?.syncedAt != null)
+              _RowData('Delivered', fmt(row!.syncedAt)),
             _RowData('ERP', erp.name),
             if (record.erpReference != null)
               _RowData('ERP reference', record.erpReference!),
@@ -487,13 +493,13 @@ class _SaleSyncSectionState extends ConsumerState<_SaleSyncSection> {
                 FilledButton.icon(
                   onPressed: _busy ? null : () => _run(_resend),
                   icon: const Icon(Icons.cloud_upload_rounded),
-                  label: const Text('Send to server now'),
+                  label: const ButtonLabel('Send to server now'),
                 ),
               if (delivered && erp != ErpSyncStatus.notRequired)
                 OutlinedButton.icon(
                   onPressed: _busy ? null : () => _run(_refresh),
                   icon: const Icon(Icons.sync_rounded),
-                  label: const Text('Refresh ERP status'),
+                  label: const ButtonLabel('Refresh ERP status'),
                 ),
               if (_busy)
                 const SizedBox.square(

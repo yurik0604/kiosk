@@ -33,7 +33,15 @@
   "simulateScan": "Simulate Scan",
   "total": "Total",
   "totalToPay": "Total to pay",
-  "piecesSuffix": "pcs",
+  "checkoutItemsInBag": "{count, plural, =1{item in the basket} other{items in the basket}}",
+  "@checkoutItemsInBag": {
+    "description": "After the big item count on the payment screen: \"5 items in the basket\".",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "checkoutItemsShow": "Show items",
+  "checkoutItemsHide": "Hide",
   "subtotal": "Subtotal",
   "youSaved": "You saved {amount}",
   "@youSaved": {
@@ -60,7 +68,9 @@
       "count": {"type": "int"}
     }
   },
-  "confirmQtyAddBag": "Add a shopping bag",
+  "confirmQtyNoBagTitle": "No bag added yet",
+  "confirmQtyNoBagHint": "Need one? Tap here to add a shopping bag",
+  "confirmQtyAddBagAction": "Add",
   "confirmQtyConfirm": "Confirm and pay",
   "confirmQtyBack": "Back to review",
   "keepShopping": "Keep shopping",
@@ -104,17 +114,19 @@
   "finishDemo": "Finish (demo)",
   "paymentComingSoon": "Payment integration coming next",
   "paymentSelectMethods": "Select payment methods",
+  "paymentSplitHint": "You can split the bill and pay with more than one payment method.",
+  "@paymentSplitHint": {
+    "description": "Checkout: under the choose-payment title, tells the shopper they can pay with more than one method."
+  },
   "paymentMethodCreditCard": "Credit card",
   "paymentMethodGiftCard": "Gift card",
-  "paymentMethodCardHint": "Tap or insert",
-  "paymentMethodGiftCardSubtitle": "Redeem a gift card or voucher",
   "giftCardSoonTitle": "{brand} — coming soon",
   "@giftCardSoonTitle": {
     "placeholders": {
       "brand": {"type": "String"}
     }
   },
-  "giftCardSoonBody": "Paying with this gift card at the kiosk is coming soon. You haven't been charged — please pay by credit card or ask a staff member for help.",
+  "giftCardSoonBody": "Paying with this gift card at the kiosk is coming soon.",
   "giftCardSoonDismiss": "Got it",
   "paymentAmount": "Amount",
   "paymentRemaining": "Remaining",
@@ -149,7 +161,6 @@
   "paymentTerminalProcessingBody": "Please don't remove your card.",
   "paymentTerminalAmount": "Amount due",
   "paymentApprovedBody": "Your card was approved.",
-  "paymentSuccessReceiptPrompt": "Your payment has been approved.",
   "receiptSectionTitle": "How would you like your receipt?",
   "paymentReceiptTitle": "Please take your receipt",
   "paymentReceiptBody": "Your receipt is printing. Take it from the printer and tap Finish.",
@@ -159,7 +170,7 @@
   "exchangeSlipTitle": "Add an exchange slip?",
   "exchangeSlipBody": "An exchange slip lets someone return or exchange items without seeing the price.",
   "exchangeSlipSectionLabel": "Include",
-  "exchangeSlipYes": "Include an exchange slip",
+  "exchangeSlipYes": "Select to add an exchange slip",
   "exchangeSlipNo": "No, thanks",
   "receiptDeliverySectionLabel": "Send by",
   "receiptDeliveryTitle": "How would you like your receipt?",
@@ -292,12 +303,6 @@
   "restoreTagsItemFailed": "Failed",
   "restoreTagsBefore": "Before",
   "restoreTagsAfter": "After",
-  "receiptAutoContinue": "Continuing without a receipt in {seconds} s",
-  "@receiptAutoContinue": {
-    "placeholders": {
-      "seconds": {"type": "int"}
-    }
-  },
   "thankYouTitle": "Thank you!",
   "thankYouTakeItems": "All done — you can now take your items from the basket.",
   "thankYouFinish": "Finish",
@@ -339,6 +344,7 @@
   "menuCatalog": "Catalog",
   "menuReaderSettings": "Reader Settings",
   "menuPrinterSettings": "Printer Setup",
+  "menuPaymentTerminal": "Payment Terminal",
   "printerStatusReady": "Printer ready",
   "printerStatusPrinting": "Printing…",
   "printerStatusUnconfigured": "Printer not configured",
@@ -471,7 +477,7 @@
   "catalogAttrSeason": "Season",
   "memberLookupTitle": "Are you a club member?",
   "memberLookupSubtitle": "Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.",
-  "memberInputPlaceholder": "Phone or member ID",
+  "memberInputPlaceholder": "Phone number",
   "memberSkip": "Skip",
   "memberNext": "Next",
   "memberLooking": "Checking your membership…",
@@ -579,6 +585,7 @@
   "menuRestoreTagsHint": "Make detached tags reusable",
   "menuReaderSettingsHint": "RFID reader, antennas and power",
   "menuPrinterSettingsHint": "Receipt printer connection",
+  "menuPaymentTerminalHint": "Card terminal pairing and status",
   "menuPreferencesHint": "Language and appearance",
   "menuDeviceInfoHint": "Hardware, screen and graphics",
   "paymentVerifyingTitle": "Checking your payment",

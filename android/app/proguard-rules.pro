@@ -23,3 +23,10 @@
 -dontwarn org.w3c.dom.ranges.Range
 -dontwarn org.w3c.dom.traversal.DocumentTraversal
 -dontwarn org.w3c.dom.traversal.NodeIterator
+
+# ── Synqpay Driver (com.synqpay:sqp-driver-android) ───────────────────────────
+# The native library calls back into Java by name over JNI (the callback
+# interfaces, the enums it builds by name, the handle field), and the AAR ships
+# no consumer rules — keep the whole package as is.
+-keep class com.synqpay.driver.** { *; }
+-keep interface com.synqpay.driver.** { *; }

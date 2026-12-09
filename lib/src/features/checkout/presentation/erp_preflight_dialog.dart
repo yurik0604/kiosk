@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../erp/data/erp_item_code_resolver.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Blocks payment when some cart items can't be recorded in the store's ERP
 /// (their item / color / size codes aren't resolvable from the local catalog).
@@ -113,9 +114,9 @@ class _ErpPreflightDialog extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: FilledButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
+                child: ButtonLabel(
                   l10n.erpPreflightDismiss.toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,

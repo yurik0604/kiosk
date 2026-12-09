@@ -103,7 +103,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totalToPay => 'Total to pay';
 
   @override
-  String get piecesSuffix => 'pcs';
+  String checkoutItemsInBag(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'items in the basket',
+      one: 'item in the basket',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get checkoutItemsShow => 'Show items';
+
+  @override
+  String get checkoutItemsHide => 'Hide';
 
   @override
   String get subtotal => 'Subtotal';
@@ -158,7 +172,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyAddBag => 'Add a shopping bag';
+  String get confirmQtyNoBagTitle => 'No bag added yet';
+
+  @override
+  String get confirmQtyNoBagHint => 'Need one? Tap here to add a shopping bag';
+
+  @override
+  String get confirmQtyAddBagAction => 'Add';
 
   @override
   String get confirmQtyConfirm => 'Confirm and pay';
@@ -238,16 +258,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentSelectMethods => 'Select payment methods';
 
   @override
+  String get paymentSplitHint =>
+      'You can split the bill and pay with more than one payment method.';
+
+  @override
   String get paymentMethodCreditCard => 'Credit card';
 
   @override
   String get paymentMethodGiftCard => 'Gift card';
-
-  @override
-  String get paymentMethodCardHint => 'Tap or insert';
-
-  @override
-  String get paymentMethodGiftCardSubtitle => 'Redeem a gift card or voucher';
 
   @override
   String giftCardSoonTitle(String brand) {
@@ -256,7 +274,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get giftCardSoonBody =>
-      'Paying with this gift card at the kiosk is coming soon. You haven\'t been charged — please pay by credit card or ask a staff member for help.';
+      'Paying with this gift card at the kiosk is coming soon.';
 
   @override
   String get giftCardSoonDismiss => 'Got it';
@@ -323,9 +341,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentApprovedBody => 'Your card was approved.';
 
   @override
-  String get paymentSuccessReceiptPrompt => 'Your payment has been approved.';
-
-  @override
   String get receiptSectionTitle => 'How would you like your receipt?';
 
   @override
@@ -356,7 +371,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exchangeSlipSectionLabel => 'Include';
 
   @override
-  String get exchangeSlipYes => 'Include an exchange slip';
+  String get exchangeSlipYes => 'Select to add an exchange slip';
 
   @override
   String get exchangeSlipNo => 'No, thanks';
@@ -659,11 +674,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreTagsAfter => 'After';
 
   @override
-  String receiptAutoContinue(int seconds) {
-    return 'Continuing without a receipt in $seconds s';
-  }
-
-  @override
   String get thankYouTitle => 'Thank you!';
 
   @override
@@ -777,6 +787,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuPrinterSettings => 'Printer Setup';
+
+  @override
+  String get menuPaymentTerminal => 'Payment Terminal';
 
   @override
   String get printerStatusReady => 'Printer ready';
@@ -1080,7 +1093,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.';
 
   @override
-  String get memberInputPlaceholder => 'Phone or member ID';
+  String get memberInputPlaceholder => 'Phone number';
 
   @override
   String get memberSkip => 'Skip';
@@ -1293,6 +1306,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuPrinterSettingsHint => 'Receipt printer connection';
+
+  @override
+  String get menuPaymentTerminalHint => 'Card terminal pairing and status';
 
   @override
   String get menuPreferencesHint => 'Language and appearance';

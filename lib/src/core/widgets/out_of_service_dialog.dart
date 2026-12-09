@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'button_label.dart';
 
 /// Shows the "out of service" message as a blocking modal and resolves once the
 /// user dismisses it. Use when an action can't proceed because the RFID reader
@@ -86,9 +87,9 @@ class _OutOfServiceDialog extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: FilledButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
+                child: ButtonLabel(
                   l10n.outOfServiceDismiss.toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,

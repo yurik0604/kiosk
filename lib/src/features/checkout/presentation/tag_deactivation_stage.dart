@@ -8,6 +8,7 @@ import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../../session/data/session_controller.dart';
 import '../data/deactivation_controller.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// A tag that failed to deactivate, resolved to human-facing product info so the
 /// staff-facing list shows the product image + name + barcode instead of a raw
@@ -369,7 +370,7 @@ class _ProblemView extends StatelessWidget {
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceM),
             ),
-            child: Text(retryLabel),
+            child: ButtonLabel(retryLabel),
           ),
         ),
       ],

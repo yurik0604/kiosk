@@ -21,24 +21,34 @@ class AppTheme {
   /// on the smallest supported screen.
   static const double _minTitleScale = 0.55;
 
+  /// Shortest screen side (logical px) at which buttons have their base size
+  /// (an 800×1280 10" tablet); they grow and shrink with the screen from it.
+  static const double _controlDesignSide = 800;
+  static const double _minControlScale = 0.85;
+  static const double _maxControlScale = 1.3;
+
   static ThemeData light({
     Locale? locale,
     double titleScale = 1.0,
+    double controlScale = 1.0,
     AccentColor accent = AccentColor.fallback,
   }) => _build(
     Brightness.light,
     locale: locale,
     titleScale: titleScale,
+    controlScale: controlScale,
     accent: accent,
   );
   static ThemeData dark({
     Locale? locale,
     double titleScale = 1.0,
+    double controlScale = 1.0,
     AccentColor accent = AccentColor.fallback,
   }) => _build(
     Brightness.dark,
     locale: locale,
     titleScale: titleScale,
+    controlScale: controlScale,
     accent: accent,
   );
 
@@ -63,10 +73,22 @@ class AppTheme {
   static double titleScaleFor(Size size) =>
       (size.shortestSide / _designShortestSide).clamp(_minTitleScale, 1.0);
 
+  /// How much to scale the buttons — their height, padding, icon and label —
+  /// for a screen of [size]: 1.0 on an 800-wide tablet, up to
+  /// [_maxControlScale] on a full-size kiosk (1080 wide = 1.3), down to
+  /// [_minControlScale] on a small screen. The label stays in proportion to
+  /// the button.
+  static double controlScaleFor(Size size) =>
+      (size.shortestSide / _controlDesignSide).clamp(
+        _minControlScale,
+        _maxControlScale,
+      );
+
   static ThemeData _build(
     Brightness brightness, {
     Locale? locale,
     double titleScale = 1.0,
+    double controlScale = 1.0,
     AccentColor accent = AccentColor.fallback,
   }) {
     final scheme = colorScheme(brightness, accent);
@@ -78,86 +100,102 @@ class AppTheme {
     );
 
     final scale = _languageFontScale[locale?.languageCode] ?? 1.0;
-    // Titles also follow the screen size; everything else follows the language.
+    // Every text follows the screen as well as the language: titles by
+    // [titleScale] (sized for a full-size kiosk, shrinking on smaller
+    // screens), the rest — body, labels, the smaller titles — by
+    // [controlScale], like the buttons they sit next to.
     final titleSize = scale * titleScale;
+    final textSize = scale * controlScale;
 
-    final textTheme = GoogleFonts.rubikTextTheme(base.textTheme).copyWith(
-      displayLarge: GoogleFonts.rubik(
-        fontSize: 64 * titleSize,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1.4,
-        color: scheme.onSurface,
-        height: 1.05,
-      ),
-      displayMedium: GoogleFonts.rubik(
-        fontSize: 48 * titleSize,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1.0,
-        color: scheme.onSurface,
-        height: 1.05,
-      ),
-      headlineLarge: GoogleFonts.rubik(
-        fontSize: 36 * titleSize,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.6,
-        color: scheme.onSurface,
-        height: 1.1,
-      ),
-      headlineMedium: GoogleFonts.rubik(
-        fontSize: 28 * titleSize,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
-        color: scheme.onSurface,
-        height: 1.15,
-      ),
-      titleLarge: GoogleFonts.rubik(
-        fontSize: 20 * scale,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0,
-        color: scheme.onSurface,
-      ),
-      bodyLarge: GoogleFonts.rubik(
-        fontSize: 18 * scale,
-        fontWeight: FontWeight.w400,
-        color: scheme.onSurface,
-        height: 1.5,
-      ),
-      bodyMedium: GoogleFonts.rubik(
-        fontSize: 15 * scale,
-        fontWeight: FontWeight.w400,
-        color: scheme.onSurface,
-        height: 1.5,
-      ),
-      labelLarge: GoogleFonts.rubik(
-        fontSize: 17 * scale,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.8,
-      ),
+    final textTheme =
+        GoogleFonts.rubikTextTheme(
+          base.textTheme.apply(fontSizeFactor: controlScale),
+        ).copyWith(
+          displayLarge: GoogleFonts.rubik(
+            fontSize: 64 * titleSize,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1.4,
+            color: scheme.onSurface,
+            height: 1.05,
+          ),
+          displayMedium: GoogleFonts.rubik(
+            fontSize: 48 * titleSize,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1.0,
+            color: scheme.onSurface,
+            height: 1.05,
+          ),
+          headlineLarge: GoogleFonts.rubik(
+            fontSize: 36 * titleSize,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.6,
+            color: scheme.onSurface,
+            height: 1.1,
+          ),
+          headlineMedium: GoogleFonts.rubik(
+            fontSize: 28 * titleSize,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.3,
+            color: scheme.onSurface,
+            height: 1.15,
+          ),
+          titleLarge: GoogleFonts.rubik(
+            fontSize: 20 * textSize,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0,
+            color: scheme.onSurface,
+          ),
+          bodyLarge: GoogleFonts.rubik(
+            fontSize: 18 * textSize,
+            fontWeight: FontWeight.w400,
+            color: scheme.onSurface,
+            height: 1.5,
+          ),
+          bodyMedium: GoogleFonts.rubik(
+            fontSize: 15 * textSize,
+            fontWeight: FontWeight.w400,
+            color: scheme.onSurface,
+            height: 1.5,
+          ),
+          labelLarge: GoogleFonts.rubik(
+            fontSize: 17 * textSize,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.8,
+          ),
+        );
+
+    // Buttons follow the screen ([controlScale]) and the language: the label
+    // keeps its proportion to the button on every screen.
+    final buttonSize = Size(0, KioskTokens.touchTargetLarge * controlScale);
+    final buttonPadding = EdgeInsets.symmetric(
+      horizontal: 32 * controlScale,
+      vertical: 20 * controlScale,
     );
+    final buttonText = textTheme.labelLarge?.copyWith(fontSize: 24 * textSize);
 
     return base.copyWith(
       textTheme: textTheme,
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, KioskTokens.touchTargetLarge),
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
-          iconSize: 30,
+          minimumSize: buttonSize,
+          padding: buttonPadding,
+          iconSize: 30 * controlScale,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
           ),
-          textStyle: textTheme.labelLarge?.copyWith(fontSize: 24 * scale),
+          textStyle: buttonText,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, KioskTokens.touchTargetLarge),
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+          minimumSize: buttonSize,
+          padding: buttonPadding,
           side: BorderSide(color: scheme.outline, width: 1.5),
-          iconSize: 30,
+          iconSize: 30 * controlScale,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
           ),
-          textStyle: textTheme.labelLarge?.copyWith(fontSize: 24 * scale),
+          textStyle: buttonText,
         ),
       ),
       cardTheme: CardThemeData(

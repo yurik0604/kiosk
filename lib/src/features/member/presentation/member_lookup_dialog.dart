@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/format/percent.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/modal_scale.dart';
+import '../../../core/widgets/fade_through_switcher.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/numeric_keypad.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -14,6 +15,7 @@ import '../data/current_shopper_controller.dart';
 import '../data/member_controller.dart';
 import '../domain/member.dart';
 import '../domain/member_state.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Result returned by [showMemberLookupDialog].
 ///
@@ -147,49 +149,10 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
               ms(KioskTokens.spaceXL),
               ms(KioskTokens.spaceL),
             ),
-            child: AnimatedSwitcher(
-              duration: KioskTokens.motionMedium,
-              // Outgoing views disappear instantly so the user doesn't see the
-              // old view ghosting on top of the new one during the cross-fade.
-              // Only the incoming view animates.
-              reverseDuration: Duration.zero,
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              // Size to the *current* child only so the dialog adopts the new
-              // view's height immediately rather than measuring the union of
-              // outgoing + incoming children (which makes the dialog briefly
-              // taller during a fade from the keypad view to the smaller
-              // searching/attached/not-found views).
-              layoutBuilder: (currentChild, previousChildren) {
-                // Stack sizes to the current (new) child, so the dialog snaps
-                // to the new view's natural height immediately. Outgoing
-                // children keep their own (potentially larger) intrinsic size
-                // while fading out — we position them at top-left without
-                // forcing them to fit, and clip so they don't bleed past the
-                // dialog edges.
-                return ClipRect(
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    clipBehavior: Clip.hardEdge,
-                    children: [
-                      ...previousChildren.map(
-                        (c) => Positioned(top: 0, left: 0, right: 0, child: c),
-                      ),
-                      ?currentChild,
-                    ],
-                  ),
-                );
-              },
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.04),
-                    end: Offset.zero,
-                  ).animate(anim),
-                  child: child,
-                ),
-              ),
+            // Keypad → searching → found / not found: fade through, with the
+            // dialog gliding to each view's height.
+            child: FadeThroughSwitcher(
+              alignment: Alignment.topCenter,
               child: KeyedSubtree(
                 key: ValueKey(memberState.status),
                 child: _buildBody(theme, memberState),
@@ -324,15 +287,7 @@ class _InputView extends StatelessWidget {
                     ),
                     foregroundColor: scheme.onSurfaceVariant,
                   ),
-                  child: Text(
-                    l10n.cancel.toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: ms.font(24),
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
+                  child: ButtonLabel(l10n.cancel.toUpperCase()),
                 ),
               ),
               SizedBox(width: ms(KioskTokens.spaceS)),
@@ -346,15 +301,9 @@ class _InputView extends StatelessWidget {
                       horizontal: ms(KioskTokens.spaceL),
                     ),
                   ),
-                  child: Text(
+                  child: ButtonLabel(
                     (hasInput ? l10n.memberNext : l10n.memberSkip)
                         .toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
-                      fontSize: ms.font(24),
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
                   ),
                 ),
               ),
@@ -786,15 +735,7 @@ class _AttachedView extends StatelessWidget {
               foregroundColor: Colors.white,
               padding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceL)),
             ),
-            child: Text(
-              l10n.memberContinue.toUpperCase(),
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: Colors.white,
-                fontSize: ms.font(24),
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
-            ),
+            child: ButtonLabel(l10n.memberContinue.toUpperCase()),
           ),
         ),
       ],
@@ -876,16 +817,7 @@ class _NotFoundView extends StatelessWidget {
               foregroundColor: Colors.white,
               padding: EdgeInsets.symmetric(horizontal: ms(KioskTokens.spaceL)),
             ),
-            child: Text(
-              l10n.memberNotFoundContinuePhone.toUpperCase(),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: Colors.white,
-                fontSize: ms.font(24),
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-              ),
-            ),
+            child: ButtonLabel(l10n.memberNotFoundContinuePhone.toUpperCase()),
           ),
         ),
         SizedBox(height: ms(KioskTokens.spaceS)),
@@ -903,15 +835,7 @@ class _NotFoundView extends StatelessWidget {
                 ),
               ),
             ),
-            child: Text(
-              l10n.memberRetry.toUpperCase(),
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: scheme.primary,
-                fontSize: ms.font(24),
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-              ),
-            ),
+            child: ButtonLabel(l10n.memberRetry.toUpperCase()),
           ),
         ),
         SizedBox(height: ms(KioskTokens.spaceS)),
@@ -920,7 +844,7 @@ class _NotFoundView extends StatelessWidget {
           height: ms.touch(KioskTokens.touchTargetLarge),
           child: TextButton(
             onPressed: onSkip,
-            child: Text(
+            child: ButtonLabel(
               l10n.memberNotFoundContinueGuest.toUpperCase(),
               style: theme.textTheme.titleMedium?.copyWith(
                 color: scheme.onSurfaceVariant,

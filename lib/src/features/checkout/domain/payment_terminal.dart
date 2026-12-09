@@ -56,6 +56,19 @@ class TerminalLookupResult {
   bool get isKnown => status != TerminalLookupStatus.unavailable;
 }
 
+/// The vendor's required settings aren't all there (e.g. the terminal hasn't
+/// been paired yet). Thrown by an adapter's builder; the kiosk then offers no
+/// card payment until they are.
+class PaymentSettingsMissing implements Exception {
+  const PaymentSettingsMissing(this.names);
+
+  /// The missing setting names (never values).
+  final List<String> names;
+
+  @override
+  String toString() => 'payment settings missing: ${names.join(', ')}';
+}
+
 /// Seam over an external EMV payment terminal SDK.
 ///
 /// Every charge carries a merchant [reference] (the kiosk transaction id) so
@@ -70,6 +83,14 @@ class TerminalLookupResult {
 /// errors or ends without a final status is treated the same way.
 abstract interface class PaymentTerminal {
   TerminalCapabilities get capabilities;
+
+  /// Prepares the terminal once it is selected for this kiosk (connects,
+  /// checks it's ready, applies settings). Never throws: a terminal that isn't
+  /// reachable yet reports it on the first charge.
+  Future<void> initialize();
+
+  /// Releases what [initialize] set up; the adapter is not used afterwards.
+  Future<void> dispose();
 
   Stream<PaymentTransaction> charge(double amount, {required String reference});
 

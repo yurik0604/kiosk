@@ -38,6 +38,12 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
   Timer? _scheduled;
 
   @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> dispose() => cancel();
+
+  @override
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,
@@ -160,6 +166,7 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
         const PaymentTransaction(
           status: PaymentTransactionStatus.error,
           message: 'cancelled',
+          cancelled: true,
         ),
       );
       await controller.close();

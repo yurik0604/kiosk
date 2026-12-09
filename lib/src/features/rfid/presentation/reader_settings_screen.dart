@@ -17,6 +17,7 @@ import '../domain/reader_status.dart';
 import '../domain/reader_vendor.dart';
 import '../domain/rfid_tag.dart';
 import '../domain/singulation_settings.dart';
+import '../../../core/widgets/button_label.dart';
 
 class ReaderSettingsScreen extends ConsumerStatefulWidget {
   const ReaderSettingsScreen({super.key});
@@ -35,8 +36,8 @@ class _AntennaFormState {
     required this.enabled,
     required String power,
     required String rssiThreshold,
-  })  : powerCtrl = TextEditingController(text: power),
-        rssiCtrl = TextEditingController(text: rssiThreshold);
+  }) : powerCtrl = TextEditingController(text: power),
+       rssiCtrl = TextEditingController(text: rssiThreshold);
 
   final int port;
   bool enabled;
@@ -137,8 +138,9 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
     final deactivation = current?.deactivation ?? DeactivationConfig.disabled;
     _deactivationMethod = deactivation.method;
     _maskWordCtrl = TextEditingController(text: deactivation.maskWord);
-    _maskWordPointerCtrl =
-        TextEditingController(text: '${deactivation.wordPointer}');
+    _maskWordPointerCtrl = TextEditingController(
+      text: '${deactivation.wordPointer}',
+    );
   }
 
   @override
@@ -193,10 +195,7 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
         mode: _dutyCycleMode,
         rereadOnCycle: _rereadOnCycle,
       ),
-      singulation: SingulationSettings(
-        session: _session,
-        target: _target,
-      ),
+      singulation: SingulationSettings(session: _session, target: _target),
       deactivation: DeactivationConfig(
         method: _deactivationMethod,
         maskWord: _maskWordCtrl.text.trim(),
@@ -484,26 +483,28 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                               ),
                               const SizedBox(width: KioskTokens.spaceM),
                               Expanded(
-                                child: DropdownButtonFormField<SingulationTarget>(
-                                  initialValue: _target,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Target',
-                                    border: OutlineInputBorder(),
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: SingulationTarget.dual,
-                                      child: Text('Dual (cart)'),
+                                child:
+                                    DropdownButtonFormField<SingulationTarget>(
+                                      initialValue: _target,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Target',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                      items: const [
+                                        DropdownMenuItem(
+                                          value: SingulationTarget.dual,
+                                          child: Text('Dual (cart)'),
+                                        ),
+                                        DropdownMenuItem(
+                                          value: SingulationTarget.single,
+                                          child: Text('Single'),
+                                        ),
+                                      ],
+                                      onChanged: (v) => setState(
+                                        () => _target =
+                                            v ?? SingulationTarget.dual,
+                                      ),
                                     ),
-                                    DropdownMenuItem(
-                                      value: SingulationTarget.single,
-                                      child: Text('Single'),
-                                    ),
-                                  ],
-                                  onChanged: (v) => setState(
-                                    () => _target = v ?? SingulationTarget.dual,
-                                  ),
-                                ),
                               ),
                             ],
                           ),
@@ -577,8 +578,9 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                                     ],
                                     validator: (v) {
                                       final t = (v ?? '').trim();
-                                      if (!RegExp(r'^[0-9a-fA-F]{4}$')
-                                          .hasMatch(t)) {
+                                      if (!RegExp(
+                                        r'^[0-9a-fA-F]{4}$',
+                                      ).hasMatch(t)) {
                                         return '4 hex digits';
                                       }
                                       return null;
@@ -726,7 +728,7 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                                       vertical: 18,
                                     ),
                                   ),
-                                  child: const Text('SAVE'),
+                                  child: const ButtonLabel('SAVE'),
                                 ),
                               ),
                               const SizedBox(width: KioskTokens.spaceM),
@@ -744,7 +746,7 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                                         ? scheme.error
                                         : null,
                                   ),
-                                  child: Text(
+                                  child: ButtonLabel(
                                     _saving
                                         ? 'WORKING…'
                                         : _connectionActionLabel(state.status),
@@ -778,7 +780,7 @@ class _ReaderSettingsScreenState extends ConsumerState<ReaderSettingsScreen> {
                                         ? Icons.stop_circle_outlined
                                         : Icons.play_circle_outline,
                                   ),
-                                  label: Text(
+                                  label: ButtonLabel(
                                     state.status == ReaderStatus.reading
                                         ? 'STOP INVENTORY'
                                         : 'START INVENTORY',
@@ -831,13 +833,11 @@ class _DebugTagsSection extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: _SectionLabel(label: 'Tags (${tags.length})'),
-            ),
+            Expanded(child: _SectionLabel(label: 'Tags (${tags.length})')),
             TextButton.icon(
               onPressed: tags.isEmpty ? null : onClear,
               icon: const Icon(Icons.clear_all, size: 20),
-              label: const Text('CLEAR'),
+              label: const ButtonLabel('CLEAR'),
               style: TextButton.styleFrom(foregroundColor: scheme.secondary),
             ),
           ],
@@ -868,8 +868,10 @@ class _DebugTagsSection extends StatelessWidget {
                   itemCount: tags.length,
                   separatorBuilder: (context, index) =>
                       Divider(height: 1, color: scheme.outlineVariant),
-                  itemBuilder: (context, index) =>
-                      _DebugTagRow(tag: tags[index], index: tags.length - index),
+                  itemBuilder: (context, index) => _DebugTagRow(
+                    tag: tags[index],
+                    index: tags.length - index,
+                  ),
                 ),
         ),
       ],
@@ -1081,9 +1083,7 @@ class _AntennaRow extends StatelessWidget {
                 isDense: true,
                 border: OutlineInputBorder(),
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                signed: true,
-              ),
+              keyboardType: const TextInputType.numberWithOptions(signed: true),
               validator: (v) {
                 final t = (v ?? '').trim();
                 if (t.isEmpty) return null; // optional → no threshold
@@ -1202,7 +1202,7 @@ class _PeriodicHelpDialog extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('GOT IT'),
+                  child: const ButtonLabel('GOT IT'),
                 ),
               ),
             ],
@@ -1230,36 +1230,34 @@ class _RecTable extends StatelessWidget {
     final cellStyle = theme.textTheme.bodyMedium;
 
     TableRow header() => TableRow(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: scheme.outlineVariant),
-            ),
-          ),
-          children: [
-            _cell('Antennas', headerStyle),
-            _cell('Read (ms)', headerStyle),
-            _cell('Idle (ms)', headerStyle),
-            _cell('Per-antenna', headerStyle),
-            _cell('Refresh', headerStyle),
-          ],
-        );
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
+      children: [
+        _cell('Antennas', headerStyle),
+        _cell('Read (ms)', headerStyle),
+        _cell('Idle (ms)', headerStyle),
+        _cell('Per-antenna', headerStyle),
+        _cell('Refresh', headerStyle),
+      ],
+    );
 
     TableRow row(_PeriodicRec r) => TableRow(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.4),
-              ),
-            ),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
           ),
-          children: [
-            _cell('${r.antennas}', cellStyle),
-            _cell('${r.readMs}', cellStyle),
-            _cell('${r.idleMs}', cellStyle),
-            _cell('${r.perAntennaMs} ms', cellStyle),
-            _cell('~${(r.cycleMs / 1000).toStringAsFixed(1)} s', cellStyle),
-          ],
-        );
+        ),
+      ),
+      children: [
+        _cell('${r.antennas}', cellStyle),
+        _cell('${r.readMs}', cellStyle),
+        _cell('${r.idleMs}', cellStyle),
+        _cell('${r.perAntennaMs} ms', cellStyle),
+        _cell('~${(r.cycleMs / 1000).toStringAsFixed(1)} s', cellStyle),
+      ],
+    );
 
     return Table(
       columnWidths: const {
@@ -1274,9 +1272,9 @@ class _RecTable extends StatelessWidget {
   }
 
   static Widget _cell(String text, TextStyle? style) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceS),
-        child: Text(text, style: style),
-      );
+    padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceS),
+    child: Text(text, style: style),
+  );
 }
 
 class _SectionLabel extends StatelessWidget {

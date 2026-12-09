@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_router.dart';
@@ -11,7 +13,20 @@ class CurrentRoutePath extends Notifier<String> {
   @override
   String build() {
     final delegate = ref.watch(appRouterProvider).routerDelegate;
-    void update() => state = delegate.currentConfiguration.uri.path;
+    // The router notifies while the widget tree is building (its first route
+    // at startup, redirects), when a provider must not change. The new path is
+    // published right after, reading the latest one then — so a burst of
+    // notifications (a redirect chain) ends in the final screen.
+    var scheduled = false;
+    void update() {
+      if (scheduled) return;
+      scheduled = true;
+      scheduleMicrotask(() {
+        scheduled = false;
+        if (ref.mounted) state = delegate.currentConfiguration.uri.path;
+      });
+    }
+
     delegate.addListener(update);
     ref.onDispose(() => delegate.removeListener(update));
     return delegate.currentConfiguration.uri.path;

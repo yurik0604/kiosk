@@ -16,6 +16,7 @@ import '../../session/domain/cart_item.dart';
 import '../data/detach_controller.dart';
 import '../domain/detacher.dart';
 import 'unpaid_tag_dialog.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// The last post-sale step, shown inside the payment modal after the receipt:
 /// the shopper puts each paid, hard-tagged item on the detacher, one at a
@@ -931,7 +932,7 @@ class _FailedView extends StatelessWidget {
                     vertical: KioskTokens.spaceM,
                   ),
                 ),
-                child: Text(skipLabel),
+                child: ButtonLabel(skipLabel),
               ),
             ),
             const SizedBox(width: KioskTokens.spaceS),
@@ -946,7 +947,7 @@ class _FailedView extends StatelessWidget {
                     vertical: KioskTokens.spaceM,
                   ),
                 ),
-                child: Text(retryLabel),
+                child: ButtonLabel(retryLabel),
               ),
             ),
           ],

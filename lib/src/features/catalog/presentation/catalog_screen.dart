@@ -18,6 +18,7 @@ import '../domain/catalog_item.dart';
 import '../domain/catalog_state.dart';
 import 'catalog_item_details_sheet.dart';
 import 'catalog_sync_modal.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Browse screen for the synced catalog. Mirrors the app's catalog list:
 /// cursor-paginated infinite scroll from the local ObjectBox store, reusing the
@@ -667,7 +668,7 @@ class _ErrorState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(l10n.catalogRetry),
+              label: ButtonLabel(l10n.catalogRetry),
             ),
           ],
         ),

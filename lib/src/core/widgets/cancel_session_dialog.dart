@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'button_label.dart';
 
 /// Shows the "cancel session" confirmation and returns `true` when the user
 /// confirms the cancellation, or `false`/`null` when they choose to keep
@@ -110,9 +111,9 @@ class _CancelSessionDialog extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(false),
                 style: FilledButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
+                child: ButtonLabel(
                   (keepLabel ?? l10n.keepShopping).toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
@@ -120,18 +121,19 @@ class _CancelSessionDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: KioskTokens.spaceS),
-              // Destructive confirm: outlined (not solid) red so it reads as the
-              // dangerous action without out-shouting the safe "keep shopping"
-              // primary above it.
-              OutlinedButton(
+              // Destructive confirm: a soft red tonal button (no border, like
+              // the secondary buttons elsewhere) so it reads as the dangerous
+              // action without out-shouting the safe "keep shopping" primary
+              // above it.
+              FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                style: OutlinedButton.styleFrom(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.errorContainer,
                   foregroundColor: scheme.error,
-                  side: BorderSide(color: scheme.error, width: 2),
                 ),
-                child: Text(
+                child: ButtonLabel(
                   (confirmLabel ?? l10n.cancelSession).toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: scheme.error,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,

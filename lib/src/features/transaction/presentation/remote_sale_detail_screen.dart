@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../erp/domain/erp_sync_status.dart';
 import '../data/sales_history_api.dart';
 import '../domain/remote_sale.dart';
+import '../../../core/widgets/button_label.dart';
 
 final remoteSaleDetailProvider = FutureProvider.autoDispose
     .family<RemoteSaleDetail, int>(
@@ -333,16 +334,17 @@ class _SummaryCard extends StatelessWidget {
     _ => Icons.receipt_long_rounded,
   };
 
-  static String _deliveryLabel(RemoteSale sale) => switch (sale.receiptDelivery) {
-    'print' => 'Printed',
-    'sms' => switch (sale.invoiceSmsStatus) {
-      'sent' => 'SMS sent',
-      'failed' => 'SMS failed',
-      'pending' => 'SMS pending',
-      _ => 'By SMS',
-    },
-    _ => 'None',
-  };
+  static String _deliveryLabel(RemoteSale sale) =>
+      switch (sale.receiptDelivery) {
+        'print' => 'Printed',
+        'sms' => switch (sale.invoiceSmsStatus) {
+          'sent' => 'SMS sent',
+          'failed' => 'SMS failed',
+          'pending' => 'SMS pending',
+          _ => 'By SMS',
+        },
+        _ => 'None',
+      };
 }
 
 /// Paid but the receipt step unfinished (amber), or completed (green).
@@ -354,7 +356,9 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final completed = status == 'completed';
-    final color = completed ? KioskTokens.statusOnline : const Color(0xFFB26A00);
+    final color = completed
+        ? KioskTokens.statusOnline
+        : const Color(0xFFB26A00);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
@@ -399,10 +403,7 @@ class _ErpState extends StatelessWidget {
       ErpSyncStatus.posted => ('Posted', KioskTokens.statusOnline),
       ErpSyncStatus.pending => ('Pending', const Color(0xFFE0A100)),
       ErpSyncStatus.failed => ('Failed', KioskTokens.statusOffline),
-      ErpSyncStatus.notRequired => (
-        'Not required',
-        theme.colorScheme.outline,
-      ),
+      ErpSyncStatus.notRequired => ('Not required', theme.colorScheme.outline),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,7 +794,9 @@ class _PaymentTile extends StatelessWidget {
                         spacing: KioskTokens.spaceXS,
                         children: [
                           _Tag(
-                            text: payment.approved ? 'Approved' : 'Not approved',
+                            text: payment.approved
+                                ? 'Approved'
+                                : 'Not approved',
                             color: payment.approved
                                 ? KioskTokens.statusOnline
                                 : KioskTokens.statusOffline,
@@ -1111,7 +1114,7 @@ class _LoadError extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
+              label: const ButtonLabel('Retry'),
             ),
           ],
         ),

@@ -4,6 +4,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/modal_scale.dart';
 import 'numeric_keypad.dart';
+import 'button_label.dart';
 
 /// Prompts the shopper to enter a phone number on the shared [NumericKeypad],
 /// returning the entered digits, or `null` if they cancelled / dismissed.
@@ -133,11 +134,10 @@ class _SmsConfirmDialog extends StatelessWidget {
                       horizontal: ms(KioskTokens.spaceL),
                     ),
                   ),
-                  child: Text(
+                  child: ButtonLabel(
                     l10n.smsConfirmSend.toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
+                    style: TextStyle(
                       color: Colors.white,
-                      fontSize: ms.font(26),
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,
                     ),
@@ -162,11 +162,10 @@ class _SmsConfirmDialog extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: Text(
+                  child: ButtonLabel(
                     l10n.smsConfirmDifferent.toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
+                    style: TextStyle(
                       color: scheme.primary,
-                      fontSize: ms.font(22),
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.5,
                     ),
@@ -179,7 +178,7 @@ class _SmsConfirmDialog extends StatelessWidget {
                 child: TextButton(
                   onPressed: () =>
                       Navigator.of(context).pop(_SmsConfirmChoice.cancel),
-                  child: Text(
+                  child: ButtonLabel(
                     l10n.cancel.toUpperCase(),
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -315,7 +314,7 @@ class _PhoneEntryDialogState extends State<_PhoneEntryDialog> {
                           ),
                           foregroundColor: scheme.onSurfaceVariant,
                         ),
-                        child: Text(l10n.cancel.toUpperCase()),
+                        child: ButtonLabel(l10n.cancel.toUpperCase()),
                       ),
                     ),
                     SizedBox(width: ms(KioskTokens.spaceS)),
@@ -332,7 +331,7 @@ class _PhoneEntryDialogState extends State<_PhoneEntryDialog> {
                             horizontal: ms(KioskTokens.spaceL),
                           ),
                         ),
-                        child: Text(l10n.phoneEntrySend.toUpperCase()),
+                        child: ButtonLabel(l10n.phoneEntrySend.toUpperCase()),
                       ),
                     ),
                   ],

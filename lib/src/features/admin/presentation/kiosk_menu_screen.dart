@@ -12,6 +12,7 @@ import '../../device_info/presentation/device_info_sheet.dart';
 import '../../kiosk/data/kiosk_controller.dart';
 import '../../kiosk/domain/kiosk.dart';
 import '../../kiosk/domain/kiosk_location.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// The staff menu, full screen, under the staff screens' header: a hero card
 /// naming this kiosk (its name as the big title, the location under it, then
@@ -78,6 +79,12 @@ class KioskMenuScreen extends ConsumerWidget {
         title: l10n.menuPrinterSettings,
         hint: l10n.menuPrinterSettingsHint,
         onTap: () => context.push(AppRoutes.printerSettings),
+      ),
+      _MenuItem(
+        icon: Icons.point_of_sale_rounded,
+        title: l10n.menuPaymentTerminal,
+        hint: l10n.menuPaymentTerminalHint,
+        onTap: () => context.push(AppRoutes.paymentTerminalSettings),
       ),
       _MenuItem(
         icon: Icons.tune_rounded,
@@ -702,7 +709,7 @@ class _LogoutButton extends StatelessWidget {
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: const Icon(Icons.logout_rounded, size: 28),
-      label: Text(l10n.logout),
+      label: ButtonLabel(l10n.logout),
       style: OutlinedButton.styleFrom(
         foregroundColor: scheme.error,
         side: BorderSide(color: scheme.error.withValues(alpha: 0.5)),

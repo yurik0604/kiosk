@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'button_label.dart';
 
 /// Shows the inactivity warning dialog and returns `true` if the user
 /// interacted within [countdown] (wants to stay), or `false` if the timer
@@ -166,9 +167,9 @@ class _IdleWarningDialogState extends State<_IdleWarningDialog>
                 child: FilledButton.icon(
                   onPressed: _stay,
                   icon: const Icon(Icons.touch_app_rounded, size: 28),
-                  label: Text(
+                  label: ButtonLabel(
                     (widget.cta ?? l10n.idleWarningCta).toUpperCase(),
-                    style: theme.textTheme.titleLarge?.copyWith(
+                    style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.5,

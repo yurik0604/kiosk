@@ -19,6 +19,7 @@ import 'src/core/theme/appearance_controller.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
 import 'src/features/catalog/data/catalog_sync_controller.dart';
 import 'src/features/checkout/data/payment_recovery_service.dart';
+import 'src/features/checkout/data/payment_terminal_registry.dart';
 import 'src/features/device_info/data/device_info_service.dart';
 import 'src/features/push/data/push_controller.dart';
 import 'src/features/push/data/server_event_dispatcher.dart';
@@ -71,6 +72,12 @@ Future<void> main() async {
   // which posts them to the group's ERP).
   container.read(saleSyncWorkerProvider).start();
 
+  // Keep the payment terminal live for the whole run: once the kiosk's config
+  // names the payment software (Synqpay, …) its adapter is built and connects
+  // to the terminal, and it is rebuilt whenever that config or the pairing
+  // changes — not first when a shopper pays.
+  container.listen(paymentTerminalSelectionProvider, (_, _) {});
+
   // Resolve card payments a previous run left mid-charge (crash, power loss):
   // ask the terminal what happened, void charges whose sale never completed,
   // and flag anything unresolvable for staff. New charges wait for this.
@@ -118,16 +125,20 @@ class KioskApp extends ConsumerWidget {
       supportedLocales: supportedAppLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: router,
-      // Titles are sized for a full-size kiosk display; scale them to the
-      // actual screen (MediaQuery only exists below MaterialApp, hence here).
+      // Titles are sized for a full-size kiosk display and buttons for a 10"
+      // tablet; scale both to the actual screen (MediaQuery only exists below
+      // MaterialApp, hence here).
       builder: (context, child) {
-        final titleScale = AppTheme.titleScaleFor(MediaQuery.sizeOf(context));
+        final size = MediaQuery.sizeOf(context);
+        final titleScale = AppTheme.titleScaleFor(size);
+        final controlScale = AppTheme.controlScaleFor(size);
         final content = child ?? const SizedBox.shrink();
-        if (titleScale == 1.0) return content;
+        if (titleScale == 1.0 && controlScale == 1.0) return content;
         return Theme(
           data: AppTheme.light(
             locale: locale,
             titleScale: titleScale,
+            controlScale: controlScale,
             accent: accent,
           ),
           child: content,

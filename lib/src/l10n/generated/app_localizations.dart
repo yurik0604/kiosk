@@ -270,11 +270,23 @@ abstract class AppLocalizations {
   /// **'Total to pay'**
   String get totalToPay;
 
-  /// No description provided for @piecesSuffix.
+  /// After the big item count on the payment screen: "5 items in the basket".
   ///
   /// In en, this message translates to:
-  /// **'pcs'**
-  String get piecesSuffix;
+  /// **'{count, plural, =1{item in the basket} other{items in the basket}}'**
+  String checkoutItemsInBag(int count);
+
+  /// No description provided for @checkoutItemsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show items'**
+  String get checkoutItemsShow;
+
+  /// No description provided for @checkoutItemsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get checkoutItemsHide;
 
   /// No description provided for @subtotal.
   ///
@@ -342,11 +354,23 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 bag added} other{{count} bags added}}'**
   String confirmQtyBagsLabel(int count);
 
-  /// No description provided for @confirmQtyAddBag.
+  /// No description provided for @confirmQtyNoBagTitle.
   ///
   /// In en, this message translates to:
-  /// **'Add a shopping bag'**
-  String get confirmQtyAddBag;
+  /// **'No bag added yet'**
+  String get confirmQtyNoBagTitle;
+
+  /// No description provided for @confirmQtyNoBagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Need one? Tap here to add a shopping bag'**
+  String get confirmQtyNoBagHint;
+
+  /// No description provided for @confirmQtyAddBagAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get confirmQtyAddBagAction;
 
   /// No description provided for @confirmQtyConfirm.
   ///
@@ -486,6 +510,12 @@ abstract class AppLocalizations {
   /// **'Select payment methods'**
   String get paymentSelectMethods;
 
+  /// Checkout: under the choose-payment title, tells the shopper they can pay with more than one method.
+  ///
+  /// In en, this message translates to:
+  /// **'You can split the bill and pay with more than one payment method.'**
+  String get paymentSplitHint;
+
   /// No description provided for @paymentMethodCreditCard.
   ///
   /// In en, this message translates to:
@@ -498,18 +528,6 @@ abstract class AppLocalizations {
   /// **'Gift card'**
   String get paymentMethodGiftCard;
 
-  /// No description provided for @paymentMethodCardHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap or insert'**
-  String get paymentMethodCardHint;
-
-  /// No description provided for @paymentMethodGiftCardSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Redeem a gift card or voucher'**
-  String get paymentMethodGiftCardSubtitle;
-
   /// No description provided for @giftCardSoonTitle.
   ///
   /// In en, this message translates to:
@@ -519,7 +537,7 @@ abstract class AppLocalizations {
   /// No description provided for @giftCardSoonBody.
   ///
   /// In en, this message translates to:
-  /// **'Paying with this gift card at the kiosk is coming soon. You haven\'t been charged — please pay by credit card or ask a staff member for help.'**
+  /// **'Paying with this gift card at the kiosk is coming soon.'**
   String get giftCardSoonBody;
 
   /// No description provided for @giftCardSoonDismiss.
@@ -636,12 +654,6 @@ abstract class AppLocalizations {
   /// **'Your card was approved.'**
   String get paymentApprovedBody;
 
-  /// No description provided for @paymentSuccessReceiptPrompt.
-  ///
-  /// In en, this message translates to:
-  /// **'Your payment has been approved.'**
-  String get paymentSuccessReceiptPrompt;
-
   /// No description provided for @receiptSectionTitle.
   ///
   /// In en, this message translates to:
@@ -699,7 +711,7 @@ abstract class AppLocalizations {
   /// No description provided for @exchangeSlipYes.
   ///
   /// In en, this message translates to:
-  /// **'Include an exchange slip'**
+  /// **'Select to add an exchange slip'**
   String get exchangeSlipYes;
 
   /// No description provided for @exchangeSlipNo.
@@ -1200,12 +1212,6 @@ abstract class AppLocalizations {
   /// **'After'**
   String get restoreTagsAfter;
 
-  /// No description provided for @receiptAutoContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Continuing without a receipt in {seconds} s'**
-  String receiptAutoContinue(int seconds);
-
   /// No description provided for @thankYouTitle.
   ///
   /// In en, this message translates to:
@@ -1391,6 +1397,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Printer Setup'**
   String get menuPrinterSettings;
+
+  /// No description provided for @menuPaymentTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Terminal'**
+  String get menuPaymentTerminal;
 
   /// No description provided for @printerStatusReady.
   ///
@@ -1953,7 +1965,7 @@ abstract class AppLocalizations {
   /// No description provided for @memberInputPlaceholder.
   ///
   /// In en, this message translates to:
-  /// **'Phone or member ID'**
+  /// **'Phone number'**
   String get memberInputPlaceholder;
 
   /// No description provided for @memberSkip.
@@ -2327,6 +2339,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receipt printer connection'**
   String get menuPrinterSettingsHint;
+
+  /// No description provided for @menuPaymentTerminalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Card terminal pairing and status'**
+  String get menuPaymentTerminalHint;
 
   /// No description provided for @menuPreferencesHint.
   ///

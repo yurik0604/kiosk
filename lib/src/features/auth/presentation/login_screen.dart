@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../data/auth_controller.dart';
 import '../domain/auth_state.dart';
+import '../../../core/widgets/button_label.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -39,7 +40,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // which gates on kiosk readiness: it routes to home only once the kiosk
     // resolves, to the kiosk-not-defined screen on failure, and keeps us here
     // on an auth error. No manual navigation needed.
-    await ref.read(authControllerProvider.notifier).login(
+    await ref
+        .read(authControllerProvider.notifier)
+        .login(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
@@ -111,12 +114,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Text(
                             l10n.loginSubtitle,
                             textAlign: TextAlign.center,
-                            style:
-                                Theme.of(context).textTheme.titleLarge?.copyWith(
-                                      color: scheme.secondary,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: 2,
-                                    ),
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: scheme.secondary,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: 2,
+                                ),
                           ),
                           const SizedBox(height: KioskTokens.spaceXL),
                           _EmailField(
@@ -125,8 +128,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             label: l10n.loginEmail,
                             requiredError: l10n.loginEmailRequired,
                             enabled: !isLoading,
-                            onSubmitted: (_) =>
-                                _passwordFocus.requestFocus(),
+                            onSubmitted: (_) => _passwordFocus.requestFocus(),
                           ),
                           const SizedBox(height: KioskTokens.spaceM),
                           _PasswordField(
@@ -162,13 +164,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         strokeWidth: 3,
                                         valueColor:
                                             AlwaysStoppedAnimation<Color>(
-                                          scheme.onPrimary,
-                                        ),
+                                              scheme.onPrimary,
+                                            ),
                                       ),
                                     )
                                   : FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: Text(
+                                      child: ButtonLabel(
                                         l10n.loginSignIn,
                                         style: Theme.of(context)
                                             .textTheme
@@ -241,8 +243,10 @@ class _EmailField extends StatelessWidget {
             padding: EdgeInsetsDirectional.only(start: 16, end: 8),
             child: Icon(Icons.alternate_email_rounded, size: 28),
           ),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 56, minHeight: 56),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 56,
+            minHeight: 56,
+          ),
           filled: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 20,
@@ -307,14 +311,14 @@ class _PasswordField extends StatelessWidget {
             padding: EdgeInsetsDirectional.only(start: 16, end: 8),
             child: Icon(Icons.lock_rounded, size: 28),
           ),
-          prefixIconConstraints:
-              const BoxConstraints(minWidth: 56, minHeight: 56),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 56,
+            minHeight: 56,
+          ),
           suffixIcon: IconButton(
             iconSize: 28,
             icon: Icon(
-              visible
-                  ? Icons.visibility_rounded
-                  : Icons.visibility_off_rounded,
+              visible ? Icons.visibility_rounded : Icons.visibility_off_rounded,
             ),
             onPressed: onToggleVisibility,
           ),

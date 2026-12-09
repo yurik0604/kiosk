@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
+import 'button_label.dart';
 
 /// Shows the "sign out" confirmation and returns `true` when the user confirms,
 /// or `false`/`null` when they cancel or dismiss the dialog.
@@ -84,9 +85,9 @@ class _LogoutConfirmDialog extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(false),
                 style: FilledButton.styleFrom(foregroundColor: Colors.white),
-                child: Text(
+                child: ButtonLabel(
                   l10n.cancel.toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
@@ -103,9 +104,9 @@ class _LogoutConfirmDialog extends StatelessWidget {
                   foregroundColor: scheme.error,
                   side: BorderSide(color: scheme.error, width: 2),
                 ),
-                child: Text(
+                child: ButtonLabel(
                   l10n.logoutConfirm.toUpperCase(),
-                  style: theme.textTheme.headlineSmall?.copyWith(
+                  style: TextStyle(
                     color: scheme.error,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,

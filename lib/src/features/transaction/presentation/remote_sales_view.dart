@@ -7,6 +7,7 @@ import '../../erp/domain/erp_sync_status.dart';
 import '../data/remote_sales_controller.dart';
 import '../domain/remote_sale.dart';
 import 'remote_sale_detail_screen.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// The Transactions screen's online list: this kiosk's sales as the backend
 /// holds them, newest first, loaded page by page as the list scrolls.
@@ -47,7 +48,7 @@ class _RemoteSalesViewState extends ConsumerState<RemoteSalesView> {
         action: FilledButton.icon(
           onPressed: controller.refresh,
           icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Retry'),
+          label: const ButtonLabel('Retry'),
         ),
       );
     }

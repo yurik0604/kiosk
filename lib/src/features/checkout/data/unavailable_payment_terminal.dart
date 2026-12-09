@@ -17,6 +17,12 @@ class UnavailablePaymentTerminal implements PaymentTerminal {
   TerminalCapabilities get capabilities => TerminalCapabilities.none;
 
   @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> dispose() => cancel();
+
+  @override
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,

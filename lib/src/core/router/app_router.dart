@@ -13,6 +13,7 @@ import '../../features/kiosk/data/kiosk_controller.dart';
 import '../../features/kiosk/domain/kiosk_state.dart';
 import '../../features/kiosk/presentation/kiosk_not_defined_screen.dart';
 import '../../features/preferences/presentation/preferences_settings_screen.dart';
+import '../../features/checkout/presentation/payment_terminal_settings_screen.dart';
 import '../../features/printer/presentation/printer_settings_screen.dart';
 import '../../features/rfid/presentation/reader_settings_screen.dart';
 import '../../features/session/presentation/session_screen.dart';
@@ -34,6 +35,7 @@ abstract class AppRoutes {
   static const restoreTags = '/admin/restore-tags';
   static const deactivateTags = '/admin/deactivate-tags';
   static const printerSettings = '/admin/printer';
+  static const paymentTerminalSettings = '/admin/payment-terminal';
   static const preferences = '/admin/preferences';
   static const transactions = '/admin/transactions';
 }
@@ -126,14 +128,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.deactivateTags,
-        pageBuilder: (_, st) => _slide(
-          st,
-          const TagRestoreScreen(mode: TagMarkMode.deactivate),
-        ),
+        pageBuilder: (_, st) =>
+            _slide(st, const TagRestoreScreen(mode: TagMarkMode.deactivate)),
       ),
       GoRoute(
         path: AppRoutes.printerSettings,
         pageBuilder: (_, st) => _slide(st, const PrinterSettingsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.paymentTerminalSettings,
+        pageBuilder: (_, st) =>
+            _slide(st, const PaymentTerminalSettingsScreen()),
       ),
       GoRoute(
         path: AppRoutes.preferences,

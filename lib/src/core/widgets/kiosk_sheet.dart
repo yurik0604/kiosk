@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'button_label.dart';
 
 /// How long a [showKioskSheet] sheet takes to slide up into place.
 const Duration _openDuration = Duration(milliseconds: 220);
@@ -100,7 +101,7 @@ class KioskSheetFrame extends StatelessWidget {
               color: scheme.surface,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(closeLabel),
+                child: ButtonLabel(closeLabel),
               ),
             ),
           ],

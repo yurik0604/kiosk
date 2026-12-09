@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kiosk/src/features/checkout/presentation/thank_you_dialog.dart';
+import 'package:kiosk/src/features/checkout/presentation/thank_you_stage.dart';
 import 'package:kiosk/src/l10n/generated/app_localizations.dart';
 
-Future<void> _open(WidgetTester tester, {required bool showTakeItems}) async {
+Future<void> _show(
+  WidgetTester tester, {
+  bool showTakeItems = true,
+  VoidCallback? onFinish,
+  Duration autoClose = const Duration(seconds: 10),
+}) async {
   tester.view.physicalSize = const Size(1080, 1920);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -11,21 +16,17 @@ Future<void> _open(WidgetTester tester, {required bool showTakeItems}) async {
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            onPressed: () => showThankYouDialog(
-              context: context,
-              showTakeItems: showTakeItems,
-            ),
-            child: const Text('open'),
+      home: Scaffold(
+        body: Center(
+          child: ThankYouStage(
+            showTakeItems: showTakeItems,
+            autoClose: autoClose,
+            onFinish: onFinish ?? () {},
           ),
         ),
       ),
     ),
   );
-  await tester.tap(find.text('open'));
-  await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -35,7 +36,7 @@ void main() {
   testWidgets('tells the shopper to take the items from the basket', (
     tester,
   ) async {
-    await _open(tester, showTakeItems: true);
+    await _show(tester);
     expect(find.text('Thank you!'), findsOneWidget);
     expect(find.text(takeItems), findsOneWidget);
   });
@@ -43,8 +44,24 @@ void main() {
   testWidgets('after a detach the items are already out: no basket message', (
     tester,
   ) async {
-    await _open(tester, showTakeItems: false);
+    await _show(tester, showTakeItems: false);
     expect(find.text('Thank you!'), findsOneWidget);
     expect(find.text(takeItems), findsNothing);
+  });
+
+  testWidgets('finishes on the button, or on its own after the countdown', (
+    tester,
+  ) async {
+    var finished = 0;
+    await _show(
+      tester,
+      autoClose: const Duration(seconds: 3),
+      onFinish: () => finished++,
+    );
+    await tester.tap(find.byType(FilledButton));
+    expect(finished, 1);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(finished, 2);
   });
 }

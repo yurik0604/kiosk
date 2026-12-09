@@ -76,5 +76,8 @@ flutter:
   assets:
     - assets/images/
     - assets/images/payment/
+    # Synqpay Root CA (docs.synqpay.com/api/transport/certificate): the payment
+    # terminal's TLS certificate chains to it.
+    - assets/certs/synqpay_root_ca.pem
     - .env.local
     - .env.prod

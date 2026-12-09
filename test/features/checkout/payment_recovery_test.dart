@@ -57,6 +57,12 @@ class FakeTerminal implements PaymentTerminal {
   }
 
   @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
   Future<void> cancel() async {}
 
   @override

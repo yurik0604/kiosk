@@ -42,8 +42,10 @@ final _forbiddenCardKey = RegExp(
   caseSensitive: false,
 );
 
-/// A run of 13–19 digits looks like a full card number.
-final _fullPanLike = RegExp(r'\d{13,19}');
+/// A run of 13–19 digits, not part of a longer number, looks like a full card
+/// number (as the backend's `pos/card_approval.py` checks it). Longer ids —
+/// Shva's 23-digit transaction UID — are not card numbers.
+final _fullPanLike = RegExp(r'(?<!\d)\d{13,19}(?!\d)');
 
 /// Runs the PaymentTerminal contract against [create] (a fresh terminal per
 /// test).

@@ -105,7 +105,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get totalToPay => 'Итого к оплате';
 
   @override
-  String get piecesSuffix => 'шт.';
+  String checkoutItemsInBag(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'товара в корзине',
+      many: 'товаров в корзине',
+      few: 'товара в корзине',
+      one: 'товар в корзине',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get checkoutItemsShow => 'Показать товары';
+
+  @override
+  String get checkoutItemsHide => 'Скрыть';
 
   @override
   String get subtotal => 'Без скидки';
@@ -164,7 +180,14 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyAddBag => 'Добавить пакет';
+  String get confirmQtyNoBagTitle => 'Пакет ещё не добавлен';
+
+  @override
+  String get confirmQtyNoBagHint =>
+      'Нужен пакет? Нажмите здесь, чтобы добавить';
+
+  @override
+  String get confirmQtyAddBagAction => 'Добавить';
 
   @override
   String get confirmQtyConfirm => 'Подтвердить и оплатить';
@@ -244,17 +267,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentSelectMethods => 'Выберите способы оплаты';
 
   @override
+  String get paymentSplitHint =>
+      'Счёт можно разделить и оплатить несколькими способами.';
+
+  @override
   String get paymentMethodCreditCard => 'Кредитная карта';
 
   @override
   String get paymentMethodGiftCard => 'Подарочная карта';
-
-  @override
-  String get paymentMethodCardHint => 'бесконтактно или чип';
-
-  @override
-  String get paymentMethodGiftCardSubtitle =>
-      'Погасить подарочную карту или ваучер';
 
   @override
   String giftCardSoonTitle(String brand) {
@@ -263,7 +283,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get giftCardSoonBody =>
-      'Оплата этой подарочной картой в киоске скоро появится. Деньги не списаны — оплатите кредитной картой или обратитесь к сотруднику.';
+      'Оплата этой подарочной картой в киоске скоро появится.';
 
   @override
   String get giftCardSoonDismiss => 'Понятно';
@@ -331,9 +351,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentApprovedBody => 'Карта подтверждена.';
 
   @override
-  String get paymentSuccessReceiptPrompt => 'Платёж подтверждён.';
-
-  @override
   String get receiptSectionTitle => 'Как вы хотите получить чек?';
 
   @override
@@ -363,7 +380,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get exchangeSlipSectionLabel => 'Включить';
 
   @override
-  String get exchangeSlipYes => 'Включить чек обмена';
+  String get exchangeSlipYes => 'Отметьте, чтобы добавить чек обмена';
 
   @override
   String get exchangeSlipNo => 'Нет, спасибо';
@@ -668,11 +685,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get restoreTagsAfter => 'После';
 
   @override
-  String receiptAutoContinue(int seconds) {
-    return 'Продолжаем без чека через $seconds с';
-  }
-
-  @override
   String get thankYouTitle => 'Спасибо!';
 
   @override
@@ -790,6 +802,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get menuPrinterSettings => 'Настройка принтера';
+
+  @override
+  String get menuPaymentTerminal => 'Платёжный терминал';
 
   @override
   String get printerStatusReady => 'Принтер готов';
@@ -1093,7 +1108,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Введите номер телефона или номер участника, чтобы воспользоваться привилегиями — или пропустите и продолжите как гость.';
 
   @override
-  String get memberInputPlaceholder => 'Телефон или номер участника';
+  String get memberInputPlaceholder => 'Номер телефона';
 
   @override
   String get memberSkip => 'Пропустить';
@@ -1306,6 +1321,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get menuPrinterSettingsHint => 'Подключение чекового принтера';
+
+  @override
+  String get menuPaymentTerminalHint => 'Сопряжение и состояние терминала';
 
   @override
   String get menuPreferencesHint => 'Язык и оформление';

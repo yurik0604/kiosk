@@ -16,6 +16,7 @@ import '../domain/transaction_enums.dart';
 import '../domain/txn_record.dart';
 import 'remote_sales_view.dart';
 import 'transaction_detail_screen.dart';
+import '../../../core/widgets/button_label.dart';
 
 /// Staff browser for the kiosk's sales: one list, from wherever the sales are.
 ///
@@ -155,7 +156,8 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
         : heldOnKiosk > 0
         ? _Notice(
             icon: Icons.cloud_upload_outlined,
-            text: '$heldOnKiosk saved on this kiosk only — not sent yet, or '
+            text:
+                '$heldOnKiosk saved on this kiosk only — not sent yet, or '
                 'payment attempts.',
             actionLabel: 'Show',
             onAction: () => setState(() => _showKioskRecords = true),
@@ -181,10 +183,7 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
                     controller: _searchController,
                     onClear: _clearSearch,
                   ),
-                  if (notice != null) ...[
-                    const SizedBox(height: 12),
-                    notice,
-                  ],
+                  if (notice != null) ...[const SizedBox(height: 12), notice],
                 ],
               ),
             ),
@@ -245,7 +244,7 @@ class _Notice extends StatelessWidget {
               ),
             ),
             if (actionLabel != null && onAction != null)
-              TextButton(onPressed: onAction, child: Text(actionLabel!)),
+              TextButton(onPressed: onAction, child: ButtonLabel(actionLabel!)),
           ],
         ),
       ),
@@ -433,7 +432,7 @@ class _ErrorState extends StatelessWidget {
             FilledButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
+              label: const ButtonLabel('Retry'),
             ),
           ],
         ),

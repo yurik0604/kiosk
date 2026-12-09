@@ -19,6 +19,8 @@ import '../erp/data/erp_catalog_source.dart';
 import '../erp/data/erp_providers.dart';
 import '../session/data/session_controller.dart';
 import '../session/domain/cart_item.dart';
+import '../session/presentation/product_card.dart';
+import 'data/card_brands_provider.dart';
 import 'data/deactivation_controller.dart';
 import 'data/gift_card_programs_provider.dart';
 import 'data/payment_controller.dart';
@@ -33,7 +35,7 @@ import 'presentation/gift_card_soon_dialog.dart';
 import 'presentation/keep_items_dialog.dart';
 import 'presentation/payment_logo.dart';
 import 'presentation/payment_process_dialog.dart';
-import 'presentation/thank_you_dialog.dart';
+import '../../core/widgets/button_label.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -98,7 +100,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       if (cardOffered) const _CardOption(),
       for (final program in giftCards) _GiftCardOption(program),
     ];
-    final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     // Same symbol-first, always-LTR money format as the cart (₪1,115.00).
     final fmt = CurrencyFormat.of(
@@ -134,13 +135,89 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         onTimeout: _onIdleTimeout,
         child: Scaffold(
           body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(KioskTokens.spaceL),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            bottom: false,
+            // As in the cart: the screen's content on top, and the bag with
+            // the totals and the actions in a panel docked at the bottom. The
+            // panel opens upward onto the list of items, up to most of the
+            // screen; the payment methods scroll under it rather than being
+            // squeezed.
+            child: LayoutBuilder(
+              builder: (context, constraints) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Header(l10n: l10n),
-                  const SizedBox(height: KioskTokens.spaceL),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      KioskTokens.spaceL,
+                      KioskTokens.spaceL,
+                      KioskTokens.spaceL,
+                      KioskTokens.spaceM,
+                    ),
+                    child: _Header(l10n: l10n),
+                  ),
+                  Expanded(
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            KioskTokens.spaceL,
+                            KioskTokens.spaceS,
+                            KioskTokens.spaceL,
+                            KioskTokens.spaceL,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: _ChooseMethodHeading(
+                              l10n: l10n,
+                              // Splitting needs a second method to pay the
+                              // rest with.
+                              showSplitHint: cardOffered && options.length > 1,
+                            ),
+                          ),
+                        ),
+                        // Without the card there is nothing to pay with yet.
+                        if (!cardOffered)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _PaymentUnavailable(l10n: l10n),
+                          )
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              KioskTokens.spaceL,
+                              0,
+                              KioskTokens.spaceL,
+                              KioskTokens.spaceM,
+                            ),
+                            sliver: SliverGrid.builder(
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    // Up to three methods per row; with fewer,
+                                    // each card is wider and its content grows
+                                    // with it.
+                                    crossAxisCount: options.length.clamp(2, 3),
+                                    mainAxisSpacing: KioskTokens.spaceM,
+                                    crossAxisSpacing: KioskTokens.spaceM,
+                                    childAspectRatio: 1.05,
+                                  ),
+                              itemCount: options.length,
+                              itemBuilder: (_, index) {
+                                final option = options[index];
+                                return _PaymentMethodTile(
+                                  option: option,
+                                  amount: switch (option) {
+                                    _CardOption() => payment.amountFor(
+                                      PaymentMethod.creditCard,
+                                    ),
+                                    _GiftCardOption() => 0,
+                                  },
+                                  total: session.total,
+                                  l10n: l10n,
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                   _TotalsCard(
                     total: session.total,
                     subtotal: session.subtotalBeforeMemberDiscount,
@@ -150,57 +227,93 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     items: session.items,
                     itemCount: session.itemCount,
                     fmt: fmt,
-                  ),
-                  const SizedBox(height: KioskTokens.spaceXXL),
-                  Text(
-                    l10n.paymentSelectMethods,
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface.withValues(alpha: 0.72),
+                    // Up to 90% of the screen, always leaving the header.
+                    maxHeight: math.min(
+                      constraints.maxHeight * 0.9,
+                      constraints.maxHeight - _headerReserve,
                     ),
+                    actions: _Footer(l10n: l10n),
                   ),
-                  const SizedBox(height: KioskTokens.spaceM),
-                  Expanded(
-                    // Without the card there is nothing to pay with yet.
-                    child: !cardOffered
-                        ? _PaymentUnavailable(l10n: l10n)
-                        : GridView.builder(
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  // Up to three methods per row; with fewer,
-                                  // each card is wider and its content grows
-                                  // with it.
-                                  crossAxisCount: options.length.clamp(2, 3),
-                                  mainAxisSpacing: KioskTokens.spaceM,
-                                  crossAxisSpacing: KioskTokens.spaceM,
-                                  childAspectRatio: 1.05,
-                                ),
-                            itemCount: options.length,
-                            itemBuilder: (_, index) {
-                              final option = options[index];
-                              return _PaymentMethodTile(
-                                option: option,
-                                amount: switch (option) {
-                                  _CardOption() => payment.amountFor(
-                                    PaymentMethod.creditCard,
-                                  ),
-                                  _GiftCardOption() => 0,
-                                },
-                                total: session.total,
-                                fmt: fmt,
-                                l10n: l10n,
-                              );
-                            },
-                          ),
-                  ),
-                  const SizedBox(height: KioskTokens.spaceM),
-                  _Footer(l10n: l10n),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Height kept for the header (with its padding) above the open panel.
+  static const double _headerReserve = 112;
+}
+
+/// The screen's call to action: a bold "choose how to pay" title, and — when
+/// there is more than one method — a note that the bill can be split.
+class _ChooseMethodHeading extends StatelessWidget {
+  const _ChooseMethodHeading({required this.l10n, required this.showSplitHint});
+  final AppLocalizations l10n;
+  final bool showSplitHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 44,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(width: KioskTokens.spaceS),
+            Expanded(
+              child: Text(
+                l10n.paymentSelectMethods,
+                style: theme.textTheme.displaySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                  letterSpacing: -0.5,
+                  height: 1.1,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (showSplitHint) ...[
+          const SizedBox(height: 12),
+          // A quiet subtitle, lined up with the title's text (past the bar).
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: 8 + KioskTokens.spaceS,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 26,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.paymentSplitHint,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w400,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -232,7 +345,11 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _TotalsCard extends StatelessWidget {
+/// The panel docked at the bottom of the payment screen, styled like the
+/// cart's footer: the bag (item count and thumbnails), the totals, and the
+/// screen's [actions]. Tapping the bag row opens the panel upward, accordion
+/// style, onto the list of items (read-only); tapping it again closes it.
+class _TotalsCard extends StatefulWidget {
   const _TotalsCard({
     required this.total,
     required this.subtotal,
@@ -242,6 +359,8 @@ class _TotalsCard extends StatelessWidget {
     required this.items,
     required this.itemCount,
     required this.fmt,
+    required this.maxHeight,
+    required this.actions,
   });
 
   final double total;
@@ -258,10 +377,62 @@ class _TotalsCard extends StatelessWidget {
   final int itemCount;
   final CurrencyFormat fmt;
 
-  static const int _maxThumbs = 4;
+  /// The tallest the panel may grow (with the list of items open); the list
+  /// scrolls only when its items don't fit in it.
+  final double maxHeight;
+
+  /// The buttons at the bottom of the panel.
+  final Widget actions;
+
+  @override
+  State<_TotalsCard> createState() => _TotalsCardState();
+}
+
+class _TotalsCardState extends State<_TotalsCard>
+    with SingleTickerProviderStateMixin {
+  /// Opens and closes the list of items. A size transition over the list laid
+  /// out once (rather than animating the panel's size around a list rebuilt
+  /// and re-laid out every frame) keeps it smooth, and the items stay in view
+  /// while the panel closes over them.
+  late final AnimationController _expand = AnimationController(
+    vsync: this,
+    duration: KioskTokens.motionMedium,
+  );
+  late final Animation<double> _reveal = CurvedAnimation(
+    parent: _expand,
+    curve: Curves.easeInOutCubic,
+  );
+
+  /// Where the panel is heading: open, or closed.
+  bool _expanded = false;
+
+  void _setExpanded(bool expanded) {
+    if (expanded == _expanded) return;
+    setState(() => _expanded = expanded);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _expand.value = expanded ? 1 : 0;
+    } else if (expanded) {
+      _expand.forward();
+    } else {
+      _expand.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _expand.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final total = widget.total;
+    final subtotal = widget.subtotal;
+    final discountPct = widget.discountPct;
+    final allocated = widget.allocated;
+    final remaining = widget.remaining;
+    final items = widget.items;
+    final fmt = widget.fmt;
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final progress = total <= 0 ? 0.0 : (allocated / total).clamp(0.0, 1.0);
@@ -275,27 +446,104 @@ class _TotalsCard extends StatelessWidget {
     final divider = scheme.outlineVariant;
 
     return Container(
-      padding: const EdgeInsets.all(KioskTokens.spaceXL),
+      constraints: BoxConstraints(maxHeight: widget.maxHeight),
+      padding: EdgeInsets.fromLTRB(
+        KioskTokens.spaceL,
+        widget.items.isEmpty ? KioskTokens.spaceM : 12,
+        KioskTokens.spaceL,
+        // Clear the system navigation bar.
+        KioskTokens.spaceL + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(KioskTokens.radiusLarge),
+        ),
         boxShadow: [
           BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.06),
-            blurRadius: 1,
-            offset: const Offset(0, 1),
+            color: Colors.black.withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, -8),
           ),
           BoxShadow(
-            color: scheme.primary.withValues(alpha: 0.14),
-            blurRadius: 28,
-            spreadRadius: -6,
-            offset: const Offset(0, 18),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 8,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (items.isNotEmpty) ...[
+            // A grab handle and the bag row: tap, or swipe up / down, to open
+            // or close the list of items.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity.abs() < 200 || (velocity < 0) == _expanded) {
+                  return;
+                }
+                HapticFeedback.selectionClick();
+                _setExpanded(velocity < 0);
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: _ExpandTab(
+                      expanded: _expanded,
+                      onTap: () => _setExpanded(!_expanded),
+                    ),
+                  ),
+                  const SizedBox(height: KioskTokens.spaceXS),
+                  _CartPreview(
+                    items: items,
+                    itemCount: widget.itemCount,
+                    onCard: onCard,
+                    muted: muted,
+                    expanded: _expanded,
+                    onTap: () => _setExpanded(!_expanded),
+                  ),
+                ],
+              ),
+            ),
+            // The list of items, opening between the bag row and the totals:
+            // as tall as its items, up to the room the panel has. Built only
+            // while open or moving.
+            Flexible(
+              child: AnimatedBuilder(
+                animation: _expand,
+                builder: (context, list) => _expand.isDismissed
+                    ? const SizedBox(width: double.infinity)
+                    : SizeTransition(
+                        sizeFactor: _reveal,
+                        alignment: Alignment.topCenter,
+                        child: list,
+                      ),
+                child: RepaintBoundary(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: KioskTokens.spaceS,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: KioskTokens.spaceS),
+                    itemBuilder: (_, index) => ProductCard(
+                      key: ValueKey(items[index].lineId),
+                      item: items[index],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: KioskTokens.spaceS),
+            Container(height: 1, color: divider),
+            const SizedBox(height: KioskTokens.spaceM),
+          ],
           // Receipt layout, border to border: with a member discount, the
           // original price and the discount as small labelled lines; then the
           // "Total to pay" title and the big final price on one row. Labels
@@ -351,18 +599,6 @@ class _TotalsCard extends StatelessWidget {
               ),
             ],
           ),
-          if (items.isNotEmpty) ...[
-            const SizedBox(height: KioskTokens.spaceL),
-            Container(height: 1, color: divider),
-            const SizedBox(height: KioskTokens.spaceM),
-            _CartPreview(
-              items: items,
-              itemCount: itemCount,
-              maxThumbs: _maxThumbs,
-              onCard: onCard,
-              muted: muted,
-            ),
-          ],
           if (hasAllocation) ...[
             const SizedBox(height: KioskTokens.spaceL),
             Container(height: 1, color: divider),
@@ -433,6 +669,8 @@ class _TotalsCard extends StatelessWidget {
               ),
             ),
           ],
+          const SizedBox(height: KioskTokens.spaceM),
+          widget.actions,
         ],
       ),
     );
@@ -491,31 +729,40 @@ class _CartPreview extends StatelessWidget {
   const _CartPreview({
     required this.items,
     required this.itemCount,
-    required this.maxThumbs,
     required this.onCard,
     required this.muted,
+    required this.expanded,
+    required this.onTap,
   });
 
   final List<CartItem> items;
   final int itemCount;
-  final int maxThumbs;
   final Color onCard;
   final Color muted;
 
+  /// Whether the list of items is open.
+  final bool expanded;
+
+  /// Opens / closes the list of items.
+  final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) {
-    final shown = items.take(maxThumbs).toList();
-    final overflow = items.length - shown.length;
+    final l10n = AppLocalizations.of(context);
+    final toggleLabel = expanded
+        ? l10n.checkoutItemsHide
+        : l10n.checkoutItemsShow;
+    final scheme = Theme.of(context).colorScheme;
     const thumbSize = 56.0;
     const overlap = 14.0;
-    final stackWidth =
-        thumbSize +
-        (shown.length - 1).clamp(0, maxThumbs) * (thumbSize - overlap);
+    const step = thumbSize - overlap;
 
-    return Row(
+    // The whole row opens the list of items.
+    final row = Row(
       children: [
-        // The item count at the start border: the number, big, with a small
-        // "pcs" suffix on the same baseline.
+        // The item count at the start border: the number, in the total
+        // amount's font and a step bolder, then "items in the basket" on the
+        // same baseline.
         Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -524,18 +771,20 @@ class _CartPreview extends StatelessWidget {
             Text(
               '$itemCount',
               maxLines: 1,
-              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                color: onCard,
-                fontWeight: FontWeight.w800,
+              // The total amount's style (see [_TotalsCard]), heavier.
+              style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                // Softened, so it doesn't compete with the total amount.
+                color: onCard.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w900,
                 height: 1.0,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(width: KioskTokens.spaceXS),
             Text(
-              AppLocalizations.of(context).piecesSuffix,
+              l10n.checkoutItemsInBag(itemCount),
               maxLines: 1,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: muted,
                 fontWeight: FontWeight.w600,
               ),
@@ -543,56 +792,131 @@ class _CartPreview extends StatelessWidget {
           ],
         ),
         const SizedBox(width: KioskTokens.spaceM),
-        // The thumbnails take the remaining room, pushed to the end border.
+        // The thumbnails fill the remaining room, pushed to the end border:
+        // as many as fit, the last slot a "+N" when some don't.
         Expanded(
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: SizedBox(
-              width: stackWidth + (overflow > 0 ? thumbSize - overlap : 0),
-              height: thumbSize,
-              child: Stack(
-                children: [
-                  for (var i = 0; i < shown.length; i++)
-                    PositionedDirectional(
-                      start: i * (thumbSize - overlap),
-                      child: _Thumb(item: shown[i], size: thumbSize),
-                    ),
-                  if (overflow > 0)
-                    PositionedDirectional(
-                      start: shown.length * (thumbSize - overlap),
-                      child: Container(
-                        width: thumbSize,
-                        height: thumbSize,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.10),
-                          border: Border.all(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHigh,
-                            width: 2,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final fit = constraints.maxWidth < thumbSize
+                  ? 0
+                  : ((constraints.maxWidth - thumbSize) / step).floor() + 1;
+              final shownCount = items.length <= fit
+                  ? items.length
+                  : (fit - 1).clamp(0, items.length);
+              final overflow = items.length - shownCount;
+              final slots = shownCount + (overflow > 0 ? 1 : 0);
+              if (slots == 0) return const SizedBox.shrink();
+              return Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: SizedBox(
+                  width: thumbSize + (slots - 1) * step,
+                  height: thumbSize,
+                  child: Stack(
+                    children: [
+                      for (var i = 0; i < shownCount; i++)
+                        PositionedDirectional(
+                          start: i * step,
+                          child: _Thumb(item: items[i], size: thumbSize),
+                        ),
+                      if (overflow > 0)
+                        PositionedDirectional(
+                          start: shownCount * step,
+                          child: Container(
+                            width: thumbSize,
+                            height: thumbSize,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: scheme.primary.withValues(alpha: 0.10),
+                              border: Border.all(
+                                color: scheme.surfaceContainerHigh,
+                                width: 2,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '+$overflow',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                  ),
+                            ),
                           ),
                         ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          '+$overflow',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
-                              ),
-                        ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: toggleLabel,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceXS),
+            child: row,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The tab at the top-center of the bottom panel that opens it: an arrow
+/// pointing up (the panel opens upward), flipping once open.
+class _ExpandTab extends StatelessWidget {
+  const _ExpandTab({required this.expanded, required this.onTap});
+
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      label: expanded ? l10n.checkoutItemsHide : l10n.checkoutItemsShow,
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.primary.withValues(alpha: expanded ? 0.16 : 0.10),
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: SizedBox(
+            width: 88,
+            height: 32,
+            child: AnimatedRotation(
+              turns: expanded ? 0.5 : 0,
+              duration: KioskTokens.motionMedium,
+              curve: Curves.easeInOutCubic,
+              child: Icon(
+                Icons.keyboard_arrow_up_rounded,
+                size: 32,
+                color: scheme.primary,
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -658,25 +982,24 @@ class _PaymentMethodTile extends ConsumerWidget {
     required this.option,
     required this.amount,
     required this.total,
-    required this.fmt,
     required this.l10n,
   });
 
   final _PaymentOption option;
   final double amount;
   final double total;
-  final CurrencyFormat fmt;
   final AppLocalizations l10n;
-
-  static const double _subtitleLineHeight = 1.3;
 
   /// Content sizes as a share of the card's width, so the card's content
   /// follows the card: bigger when two cards share a row, smaller with three,
   /// and proportional to the screen either way. Clamped so text stays readable
   /// on a narrow card and doesn't balloon on a wide one.
   static double _iconSizeFor(double w) => (w * 0.30).clamp(56.0, 160.0);
-  static double _titleSizeFor(double w) => (w * 0.085).clamp(16.0, 44.0);
-  static double _subtitleSizeFor(double w) => (w * 0.048).clamp(13.0, 22.0);
+  static double _titleSizeFor(double w) => (w * 0.062).clamp(15.0, 32.0);
+
+  /// Where the logo sits in the space above the name: a little above that
+  /// space's centre, leaving clear room between the logo and the name.
+  static const Alignment _logoAlignment = Alignment(0, -0.2);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -691,11 +1014,11 @@ class _PaymentMethodTile extends ConsumerWidget {
     // Every card's logo area has the same size, so titles line up.
     final logoWidth = width * 0.72;
     final logoHeight = _iconSizeFor(width) * 1.15;
-    final subtitleFontSize = _subtitleSizeFor(width);
+    // The card brands are several small logos sharing that area, so they get
+    // a larger one to read as well as a single gift-card logo.
+    final brandsWidth = width * 0.86;
+    final brandsHeight = logoHeight * 1.3;
     final spacing = width * 0.04;
-    // Reserve two subtitle lines so single-line subtitles occupy the same
-    // space and titles stay aligned across cards.
-    final subtitleHeight = subtitleFontSize * _subtitleLineHeight * 2 + 2;
     final isActive = amount > 0.005;
     final canStartPayment = total > 0.005;
 
@@ -707,9 +1030,6 @@ class _PaymentMethodTile extends ConsumerWidget {
     final titleColor = isActive
         ? scheme.onPrimary
         : scheme.onSurface.withValues(alpha: 0.72);
-    final subtitleColor = isActive
-        ? scheme.onPrimary.withValues(alpha: 0.85)
-        : scheme.onSurfaceVariant;
 
     return AnimatedContainer(
       duration: KioskTokens.motionFast,
@@ -760,31 +1080,45 @@ class _PaymentMethodTile extends ConsumerWidget {
                 }
               : null,
           child: Padding(
-            padding: EdgeInsets.all(spacing),
+            padding: EdgeInsets.fromLTRB(
+              spacing,
+              spacing,
+              spacing,
+              spacing * 1.5,
+            ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // The brands the card stands for, so they read from a step
                 // back: the accepted card brands, or the gift card's own logo.
-                switch (option) {
-                  _CardOption() => _CardBrandGrid(
-                    width: logoWidth,
-                    height: logoHeight,
+                // It takes the space above the text, near the card's middle;
+                // scaled down rather than overflowing on a short card.
+                Expanded(
+                  child: Align(
+                    alignment: _logoAlignment,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: switch (option) {
+                        _CardOption() => _CardBrandGrid(
+                          brands: ref.watch(cardBrandsProvider),
+                          width: brandsWidth,
+                          height: brandsHeight,
+                        ),
+                        _GiftCardOption(:final program) => PaymentLogo(
+                          asset: program.logoAsset,
+                          semanticLabel: program.brandName,
+                          width: logoWidth,
+                          height: logoHeight,
+                        ),
+                      },
+                    ),
                   ),
-                  _GiftCardOption(:final program) => PaymentLogo(
-                    asset: program.logoAsset,
-                    semanticLabel: program.brandName,
-                    width: logoWidth,
-                    height: logoHeight,
-                  ),
-                },
-                SizedBox(height: spacing),
+                ),
+                // The name at the bottom of the card.
                 Text(
                   switch (option) {
                     _CardOption() => PaymentMethod.creditCard.label(l10n),
-                    _GiftCardOption(:final program) => program.brandName,
+                    _GiftCardOption() => PaymentMethod.giftCard.label(l10n),
                   },
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -796,28 +1130,6 @@ class _PaymentMethodTile extends ConsumerWidget {
                     fontSize: _titleSizeFor(width),
                   ),
                 ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  height: subtitleHeight,
-                  child: Text(
-                    switch (option) {
-                      _ when isActive => fmt.format(amount),
-                      _CardOption() => PaymentMethod.creditCard.subtitle(l10n),
-                      _GiftCardOption() => l10n.paymentMethodGiftCard,
-                    },
-                    // A money amount stays LTR so RTL can't move its ₪.
-                    textDirection: isActive ? TextDirection.ltr : null,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: subtitleColor,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w400,
-                      fontSize: subtitleFontSize,
-                      height: _subtitleLineHeight,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -827,27 +1139,49 @@ class _PaymentMethodTile extends ConsumerWidget {
   }
 }
 
-/// The accepted card brands' logos as the credit card's main image: a 2×2
-/// grid of white badges filling [width] × [height], each logo contained in its
-/// badge so the wide ones (Isracard) and the square ones (Amex) sit evenly.
+/// The accepted card brands' logos ([brands], as set in the dashboard) as the
+/// credit card's main image: borderless white badges filling [width] ×
+/// [height] — one row for up to three, else two rows (a short last row
+/// centred) — each logo contained in its badge so the wide ones (Isracard) and
+/// the round or square ones (Diners, Amex) sit evenly. With no brand chosen, a
+/// plain card icon.
 class _CardBrandGrid extends StatelessWidget {
-  const _CardBrandGrid({required this.width, required this.height});
+  const _CardBrandGrid({
+    required this.brands,
+    required this.width,
+    required this.height,
+  });
 
+  final List<CardBrand> brands;
   final double width;
   final double height;
 
-  static const int _columns = 2;
+  /// The most logos on a single row.
+  static const int _maxSingleRow = 3;
 
   @override
   Widget build(BuildContext context) {
-    final border = Theme.of(context).colorScheme.outlineVariant;
     final gap = height * 0.08;
-    const brands = CardBrand.values;
-    final rows = (brands.length / _columns).ceil();
-    final badgeWidth = (width - gap * (_columns - 1)) / _columns;
+    if (brands.isEmpty) {
+      return SizedBox(
+        width: width,
+        height: height,
+        child: Icon(
+          Icons.credit_card_rounded,
+          size: height * 0.8,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      );
+    }
+    final columns = brands.length <= _maxSingleRow
+        ? brands.length
+        : (brands.length / 2).ceil();
+    final rows = (brands.length / columns).ceil();
+    final badgeWidth = (width - gap * (columns - 1)) / columns;
     final badgeHeight = (height - gap * (rows - 1)) / rows;
-    final padH = badgeWidth * 0.12;
-    final padV = badgeHeight * 0.2;
+    // Slim margins, so the logos fill most of their badge.
+    final padH = badgeWidth * 0.08;
+    final padV = badgeHeight * 0.13;
 
     Widget badge(CardBrand brand) => Container(
       width: badgeWidth,
@@ -855,8 +1189,9 @@ class _CardBrandGrid extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
       decoration: BoxDecoration(
         color: Colors.white,
+        // No outline: the logos stand on their own (the white keeps them
+        // readable on the selected, coloured card).
         borderRadius: BorderRadius.circular(badgeHeight * 0.2),
-        border: Border.all(color: border),
       ),
       child: PaymentLogo(
         asset: brand.logoAsset,
@@ -877,11 +1212,11 @@ class _CardBrandGrid extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (
-                  var i = row * _columns;
-                  i < math.min((row + 1) * _columns, brands.length);
+                  var i = row * columns;
+                  i < math.min((row + 1) * columns, brands.length);
                   i++
                 ) ...[
-                  if (i > row * _columns) SizedBox(width: gap),
+                  if (i > row * columns) SizedBox(width: gap),
                   badge(brands[i]),
                 ],
               ],
@@ -908,7 +1243,7 @@ class _Footer extends ConsumerWidget {
               foregroundColor: scheme.onSurfaceVariant,
             ),
             onPressed: () => _confirmCancel(context, ref),
-            child: Text(l10n.cancel.toUpperCase()),
+            child: ButtonLabel(l10n.cancel.toUpperCase()),
           ),
         ),
         const SizedBox(width: KioskTokens.spaceS),
@@ -923,7 +1258,7 @@ class _Footer extends ConsumerWidget {
               ref.read(paymentControllerProvider.notifier).reset();
               context.go(AppRoutes.session);
             },
-            child: Text(l10n.back.toUpperCase()),
+            child: ButtonLabel(l10n.back.toUpperCase()),
           ),
         ),
       ],
@@ -969,36 +1304,28 @@ Future<void> runPaymentFlow({
   }
 
   HapticFeedback.mediumImpact();
-  // Capture notifiers + navigation handles BEFORE the await. The `context` we
-  // were handed comes from the payment-tile widget, which is rebuilt/deactivated
+  // Capture notifiers + the router BEFORE the await. The `context` we were
+  // handed comes from the payment-tile widget, which is rebuilt/deactivated
   // during the sale — so it is NOT safe to use after the dialog closes. The
-  // GoRouter and the root NavigatorState, by contrast, are tied to the app
-  // shell and survive, so use them for the post-sale thank-you + home nav.
+  // GoRouter, by contrast, is tied to the app shell and survives.
   final paymentProcess = ref.read(paymentProcessControllerProvider.notifier);
   final deactivation = ref.read(deactivationControllerProvider.notifier);
   final detach = ref.read(detachControllerProvider.notifier);
   final session = ref.read(sessionControllerProvider.notifier);
   final router = GoRouter.of(context);
-  final rootNavigator = Navigator.of(context, rootNavigator: true);
   final success = await showPaymentProcessDialog(
     context: context,
     amount: total,
     method: method,
   );
   paymentProcess.reset();
-  // After a detach step the items are already out of the basket — the
-  // thank-you must not tell the shopper to take them out now.
-  final itemsDetached = detach.itemsTakenToDetacher;
   // Clear the tag-deactivation and detach state so the next sale starts fresh.
   deactivation.reset();
   detach.reset();
 
-  // On a successful sale (payment done + tags deactivated + detached), thank the shopper
-  // and return to home for the next customer. The thank-you dialog auto-closes.
+  // A successful sale (payment done + tags deactivated + detached) ends with
+  // the dialog's own thank-you stage; then home for the next customer.
   if (!success) return;
-  final navContext = rootNavigator.context;
-  if (!navContext.mounted) return;
-  await showThankYouDialog(context: navContext, showTakeItems: !itemsDetached);
   session.reset();
   // The router is app-shell-scoped (not a widget BuildContext), so it's safe to
   // use across the await above; navigate home for the next customer.

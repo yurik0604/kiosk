@@ -42,6 +42,7 @@ class PaymentTransaction {
     this.amount = 0,
     this.message,
     this.terminalResponse,
+    this.cancelled = false,
   });
 
   final PaymentTransactionStatus status;
@@ -55,6 +56,11 @@ class PaymentTransaction {
   /// `SalePayment.terminal_response`). Stored verbatim on
   /// the transaction record.
   final Map<String, dynamic>? terminalResponse;
+
+  /// The charge ended because it was cancelled (by the shopper on the
+  /// terminal) — no money moved. Only meaningful with [isFailed]: the kiosk
+  /// goes straight back to checkout instead of showing a failure.
+  final bool cancelled;
 
   bool get isTerminalStage =>
       status == PaymentTransactionStatus.waitingForCard ||
@@ -84,17 +90,23 @@ class PaymentTransaction {
       status == PaymentTransactionStatus.declined ||
       status == PaymentTransactionStatus.error;
 
+  /// The charge was cancelled on the terminal: failed, but not an error to
+  /// show the shopper.
+  bool get isCancelled => isFailed && cancelled;
+
   PaymentTransaction copyWith({
     PaymentTransactionStatus? status,
     String? transactionId,
     double? amount,
     String? message,
     Map<String, dynamic>? terminalResponse,
+    bool? cancelled,
   }) => PaymentTransaction(
     status: status ?? this.status,
     transactionId: transactionId ?? this.transactionId,
     amount: amount ?? this.amount,
     message: message ?? this.message,
     terminalResponse: terminalResponse ?? this.terminalResponse,
+    cancelled: cancelled ?? this.cancelled,
   );
 }

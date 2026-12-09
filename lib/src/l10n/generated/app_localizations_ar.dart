@@ -107,7 +107,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get totalToPay => 'المبلغ المستحق للدفع';
 
   @override
-  String get piecesSuffix => 'قطع';
+  String checkoutItemsInBag(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'منتج في السلة',
+      many: 'منتجًا في السلة',
+      few: 'منتجات في السلة',
+      two: 'منتجان في السلة',
+      one: 'منتج في السلة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get checkoutItemsShow => 'عرض المنتجات';
+
+  @override
+  String get checkoutItemsHide => 'إخفاء';
 
   @override
   String get subtotal => 'السعر الأصلي';
@@ -169,7 +186,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get confirmQtyAddBag => 'إضافة كيس تسوق';
+  String get confirmQtyNoBagTitle => 'لم تُضف كيسًا بعد';
+
+  @override
+  String get confirmQtyNoBagHint => 'تحتاج إلى كيس؟ اضغط هنا لإضافته';
+
+  @override
+  String get confirmQtyAddBagAction => 'إضافة';
 
   @override
   String get confirmQtyConfirm => 'تأكيد ومتابعة الدفع';
@@ -249,16 +272,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentSelectMethods => 'اختر طرق الدفع';
 
   @override
+  String get paymentSplitHint =>
+      'يمكنك تقسيم الفاتورة والدفع بأكثر من طريقة دفع.';
+
+  @override
   String get paymentMethodCreditCard => 'بطاقة ائتمان';
 
   @override
   String get paymentMethodGiftCard => 'بطاقة هدية';
-
-  @override
-  String get paymentMethodCardHint => 'تقريب أو إدخال';
-
-  @override
-  String get paymentMethodGiftCardSubtitle => 'استرداد بطاقة هدية أو قسيمة';
 
   @override
   String giftCardSoonTitle(String brand) {
@@ -267,7 +288,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get giftCardSoonBody =>
-      'الدفع بهذه البطاقة الهدية في الكشك سيتوفر قريبًا. لم يتم خصم أي مبلغ — يُرجى الدفع ببطاقة ائتمان أو طلب المساعدة من أحد الموظفين.';
+      'الدفع بهذه البطاقة الهدية في الكشك سيتوفر قريبًا.';
 
   @override
   String get giftCardSoonDismiss => 'حسنًا';
@@ -334,9 +355,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentApprovedBody => 'تمت الموافقة على البطاقة.';
 
   @override
-  String get paymentSuccessReceiptPrompt => 'تمت الموافقة على الدفع.';
-
-  @override
   String get receiptSectionTitle => 'كيف تريد استلام إيصالك؟';
 
   @override
@@ -366,7 +384,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get exchangeSlipSectionLabel => 'يشمل';
 
   @override
-  String get exchangeSlipYes => 'تضمين إيصال استبدال';
+  String get exchangeSlipYes => 'حدِّد لإضافة إيصال استبدال';
 
   @override
   String get exchangeSlipNo => 'لا، شكرًا';
@@ -670,11 +688,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get restoreTagsAfter => 'بعد';
 
   @override
-  String receiptAutoContinue(int seconds) {
-    return 'المتابعة بدون إيصال خلال $seconds ث';
-  }
-
-  @override
   String get thankYouTitle => 'شكراً لك!';
 
   @override
@@ -795,6 +808,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get menuPrinterSettings => 'إعداد الطابعة';
+
+  @override
+  String get menuPaymentTerminal => 'جهاز الدفع';
 
   @override
   String get printerStatusReady => 'الطابعة جاهزة';
@@ -1098,7 +1114,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'أدخل رقم هاتفك أو رقم العضوية للاستفادة من المزايا — أو تخطَّ وتابع كزائر.';
 
   @override
-  String get memberInputPlaceholder => 'الهاتف أو رقم العضوية';
+  String get memberInputPlaceholder => 'رقم الهاتف';
 
   @override
   String get memberSkip => 'تخطّي';
@@ -1308,6 +1324,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get menuPrinterSettingsHint => 'اتصال طابعة الإيصالات';
+
+  @override
+  String get menuPaymentTerminalHint => 'إقران جهاز البطاقات وحالته';
 
   @override
   String get menuPreferencesHint => 'اللغة والمظهر';

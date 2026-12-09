@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
@@ -6,11 +8,15 @@ import '../../kiosk/data/kiosk_controller.dart';
 import '../../kiosk/domain/kiosk_payment_config.dart';
 import '../domain/payment_terminal.dart';
 import 'simulated_payment_terminal.dart';
+import 'synqpay/synqpay_pairing.dart';
+import 'synqpay/synqpay_payment_terminal.dart';
 import 'unavailable_payment_terminal.dart';
 
 final _log = AppLogger.instance;
 
-/// Builds the adapter for one terminal vendor from the kiosk's config.
+/// Builds the adapter for one terminal vendor from the kiosk's config. Throws
+/// [PaymentSettingsMissing] when a setting it needs isn't there yet (the
+/// selection is then `incomplete`).
 typedef PaymentTerminalBuilder =
     PaymentTerminal Function(KioskPaymentConfig config);
 
@@ -23,7 +29,14 @@ typedef PaymentTerminalBuilder =
 final Map<String, PaymentTerminalBuilder> paymentTerminalAdapters =
     Map.unmodifiable(<String, PaymentTerminalBuilder>{
       KioskPaymentConfig.simulatorVendor: (_) => SimulatedPaymentTerminal(),
+      synqpayVendor: SynqpayPaymentTerminal.fromConfig,
     });
+
+/// The backend's id of Synqpay (`pos.payment_vendors`).
+const String synqpayVendor = 'synqpay';
+
+/// Vendors with settings made on the kiosk itself ([localPaymentSettingsProvider]).
+const Set<String> vendorsWithLocalSettings = {synqpayVendor};
 
 enum PaymentTerminalSelectionStatus {
   /// The kiosk (and so its payment config) hasn't loaded yet.
@@ -111,32 +124,74 @@ class PaymentTerminalSelection {
         ),
       );
     }
+    final PaymentTerminal terminal;
+    try {
+      terminal = builder(config);
+    } on PaymentSettingsMissing catch (e) {
+      return PaymentTerminalSelection._(
+        PaymentTerminalSelectionStatus.incomplete,
+        vendor,
+        UnavailablePaymentTerminal('$e'),
+      );
+    }
     return PaymentTerminalSelection._(
       PaymentTerminalSelectionStatus.ready,
       vendor,
-      builder(config),
+      terminal,
     );
   }
 }
 
-/// The kiosk's payment terminal, rebuilt when its payment config changes
-/// (the previous adapter is cancelled on the way out).
+/// Payment settings made on this kiosk rather than in the dashboard, by vendor
+/// (laid over the backend's config): the API key from pairing with a Synqpay
+/// terminal, when it was paired with the configured terminal.
+final localPaymentSettingsProvider =
+    FutureProvider<Map<String, Map<String, dynamic>>>((ref) async {
+      final pairing = await ref.watch(synqpayPairingProvider.future);
+      final serial = ref.watch(
+        kioskControllerProvider.select(
+          (s) => '${s.kiosk?.paymentConfig.config['serial_number'] ?? ''}',
+        ),
+      );
+      return {
+        if (pairing != null && pairing.isFor(serial))
+          synqpayVendor: {'api_key': pairing.apiKey},
+      };
+    });
+
+/// The kiosk's payment terminal for the vendor its payment config names,
+/// rebuilt when that config (or the kiosk's own pairing) changes: the new
+/// adapter is initialized (connects to its terminal) and the previous one
+/// disposed. Pending until both the kiosk and the local settings have loaded.
 final paymentTerminalSelectionProvider = Provider<PaymentTerminalSelection>((
   ref,
 ) {
   final config = ref.watch(
     kioskControllerProvider.select((s) => s.kiosk?.paymentConfig),
   );
-  final selection = PaymentTerminalSelection.select(config);
+  // Only a vendor with settings made on the kiosk waits for them to load.
+  final local =
+      config != null && vendorsWithLocalSettings.contains(config.vendor)
+      ? ref.watch(localPaymentSettingsProvider)
+      : null;
+  final selection = PaymentTerminalSelection.select(
+    local == null || local.hasValue || local.hasError
+        ? config?.withLocalOverrides(local?.value?[config.vendor])
+        : null,
+  );
   if (selection.isResolved) {
     final log = selection.isAvailable ? _log.i : _log.w;
     log(
       'Payment terminal: ${selection.status.name} '
       '(vendor "${selection.vendor}")'
-      '${selection.isAvailable ? '' : ' — card payment unavailable'}',
+      '${switch (selection.terminal) {
+        UnavailablePaymentTerminal(:final reason) => ' — card payment unavailable: $reason',
+        _ => '',
+      }}',
     );
   }
-  ref.onDispose(selection.terminal.cancel);
+  if (selection.isAvailable) unawaited(selection.terminal.initialize());
+  ref.onDispose(selection.terminal.dispose);
   return selection;
 });
 
