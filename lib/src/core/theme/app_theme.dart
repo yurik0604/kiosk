@@ -107,9 +107,13 @@ class AppTheme {
     final titleSize = scale * titleScale;
     final textSize = scale * controlScale;
 
+    // A fresh ThemeData's textTheme carries no font sizes (Theme.of adds the
+    // typography geometry later), and TextStyle.apply can't scale a null
+    // size — so merge the geometry in first.
+    final sizedBase = base.typography.englishLike.merge(base.textTheme);
     final textTheme =
         GoogleFonts.rubikTextTheme(
-          base.textTheme.apply(fontSizeFactor: controlScale),
+          sizedBase.apply(fontSizeFactor: controlScale),
         ).copyWith(
           displayLarge: GoogleFonts.rubik(
             fontSize: 64 * titleSize,
