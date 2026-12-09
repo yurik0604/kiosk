@@ -155,7 +155,8 @@ class CheckoutTransactionController {
     if (uuid == null) return;
     _recorder.markReviewRequired(
       uuid: uuid,
-      reason: 'Payment outcome unknown during checkout ($reason). Check the '
+      reason:
+          'Payment outcome unknown during checkout ($reason). Check the '
           'terminal for reference $uuid before the shopper pays again.',
       now: DateTime.now(),
     );

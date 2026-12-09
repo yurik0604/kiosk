@@ -61,64 +61,62 @@ void main() {
       );
 
   List<TxnLineSnapshot> twoLines() => const [
-        TxnLineSnapshot(
-          epc: 'EPC-A',
-          barcode: '111',
-          productName: 'Shirt',
-          variantLabel: 'M · Black',
-          unitPrice: 60,
-          lineTotal: 60,
-        ),
-        TxnLineSnapshot(
-          epc: 'EPC-B',
-          barcode: '222',
-          productName: 'Pants',
-          variantLabel: 'L · Blue',
-          unitPrice: 40,
-          lineTotal: 40,
-        ),
-      ];
+    TxnLineSnapshot(
+      epc: 'EPC-A',
+      barcode: '111',
+      productName: 'Shirt',
+      variantLabel: 'M · Black',
+      unitPrice: 60,
+      lineTotal: 60,
+    ),
+    TxnLineSnapshot(
+      epc: 'EPC-B',
+      barcode: '222',
+      productName: 'Pants',
+      variantLabel: 'L · Blue',
+      unitPrice: 40,
+      lineTotal: 40,
+    ),
+  ];
 
   final t0 = DateTime(2026, 8, 2, 10, 0, 0);
 
   String beginTxn({String? phone, TxnTotalsSnapshot? totals}) => recorder.begin(
-        context: context(phone: phone),
-        lines: twoLines(),
-        totals: totals ??
-            const TxnTotalsSnapshot(
-              subtotal: 100,
-              grandTotal: 100,
-            ),
-        sessionStartedAt: t0,
-        now: t0.add(const Duration(minutes: 3)),
-      );
+    context: context(phone: phone),
+    lines: twoLines(),
+    totals: totals ?? const TxnTotalsSnapshot(subtotal: 100, grandTotal: 100),
+    sessionStartedAt: t0,
+    now: t0.add(const Duration(minutes: 3)),
+  );
 
   void approve(String uuid, {double amount = 100}) => recorder.markApproved(
-        uuid: uuid,
-        now: t0.add(const Duration(minutes: 3)),
-        payments: [
-          TxnPaymentSnapshot(
-            method: TxnPaymentMethod.creditCard,
-            amount: amount,
-            currencyCode: 'ILS',
-            approved: true,
-          ),
-        ],
-      );
+    uuid: uuid,
+    now: t0.add(const Duration(minutes: 3)),
+    payments: [
+      TxnPaymentSnapshot(
+        method: TxnPaymentMethod.creditCard,
+        amount: amount,
+        currencyCode: 'ILS',
+        approved: true,
+      ),
+    ],
+  );
 
-  test('begin persists a pending record with lines and no receipt number yet',
-      () {
-    final uuid = beginTxn();
+  test(
+    'begin persists a pending record with lines and no receipt number yet',
+    () {
+      final uuid = beginTxn();
 
-    final rec = repo.findByUuid(uuid)!;
-    expect(rec.status, TxnStatus.pending);
-    expect(rec.items, hasLength(2));
-    expect(rec.items.map((i) => i.epc), containsAll(['EPC-A', 'EPC-B']));
-    expect(rec.receiptNumber, isEmpty);
-    expect(rec.displayReference, uuid.substring(0, 8).toUpperCase());
-    expect(rec.grandTotal, 100);
-    expect(rec.isAnonymous, isTrue);
-  });
+      final rec = repo.findByUuid(uuid)!;
+      expect(rec.status, TxnStatus.pending);
+      expect(rec.items, hasLength(2));
+      expect(rec.items.map((i) => i.epc), containsAll(['EPC-A', 'EPC-B']));
+      expect(rec.receiptNumber, isEmpty);
+      expect(rec.displayReference, uuid.substring(0, 8).toUpperCase());
+      expect(rec.grandTotal, 100);
+      expect(rec.isAnonymous, isTrue);
+    },
+  );
 
   test('full lifecycle: begin -> approved -> finalize completes + enqueues '
       'the BE outbox row (no ERP row without an ERP)', () {
@@ -177,9 +175,7 @@ void main() {
     recorder.markApproved(
       uuid: uuid,
       now: t0,
-      payments: const [
-        TxnPaymentSnapshot(amount: 90, approved: true),
-      ],
+      payments: const [TxnPaymentSnapshot(amount: 90, approved: true)],
     );
     recorder.finalize(
       uuid: uuid,
@@ -211,7 +207,11 @@ void main() {
 
     // PCI: prohibited elements must never appear anywhere in the payload.
     for (final banned in ['cvv', 'cvc', 'track', 'pin_block', 'fullpan']) {
-      expect(json.contains(banned), isFalse, reason: 'must not contain $banned');
+      expect(
+        json.contains(banned),
+        isFalse,
+        reason: 'must not contain $banned',
+      );
     }
     // The verbatim terminal response is carried through.
     expect(json.contains('last4'), isTrue);
@@ -246,18 +246,23 @@ void main() {
   });
 
   group('lookups', () {
-    test('findByReceiptNumber / findByPhone / findByEpc resolve the record',
-        () {
-      final uuid = beginTxn(phone: '0543383969');
-      expect(repo.findByReceiptNumber(''), isNull);
-      approve(uuid);
-      final rec = repo.findByUuid(uuid)!;
+    test(
+      'findByReceiptNumber / findByPhone / findByEpc resolve the record',
+      () {
+        final uuid = beginTxn(phone: '0543383969');
+        expect(repo.findByReceiptNumber(''), isNull);
+        approve(uuid);
+        final rec = repo.findByUuid(uuid)!;
 
-      expect(repo.findByReceiptNumber(rec.receiptNumber)?.uuid, uuid);
-      expect(repo.findByPhone('0543383969').map((r) => r.uuid), contains(uuid));
-      expect(repo.findByEpc('EPC-A').map((r) => r.uuid), contains(uuid));
-      expect(repo.findByEpc('NOPE'), isEmpty);
-    });
+        expect(repo.findByReceiptNumber(rec.receiptNumber)?.uuid, uuid);
+        expect(
+          repo.findByPhone('0543383969').map((r) => r.uuid),
+          contains(uuid),
+        );
+        expect(repo.findByEpc('EPC-A').map((r) => r.uuid), contains(uuid));
+        expect(repo.findByEpc('NOPE'), isEmpty);
+      },
+    );
   });
 
   group('paginated browser query — page()', () {
@@ -291,31 +296,33 @@ void main() {
       expect(firstIds.contains(second.items.single.id), isFalse);
     });
 
-    test('default search matches receipt number OR phone (case-insensitive)',
-        () {
-      final uuid = beginTxn(phone: '0543383969');
-      approve(uuid);
-      final rec = repo.findByUuid(uuid)!;
+    test(
+      'default search matches receipt number OR phone (case-insensitive)',
+      () {
+        final uuid = beginTxn(phone: '0543383969');
+        approve(uuid);
+        final rec = repo.findByUuid(uuid)!;
 
-      // by phone substring
-      final byPhone = repo.page(search: '43383');
-      expect(byPhone.items.map((r) => r.uuid), contains(uuid));
-      expect(byPhone.totalCount, 1);
+        // by phone substring
+        final byPhone = repo.page(search: '43383');
+        expect(byPhone.items.map((r) => r.uuid), contains(uuid));
+        expect(byPhone.totalCount, 1);
 
-      // by receipt number substring, mixed case
-      final byReceipt = repo.page(search: rec.receiptNumber.toUpperCase());
-      expect(byReceipt.items.map((r) => r.uuid), contains(uuid));
+        // by receipt number substring, mixed case
+        final byReceipt = repo.page(search: rec.receiptNumber.toUpperCase());
+        expect(byReceipt.items.map((r) => r.uuid), contains(uuid));
 
-      // an unapproved attempt by its short reference
-      final attempt = beginTxn();
-      final short = repo.findByUuid(attempt)!.displayReference;
-      expect(repo.page(search: short).items.map((r) => r.uuid), [attempt]);
-      expect(repo.page(search: short).totalCount, 1);
+        // an unapproved attempt by its short reference
+        final attempt = beginTxn();
+        final short = repo.findByUuid(attempt)!.displayReference;
+        expect(repo.page(search: short).items.map((r) => r.uuid), [attempt]);
+        expect(repo.page(search: short).totalCount, 1);
 
-      // no match
-      expect(repo.page(search: 'zzz-nope').items, isEmpty);
-      expect(repo.page(search: 'zzz-nope').totalCount, 0);
-    });
+        // no match
+        expect(repo.page(search: 'zzz-nope').items, isEmpty);
+        expect(repo.page(search: 'zzz-nope').totalCount, 0);
+      },
+    );
 
     test('EPC search matches line-item EPC and excludes non-matches', () {
       final uuid = beginTxn(phone: '0500000009');
@@ -422,9 +429,7 @@ void main() {
 
     test('continue across service instances (restart)', () {
       container.read(receiptNumberServiceProvider).next(kioskId: 12);
-      final restarted = ReceiptNumberService(
-        container.read(objectBoxProvider),
-      );
+      final restarted = ReceiptNumberService(container.read(objectBoxProvider));
       expect(restarted.next(kioskId: 12), 'K12-0000002');
     });
 

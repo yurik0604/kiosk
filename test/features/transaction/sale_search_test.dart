@@ -12,7 +12,13 @@ void main() {
     test('a tag EPC (hex, 96 bits and up) is searched as an EPC', () {
       expect(looksLikeEpc('E2801190A5020068D7C1AB12'), isTrue);
       expect(looksLikeEpc(' e2801190a5020068d7c1ab12 '), isTrue);
-      expect(looksLikeEpc('3034257BF7194E4000001A85' '00000000'), isTrue);
+      expect(
+        looksLikeEpc(
+          '3034257BF7194E4000001A85'
+          '00000000',
+        ),
+        isTrue,
+      );
     });
 
     test('receipt numbers, phones and short references are not', () {

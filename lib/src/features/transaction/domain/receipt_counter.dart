@@ -17,9 +17,5 @@ class ReceiptCounter {
 
   int value;
 
-  ReceiptCounter({
-    this.id = 0,
-    required this.scope,
-    this.value = 0,
-  });
+  ReceiptCounter({this.id = 0, required this.scope, this.value = 0});
 }

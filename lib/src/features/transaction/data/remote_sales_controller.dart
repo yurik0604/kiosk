@@ -29,6 +29,7 @@ class RemoteSalesState {
   /// The last error was the server refusing this login, not an unreachable
   /// server.
   final bool refused;
+
   /// The search: a receipt number, phone or uuid — or a sold tag's EPC
   /// ([looksLikeEpc]), sent as the `epc` filter.
   final String query;

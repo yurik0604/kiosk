@@ -123,7 +123,13 @@ void main() {
     reply = http.Response('oops', 503);
     await expectLater(
       api().list(),
-      throwsA(isA<SalesHistoryException>().having((e) => e.refused, 'refused', isFalse)),
+      throwsA(
+        isA<SalesHistoryException>().having(
+          (e) => e.refused,
+          'refused',
+          isFalse,
+        ),
+      ),
     );
   });
 

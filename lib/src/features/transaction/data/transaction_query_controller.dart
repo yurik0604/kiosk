@@ -43,22 +43,21 @@ class TxnQueryState {
     String? error,
     bool clearError = false,
     String? query,
-  }) =>
-      TxnQueryState(
-        results: results ?? this.results,
-        hasMore: hasMore ?? this.hasMore,
-        nextCursor: nextCursor ?? this.nextCursor,
-        totalCount: totalCount ?? this.totalCount,
-        isLoading: isLoading ?? this.isLoading,
-        error: clearError ? null : (error ?? this.error),
-        query: query ?? this.query,
-      );
+  }) => TxnQueryState(
+    results: results ?? this.results,
+    hasMore: hasMore ?? this.hasMore,
+    nextCursor: nextCursor ?? this.nextCursor,
+    totalCount: totalCount ?? this.totalCount,
+    isLoading: isLoading ?? this.isLoading,
+    error: clearError ? null : (error ?? this.error),
+    query: query ?? this.query,
+  );
 }
 
 final transactionQueryControllerProvider =
     NotifierProvider<TransactionQueryController, TxnQueryState>(
-  TransactionQueryController.new,
-);
+      TransactionQueryController.new,
+    );
 
 /// Drives the admin transaction browser: a single search field (matching
 /// receipt# / phone / reference, or a sold tag when it is an EPC) over a
@@ -67,8 +66,7 @@ final transactionQueryControllerProvider =
 class TransactionQueryController extends Notifier<TxnQueryState> {
   static const int _pageSize = 50;
 
-  TransactionRepository get _repo =>
-      ref.read(transactionRepositoryProvider);
+  TransactionRepository get _repo => ref.read(transactionRepositoryProvider);
 
   @override
   TxnQueryState build() => const TxnQueryState();
