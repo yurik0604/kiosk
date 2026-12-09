@@ -993,16 +993,11 @@ class _PaymentMethodTile extends ConsumerWidget {
   final double total;
   final AppLocalizations l10n;
 
-  /// Content sizes as a share of the card's width, so the card's content
-  /// follows the card: bigger when two cards share a row, smaller with three,
-  /// and proportional to the screen either way. Clamped so text stays readable
+  /// Logo size as a share of the card's width, so the card's content follows
+  /// the card: bigger when two cards share a row, smaller with three, and
+  /// proportional to the screen either way. Clamped so a logo stays legible
   /// on a narrow card and doesn't balloon on a wide one.
   static double _iconSizeFor(double w) => (w * 0.30).clamp(56.0, 160.0);
-  static double _titleSizeFor(double w) => (w * 0.062).clamp(15.0, 32.0);
-
-  /// Where the logo sits in the space above the name: a little above that
-  /// space's centre, leaving clear room between the logo and the name.
-  static const Alignment _logoAlignment = Alignment(0, -0.2);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1014,7 +1009,7 @@ class _PaymentMethodTile extends ConsumerWidget {
 
   Widget _buildCard(BuildContext context, WidgetRef ref, double width) {
     final scheme = Theme.of(context).colorScheme;
-    // Every card's logo area has the same size, so titles line up.
+    // Every card's logo area has the same size, so the logos line up.
     final logoWidth = width * 0.72;
     final logoHeight = _iconSizeFor(width) * 1.15;
     // The card brands are several small logos sharing that area, so they get
@@ -1030,9 +1025,6 @@ class _PaymentMethodTile extends ConsumerWidget {
     );
 
     final cardColor = isActive ? scheme.primary : Colors.white;
-    final titleColor = isActive
-        ? scheme.onPrimary
-        : scheme.onSurface.withValues(alpha: 0.72);
 
     return AnimatedContainer(
       duration: KioskTokens.motionFast,
@@ -1082,58 +1074,35 @@ class _PaymentMethodTile extends ConsumerWidget {
                   ),
                 }
               : null,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              spacing,
-              spacing,
-              spacing,
-              spacing * 1.5,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // The brands the card stands for, so they read from a step
-                // back: the accepted card brands, or the gift card's own logo.
-                // It takes the space above the text, near the card's middle;
-                // scaled down rather than overflowing on a short card.
-                Expanded(
-                  child: Align(
-                    alignment: _logoAlignment,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: switch (option) {
-                        _CardOption() => _CardBrandGrid(
-                          brands: ref.watch(cardBrandsProvider),
-                          width: brandsWidth,
-                          height: brandsHeight,
-                        ),
-                        _GiftCardOption(:final program) => PaymentLogo(
-                          asset: program.logoAsset,
-                          semanticLabel: program.brandName,
-                          width: logoWidth,
-                          height: logoHeight,
-                        ),
-                      },
+          // Just the logos: the accepted card brands, or the gift card's own
+          // logo, centred and scaled down rather than overflowing on a small
+          // card. The method's name is no longer printed under them; screen
+          // readers still announce it.
+          child: Semantics(
+            label: switch (option) {
+              _CardOption() => PaymentMethod.creditCard.label(l10n),
+              _GiftCardOption() => PaymentMethod.giftCard.label(l10n),
+            },
+            child: Padding(
+              padding: EdgeInsets.all(spacing),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: switch (option) {
+                    _CardOption() => _CardBrandGrid(
+                      brands: ref.watch(cardBrandsProvider),
+                      width: brandsWidth,
+                      height: brandsHeight,
                     ),
-                  ),
-                ),
-                // The name at the bottom of the card.
-                Text(
-                  switch (option) {
-                    _CardOption() => PaymentMethod.creditCard.label(l10n),
-                    _GiftCardOption() => PaymentMethod.giftCard.label(l10n),
+                    _GiftCardOption(:final program) => PaymentLogo(
+                      asset: program.logoAsset,
+                      semanticLabel: program.brandName,
+                      width: logoWidth,
+                      height: logoHeight,
+                    ),
                   },
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: titleColor,
-                    letterSpacing: -0.4,
-                    fontSize: _titleSizeFor(width),
-                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
