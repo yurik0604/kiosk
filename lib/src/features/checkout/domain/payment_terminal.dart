@@ -1,10 +1,15 @@
+import 'payment_plan.dart';
 import 'payment_transaction.dart';
 
 /// What a payment-terminal SDK can do beyond charging. These are fixed facts
 /// about the terminal model / SDK, declared by its adapter — not a store
 /// setting — and they decide how an unknown payment outcome is resolved.
 class TerminalCapabilities {
-  const TerminalCapabilities({this.canLookup = false, this.canVoid = false});
+  const TerminalCapabilities({
+    this.canLookup = false,
+    this.canVoid = false,
+    this.canSplitPayments = false,
+  });
 
   /// A charge with no recovery features: unknown outcomes always go to staff.
   static const TerminalCapabilities none = TerminalCapabilities();
@@ -15,6 +20,11 @@ class TerminalCapabilities {
 
   /// The terminal can void (reverse) an approved charge by its reference.
   final bool canVoid;
+
+  /// The terminal can split a charge into payments ([PaymentPlan]: Israeli
+  /// interest-free installments and credit payments). Without it the kiosk
+  /// never offers a split, whatever the store's setting.
+  final bool canSplitPayments;
 }
 
 /// Outcome of asking the terminal what happened to a charge.
@@ -92,7 +102,13 @@ abstract interface class PaymentTerminal {
   /// Releases what [initialize] set up; the adapter is not used afterwards.
   Future<void> dispose();
 
-  Stream<PaymentTransaction> charge(double amount, {required String reference});
+  /// Charges [amount] under the merchant [reference], split as [plan]. A split
+  /// [plan] is only passed when [TerminalCapabilities.canSplitPayments].
+  Stream<PaymentTransaction> charge(
+    double amount, {
+    required String reference,
+    PaymentPlan plan = PaymentPlan.single,
+  });
 
   Future<void> cancel();
 

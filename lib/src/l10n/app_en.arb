@@ -621,5 +621,84 @@
   "restoreTagsReaderNotConnected": "Reader not connected",
   "restoreTagsUnknownItem": "Not in the catalog",
   "deactivateTagsAlreadyDeactivated": "Already deactivated",
-  "deactivateTagsCannotDeactivate": "Can't be deactivated"
+  "deactivateTagsCannotDeactivate": "Can't be deactivated",
+  "paymentPlanTitle": "How many payments?",
+  "@paymentPlanTitle": {
+    "description": "Payment-count picker shown before the card terminal: title"
+  },
+  "paymentPlanFreeSection": "No interest",
+  "paymentPlanContinue": "Continue to payment",
+  "paymentPlanInstallmentsSummary": "{count, plural, =1{1 payment} other{{count} payments, no interest}}",
+  "@paymentPlanInstallmentsSummary": {
+    "description": "On the terminal screen: the chosen interest-free split",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentPlanCreditSummary": "{count, plural, =1{1 payment} other{{count} credit payments}}",
+  "@paymentPlanCreditSummary": {
+    "description": "On the terminal screen: the chosen credit split",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentPlanCountLabel": "{count, plural, =1{payment} other{payments}}",
+  "@paymentPlanCountLabel": {
+    "description": "Payment-count stepper: the word under the number",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentPlanCreditTag": "Credit · card company interest",
+  "@paymentPlanCreditTag": {
+    "description": "Payment-count stepper: tag for credit payments (the card company splits them, with interest)"
+  },
+  "paymentPlanOnePayment": "One payment",
+  "paymentPlanFewer": "Fewer payments",
+  "paymentPlanMore": "More payments",
+  "paymentPlanAmountLabel": "Total to pay",
+  "@paymentPlanAmountLabel": {
+    "description": "Payment-count dialog: the label over the total"
+  },
+  "paymentPlanFirstLabel": "First payment",
+  "@paymentPlanFirstLabel": {
+    "description": "Label over the first interest-free payment (it takes the odd agorot)"
+  },
+  "paymentPlanRestLabel": "{count, plural, =1{Then 1 payment of} other{Then {count} payments of}}",
+  "@paymentPlanRestLabel": {
+    "description": "Label over the amount of each payment after the first (interest-free)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentPlanEqualLabel": "{count, plural, =1{1 payment of} other{{count} payments of}}",
+  "@paymentPlanEqualLabel": {
+    "description": "Label over the amount of each payment, when all are equal (interest-free)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentPlanCreditLabel": "{count, plural, =1{1 payment of about} other{{count} payments of about}}",
+  "@paymentPlanCreditLabel": {
+    "description": "Label over the estimated amount of each credit payment",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "paymentPlanInterestNote": "+ the card company's interest",
+  "@paymentPlanInterestNote": {
+    "description": "Under a credit payment amount: the card company adds interest"
+  }
 }

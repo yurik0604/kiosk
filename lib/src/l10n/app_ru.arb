@@ -523,5 +523,21 @@
   "restoreTagsReaderNotConnected": "Ридер не подключён",
   "restoreTagsUnknownItem": "Нет в каталоге",
   "deactivateTagsAlreadyDeactivated": "Уже деактивирована",
-  "deactivateTagsCannotDeactivate": "Нельзя деактивировать"
+  "deactivateTagsCannotDeactivate": "Нельзя деактивировать",
+  "paymentPlanTitle": "Сколько платежей?",
+  "paymentPlanFreeSection": "Без процентов",
+  "paymentPlanContinue": "Перейти к оплате",
+  "paymentPlanInstallmentsSummary": "{count, plural, =1{1 платёж} few{{count} платежа без процентов} many{{count} платежей без процентов} other{{count} платежа без процентов}}",
+  "paymentPlanCreditSummary": "{count, plural, =1{1 платёж} few{{count} кредитных платежа} many{{count} кредитных платежей} other{{count} кредитного платежа}}",
+  "paymentPlanCountLabel": "{count, plural, one{платёж} few{платежа} many{платежей} other{платежа}}",
+  "paymentPlanCreditTag": "Кредит · проценты компании-эмитента",
+  "paymentPlanOnePayment": "Один платёж",
+  "paymentPlanFewer": "Меньше платежей",
+  "paymentPlanMore": "Больше платежей",
+  "paymentPlanAmountLabel": "Итого к оплате",
+  "paymentPlanFirstLabel": "Первый платёж",
+  "paymentPlanRestLabel": "{count, plural, one{Затем {count} платёж по} few{Затем {count} платежа по} many{Затем {count} платежей по} other{Затем {count} платежа по}}",
+  "paymentPlanEqualLabel": "{count, plural, one{{count} платёж по} few{{count} платежа по} many{{count} платежей по} other{{count} платежа по}}",
+  "paymentPlanCreditLabel": "{count, plural, one{{count} платёж примерно по} few{{count} платежа примерно по} many{{count} платежей примерно по} other{{count} платежа примерно по}}",
+  "paymentPlanInterestNote": "+ проценты компании-эмитента"
 }

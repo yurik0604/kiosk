@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 
 import '../../printer/data/receipt_printer.dart';
 import '../../transaction/data/sale_sync_providers.dart';
+import '../domain/payment_plan.dart';
 import '../domain/payment_terminal.dart';
 import '../domain/payment_transaction.dart';
 import 'payment_recovery_service.dart';
@@ -26,12 +27,17 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
 
   /// Charges [amount] on the terminal under the merchant [reference] (the
   /// transaction record's uuid), so the outcome can be looked up — and the
-  /// charge voided — if the kiosk loses track of it.
+  /// charge voided — if the kiosk loses track of it. [plan] is the split the
+  /// shopper chose; a terminal that can't split gets a single payment.
   ///
   /// An `outcomeUnknown` status, a stream error, or a stream that ends without
   /// a final result all mean "we don't know if the card was charged": the
   /// controller then asks the terminal ([_verify]) instead of guessing.
-  Future<void> chargeCard(double amount, {required String reference}) async {
+  Future<void> chargeCard(
+    double amount, {
+    required String reference,
+    PaymentPlan plan = PaymentPlan.single,
+  }) async {
     if (state.status != PaymentTransactionStatus.idle &&
         !state.isCompleted &&
         !state.isFailed) {
@@ -41,7 +47,13 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
     // Never talk to the terminal while startup recovery is using it.
     await ref.read(paymentRecoveryServiceProvider).whenIdle();
     final terminal = ref.read(paymentTerminalProvider);
-    _log.i('Payment: charging $amount (ref $reference)');
+    if (plan.isSplit && !terminal.capabilities.canSplitPayments) {
+      _log.w(
+        'Payment: this terminal can\'t split payments — charging $plan once',
+      );
+      plan = PaymentPlan.single;
+    }
+    _log.i('Payment: charging $amount as $plan (ref $reference)');
 
     var settled = false;
     void unknown(String why) {
@@ -52,7 +64,7 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
     }
 
     _sub = terminal
-        .charge(amount, reference: reference)
+        .charge(amount, reference: reference, plan: plan)
         .listen(
           (txn) {
             if (settled) return;

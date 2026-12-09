@@ -1,3 +1,4 @@
+import '../domain/payment_plan.dart';
 import '../domain/payment_terminal.dart';
 import '../domain/payment_transaction.dart';
 
@@ -26,6 +27,7 @@ class UnavailablePaymentTerminal implements PaymentTerminal {
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,
+    PaymentPlan plan = PaymentPlan.single,
   }) => Stream.value(
     PaymentTransaction(
       status: PaymentTransactionStatus.error,

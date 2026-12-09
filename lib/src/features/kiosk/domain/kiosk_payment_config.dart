@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../checkout/domain/payment_plan.dart';
+
 /// The payment software this kiosk uses, as the backend resolved it
 /// (`effective_payment_config`: the group's default with the kiosk's overrides).
 ///
@@ -12,6 +14,8 @@ import 'package:flutter/foundation.dart';
 /// (wire ids, e.g. `dreamcard`); it is independent of [enabled], which is about
 /// the card terminal only. [cardBrands] lists the card brands whose logos the
 /// card tile shows (e.g. `visa`); null from a backend that predates it.
+/// [installments] is how a card payment may be split (interest-free / credit
+/// payments); off from a backend that predates it.
 ///
 /// A backend that predates the setting sends nothing: that keeps the simulator,
 /// which is what every kiosk used before (a `prod` build refuses it).
@@ -23,6 +27,7 @@ class KioskPaymentConfig {
     this.missing = const [],
     this.giftCards = const [],
     this.cardBrands,
+    this.installments = InstallmentPolicy.off,
   });
 
   /// The backend's id of the simulated terminal.
@@ -49,6 +54,9 @@ class KioskPaymentConfig {
   /// the setting — the tile then shows every brand, as it always did.
   final List<String>? cardBrands;
 
+  /// How many payments a card charge may be split into, and from what total.
+  final InstallmentPolicy installments;
+
   factory KioskPaymentConfig.fromJson(Map<String, dynamic> json) {
     if (json.isEmpty) return const KioskPaymentConfig();
     final config = json['config'];
@@ -68,8 +76,19 @@ class KioskPaymentConfig {
       cardBrands: cardBrands is List
           ? cardBrands.whereType<String>().toList(growable: false)
           : null,
+      installments: InstallmentPolicy.fromJson(json['installments']),
     );
   }
+
+  /// Just what the terminal adapter is built from (vendor, its settings, on /
+  /// off): the display-only settings (gift cards, card brands, installments)
+  /// left at their defaults, so changing those doesn't rebuild the terminal.
+  KioskPaymentConfig get terminalSettings => KioskPaymentConfig(
+    enabled: enabled,
+    vendor: vendor,
+    config: config,
+    missing: missing,
+  );
 
   /// This config with settings made on the kiosk itself laid over it (e.g. the
   /// API key from pairing with the terminal): each non-empty [local] value
@@ -90,6 +109,7 @@ class KioskPaymentConfig {
       ],
       giftCards: giftCards,
       cardBrands: cardBrands,
+      installments: installments,
     );
   }
 
@@ -100,6 +120,7 @@ class KioskPaymentConfig {
     'missing': missing,
     'gift_cards': giftCards,
     'card_brands': ?cardBrands,
+    'installments': installments.toJson(),
   };
 
   @override
@@ -110,7 +131,8 @@ class KioskPaymentConfig {
       mapEquals(other.config, config) &&
       listEquals(other.missing, missing) &&
       listEquals(other.giftCards, giftCards) &&
-      listEquals(other.cardBrands, cardBrands);
+      listEquals(other.cardBrands, cardBrands) &&
+      other.installments == installments;
 
   @override
   int get hashCode => Object.hash(
@@ -122,6 +144,7 @@ class KioskPaymentConfig {
     Object.hashAll(missing),
     Object.hashAll(giftCards),
     cardBrands == null ? null : Object.hashAll(cardBrands!),
+    installments,
   );
 
   /// Setting names only — never their values.
@@ -130,5 +153,6 @@ class KioskPaymentConfig {
       'KioskPaymentConfig{vendor: $vendor, enabled: $enabled, '
       'settings: ${config.keys.join(',')}, missing: ${missing.join(',')}, '
       'gift cards: ${giftCards.join(',')}, '
-      'card brands: ${cardBrands?.join(',') ?? 'all'}}';
+      'card brands: ${cardBrands?.join(',') ?? 'all'}, '
+      'installments: $installments}';
 }

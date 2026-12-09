@@ -523,5 +523,21 @@
   "restoreTagsReaderNotConnected": "הקורא לא מחובר",
   "restoreTagsUnknownItem": "לא נמצא בקטלוג",
   "deactivateTagsAlreadyDeactivated": "כבר מושבת",
-  "deactivateTagsCannotDeactivate": "לא ניתן להשבית"
+  "deactivateTagsCannotDeactivate": "לא ניתן להשבית",
+  "paymentPlanTitle": "בכמה תשלומים?",
+  "paymentPlanFreeSection": "ללא ריבית",
+  "paymentPlanContinue": "המשך לתשלום",
+  "paymentPlanInstallmentsSummary": "{count, plural, =1{תשלום אחד} other{{count} תשלומים ללא ריבית}}",
+  "paymentPlanCreditSummary": "{count, plural, =1{תשלום אחד} other{{count} תשלומי קרדיט}}",
+  "paymentPlanCountLabel": "{count, plural, =1{תשלום} other{תשלומים}}",
+  "paymentPlanCreditTag": "קרדיט · בריבית חברת האשראי",
+  "paymentPlanOnePayment": "תשלום אחד",
+  "paymentPlanFewer": "פחות תשלומים",
+  "paymentPlanMore": "יותר תשלומים",
+  "paymentPlanAmountLabel": "סה״כ לתשלום",
+  "paymentPlanFirstLabel": "תשלום ראשון",
+  "paymentPlanRestLabel": "{count, plural, =1{ועוד תשלום אחד של} other{ועוד {count} תשלומים של}}",
+  "paymentPlanEqualLabel": "{count, plural, =1{תשלום אחד של} other{{count} תשלומים של}}",
+  "paymentPlanCreditLabel": "{count, plural, =1{תשלום אחד של בערך} other{{count} תשלומים של בערך}}",
+  "paymentPlanInterestNote": "+ ריבית של חברת האשראי"
 }

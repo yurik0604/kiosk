@@ -1384,4 +1384,100 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get deactivateTagsCannotDeactivate => 'לא ניתן להשבית';
+
+  @override
+  String get paymentPlanTitle => 'בכמה תשלומים?';
+
+  @override
+  String get paymentPlanFreeSection => 'ללא ריבית';
+
+  @override
+  String get paymentPlanContinue => 'המשך לתשלום';
+
+  @override
+  String paymentPlanInstallmentsSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count תשלומים ללא ריבית',
+      one: 'תשלום אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count תשלומי קרדיט',
+      one: 'תשלום אחד',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'תשלומים',
+      one: 'תשלום',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanCreditTag => 'קרדיט · בריבית חברת האשראי';
+
+  @override
+  String get paymentPlanOnePayment => 'תשלום אחד';
+
+  @override
+  String get paymentPlanFewer => 'פחות תשלומים';
+
+  @override
+  String get paymentPlanMore => 'יותר תשלומים';
+
+  @override
+  String get paymentPlanAmountLabel => 'סה״כ לתשלום';
+
+  @override
+  String get paymentPlanFirstLabel => 'תשלום ראשון';
+
+  @override
+  String paymentPlanRestLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ועוד $count תשלומים של',
+      one: 'ועוד תשלום אחד של',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanEqualLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count תשלומים של',
+      one: 'תשלום אחד של',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count תשלומים של בערך',
+      one: 'תשלום אחד של בערך',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanInterestNote => '+ ריבית של חברת האשראי';
 }

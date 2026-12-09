@@ -1404,4 +1404,112 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deactivateTagsCannotDeactivate => 'Нельзя деактивировать';
+
+  @override
+  String get paymentPlanTitle => 'Сколько платежей?';
+
+  @override
+  String get paymentPlanFreeSection => 'Без процентов';
+
+  @override
+  String get paymentPlanContinue => 'Перейти к оплате';
+
+  @override
+  String paymentPlanInstallmentsSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count платежа без процентов',
+      many: '$count платежей без процентов',
+      few: '$count платежа без процентов',
+      one: '1 платёж',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count кредитного платежа',
+      many: '$count кредитных платежей',
+      few: '$count кредитных платежа',
+      one: '1 платёж',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'платежа',
+      many: 'платежей',
+      few: 'платежа',
+      one: 'платёж',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanCreditTag => 'Кредит · проценты компании-эмитента';
+
+  @override
+  String get paymentPlanOnePayment => 'Один платёж';
+
+  @override
+  String get paymentPlanFewer => 'Меньше платежей';
+
+  @override
+  String get paymentPlanMore => 'Больше платежей';
+
+  @override
+  String get paymentPlanAmountLabel => 'Итого к оплате';
+
+  @override
+  String get paymentPlanFirstLabel => 'Первый платёж';
+
+  @override
+  String paymentPlanRestLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Затем $count платежа по',
+      many: 'Затем $count платежей по',
+      few: 'Затем $count платежа по',
+      one: 'Затем $count платёж по',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanEqualLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count платежа по',
+      many: '$count платежей по',
+      few: '$count платежа по',
+      one: '$count платёж по',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count платежа примерно по',
+      many: '$count платежей примерно по',
+      few: '$count платежа примерно по',
+      one: '$count платёж примерно по',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanInterestNote => '+ проценты компании-эмитента';
 }

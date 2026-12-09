@@ -23,17 +23,20 @@ import '../session/presentation/product_card.dart';
 import 'data/card_brands_provider.dart';
 import 'data/deactivation_controller.dart';
 import 'data/gift_card_programs_provider.dart';
+import 'data/installment_policy_provider.dart';
 import 'data/payment_controller.dart';
 import 'data/payment_process_controller.dart';
 import 'data/payment_terminal_registry.dart';
 import 'domain/card_brand.dart';
 import 'domain/gift_card_program.dart';
 import 'domain/payment_method.dart';
+import 'domain/payment_plan.dart';
 import 'domain/payment_transaction.dart';
 import 'presentation/erp_preflight_dialog.dart';
 import 'presentation/gift_card_soon_dialog.dart';
 import 'presentation/keep_items_dialog.dart';
 import 'presentation/payment_logo.dart';
+import 'presentation/payment_plan_dialog.dart';
 import 'presentation/payment_process_dialog.dart';
 import '../../core/widgets/button_label.dart';
 
@@ -1303,6 +1306,21 @@ Future<void> runPaymentFlow({
     }
   }
 
+  // How many payments, when this store lets a sale of this size be split (the
+  // terminal must support it). Asked before the card, so the sale goes to the
+  // terminal with its credit terms; back cancels.
+  var plan = PaymentPlan.single;
+  final plans = ref.read(installmentPolicyProvider).plansFor(total);
+  if (plans.length > 1) {
+    final chosen = await showPaymentPlanDialog(
+      context,
+      total: total,
+      plans: plans,
+    );
+    if (chosen == null || !context.mounted) return;
+    plan = chosen;
+  }
+
   HapticFeedback.mediumImpact();
   // Capture notifiers + the router BEFORE the await. The `context` we were
   // handed comes from the payment-tile widget, which is rebuilt/deactivated
@@ -1317,6 +1335,7 @@ Future<void> runPaymentFlow({
     context: context,
     amount: total,
     method: method,
+    plan: plan,
   );
   paymentProcess.reset();
   // Clear the tag-deactivation and detach state so the next sale starts fresh.

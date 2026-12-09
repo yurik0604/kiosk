@@ -26,6 +26,7 @@ import '../data/deactivation_controller.dart';
 import '../data/payment_process_controller.dart';
 import '../data/receipt_delivery_service.dart';
 import '../domain/payment_method.dart';
+import '../domain/payment_plan.dart';
 import '../domain/payment_transaction.dart';
 import 'tag_deactivation_stage.dart';
 import 'thank_you_stage.dart';
@@ -35,6 +36,7 @@ Future<bool> showPaymentProcessDialog({
   required BuildContext context,
   required double amount,
   required PaymentMethod method,
+  PaymentPlan plan = PaymentPlan.single,
 }) async {
   final result = await showGeneralDialog<bool>(
     context: context,
@@ -43,7 +45,7 @@ Future<bool> showPaymentProcessDialog({
     barrierColor: Colors.black.withValues(alpha: 0.55),
     transitionDuration: const Duration(milliseconds: 320),
     pageBuilder: (ctx, _, _) =>
-        _PaymentProcessDialog(amount: amount, method: method),
+        _PaymentProcessDialog(amount: amount, method: method, plan: plan),
     transitionBuilder: (ctx, anim, _, child) {
       final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
       return FadeTransition(
@@ -59,10 +61,17 @@ Future<bool> showPaymentProcessDialog({
 }
 
 class _PaymentProcessDialog extends ConsumerStatefulWidget {
-  const _PaymentProcessDialog({required this.amount, required this.method});
+  const _PaymentProcessDialog({
+    required this.amount,
+    required this.method,
+    required this.plan,
+  });
 
   final double amount;
   final PaymentMethod method;
+
+  /// How the shopper chose to split the card payment.
+  final PaymentPlan plan;
 
   @override
   ConsumerState<_PaymentProcessDialog> createState() =>
@@ -119,7 +128,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         final reference = _beginAttempt();
         ref
             .read(paymentProcessControllerProvider.notifier)
-            .chargeCard(widget.amount, reference: reference);
+            .chargeCard(widget.amount, reference: reference, plan: widget.plan);
       }
     });
   }
@@ -294,6 +303,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         return _TerminalStage(
           key: const ValueKey('terminal'),
           amount: widget.amount,
+          plan: widget.plan,
           fmt: fmt,
           l10n: l10n,
           processing: txn.status == PaymentTransactionStatus.processing,
@@ -352,6 +362,7 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
         return _TerminalStage(
           key: const ValueKey('terminal'),
           amount: widget.amount,
+          plan: widget.plan,
           fmt: fmt,
           l10n: l10n,
           processing: false,
@@ -371,7 +382,11 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
             final reference = _beginAttempt();
             ref
                 .read(paymentProcessControllerProvider.notifier)
-                .chargeCard(widget.amount, reference: reference);
+                .chargeCard(
+                  widget.amount,
+                  reference: reference,
+                  plan: widget.plan,
+                );
           },
           onCancel: () {
             ref.read(paymentProcessControllerProvider.notifier).reset();
@@ -637,12 +652,16 @@ class _TerminalStage extends StatefulWidget {
   const _TerminalStage({
     super.key,
     required this.amount,
+    required this.plan,
     required this.fmt,
     required this.l10n,
     required this.processing,
   });
 
   final double amount;
+
+  /// Shown under the amount when the payment is split.
+  final PaymentPlan plan;
   final NumberFormat fmt;
   final AppLocalizations l10n;
   final bool processing;
@@ -803,6 +822,24 @@ class _TerminalStageState extends State<_TerminalStage>
                         ),
                   ),
                 ),
+                if (widget.plan.isSplit) ...[
+                  const SizedBox(height: KioskTokens.spaceXS),
+                  Text(
+                    switch (widget.plan.kind) {
+                      PaymentPlanKind.credit => l10n.paymentPlanCreditSummary(
+                        widget.plan.payments,
+                      ),
+                      _ => l10n.paymentPlanInstallmentsSummary(
+                        widget.plan.payments,
+                      ),
+                    },
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

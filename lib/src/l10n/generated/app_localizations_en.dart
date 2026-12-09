@@ -1389,4 +1389,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deactivateTagsCannotDeactivate => 'Can\'t be deactivated';
+
+  @override
+  String get paymentPlanTitle => 'How many payments?';
+
+  @override
+  String get paymentPlanFreeSection => 'No interest';
+
+  @override
+  String get paymentPlanContinue => 'Continue to payment';
+
+  @override
+  String paymentPlanInstallmentsSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments, no interest',
+      one: '1 payment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count credit payments',
+      one: '1 payment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'payments',
+      one: 'payment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanCreditTag => 'Credit · card company interest';
+
+  @override
+  String get paymentPlanOnePayment => 'One payment';
+
+  @override
+  String get paymentPlanFewer => 'Fewer payments';
+
+  @override
+  String get paymentPlanMore => 'More payments';
+
+  @override
+  String get paymentPlanAmountLabel => 'Total to pay';
+
+  @override
+  String get paymentPlanFirstLabel => 'First payment';
+
+  @override
+  String paymentPlanRestLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Then $count payments of',
+      one: 'Then 1 payment of',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanEqualLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments of',
+      one: '1 payment of',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments of about',
+      one: '1 payment of about',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanInterestNote => '+ the card company\'s interest';
 }

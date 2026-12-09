@@ -1407,4 +1407,100 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deactivateTagsCannotDeactivate => 'لا يمكن تعطيلها';
+
+  @override
+  String get paymentPlanTitle => 'كم دفعة؟';
+
+  @override
+  String get paymentPlanFreeSection => 'بدون فائدة';
+
+  @override
+  String get paymentPlanContinue => 'متابعة الدفع';
+
+  @override
+  String paymentPlanInstallmentsSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دفعات بدون فائدة',
+      one: 'دفعة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دفعات ائتمانية',
+      one: 'دفعة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'دفعات',
+      one: 'دفعة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanCreditTag => 'ائتمان · بفائدة شركة البطاقة';
+
+  @override
+  String get paymentPlanOnePayment => 'دفعة واحدة';
+
+  @override
+  String get paymentPlanFewer => 'دفعات أقل';
+
+  @override
+  String get paymentPlanMore => 'دفعات أكثر';
+
+  @override
+  String get paymentPlanAmountLabel => 'المبلغ الإجمالي';
+
+  @override
+  String get paymentPlanFirstLabel => 'الدفعة الأولى';
+
+  @override
+  String paymentPlanRestLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ثم $count دفعات بقيمة',
+      one: 'ثم دفعة واحدة بقيمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanEqualLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دفعات بقيمة',
+      one: 'دفعة واحدة بقيمة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String paymentPlanCreditLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دفعات بقيمة تقريبية',
+      one: 'دفعة واحدة بقيمة تقريبية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get paymentPlanInterestNote => '+ فائدة شركة البطاقة';
 }

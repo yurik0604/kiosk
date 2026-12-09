@@ -166,8 +166,12 @@ final localPaymentSettingsProvider =
 final paymentTerminalSelectionProvider = Provider<PaymentTerminalSelection>((
   ref,
 ) {
+  // Only the terminal's own settings: a change to what the checkout shows
+  // (card brands, installments, …) must not reconnect the terminal.
   final config = ref.watch(
-    kioskControllerProvider.select((s) => s.kiosk?.paymentConfig),
+    kioskControllerProvider.select(
+      (s) => s.kiosk?.paymentConfig.terminalSettings,
+    ),
   );
   // Only a vendor with settings made on the kiosk waits for them to load.
   final local =

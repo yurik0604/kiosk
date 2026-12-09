@@ -7,6 +7,7 @@ import 'package:kiosk/src/features/checkout/data/payment_process_controller.dart
 import 'package:kiosk/src/features/checkout/data/payment_recovery_service.dart';
 import 'package:kiosk/src/features/checkout/data/payment_terminal_registry.dart';
 import 'package:kiosk/src/features/checkout/data/simulated_payment_terminal.dart';
+import 'package:kiosk/src/features/checkout/domain/payment_plan.dart';
 import 'package:kiosk/src/features/checkout/domain/payment_terminal.dart';
 import 'package:kiosk/src/features/checkout/domain/payment_transaction.dart';
 import 'package:kiosk/src/features/transaction/data/transaction_recorder.dart';
@@ -40,11 +41,16 @@ class FakeTerminal implements PaymentTerminal {
   List<PaymentTransaction> chargeScript = const [];
   Object? chargeError;
 
+  /// The plan of the last charge.
+  PaymentPlan? lastPlan;
+
   @override
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,
+    PaymentPlan plan = PaymentPlan.single,
   }) {
+    lastPlan = plan;
     final c = StreamController<PaymentTransaction>();
     scheduleMicrotask(() {
       for (final e in chargeScript) {
@@ -321,6 +327,30 @@ void main() {
 
       expect(r, RecoveryResolution.voided);
       expect(repo.findByUuid(uuid)!.status, TxnStatus.voided);
+    });
+  });
+
+  group('payment plan', () {
+    Future<void> chargeWith(PaymentPlan plan) async {
+      await container
+          .read(paymentProcessControllerProvider.notifier)
+          .chargeCard(50, reference: 'ref-plan', plan: plan);
+      await pumpEventQueue();
+    }
+
+    test('reaches a terminal that can split payments', () async {
+      terminal.capabilities = const TerminalCapabilities(
+        canLookup: true,
+        canVoid: true,
+        canSplitPayments: true,
+      );
+      await chargeWith(PaymentPlan.credit(6));
+      expect(terminal.lastPlan, PaymentPlan.credit(6));
+    });
+
+    test('a terminal that can\'t split charges one payment', () async {
+      await chargeWith(PaymentPlan.installments(3));
+      expect(terminal.lastPlan, PaymentPlan.single);
     });
   });
 

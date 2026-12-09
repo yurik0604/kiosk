@@ -219,6 +219,34 @@ class FakeSynqpayDevice implements SynqpayTransport {
     };
   }
 
+  /// The request's credit terms as the terminal reports them on the
+  /// transaction: an installments split divides the amount equally, the
+  /// remainder added to the first payment.
+  static Map<String, dynamic> _creditTerms(Map<String, dynamic> params) {
+    final terms = params['creditTerms'] as String? ?? 'REGULAR';
+    switch (terms) {
+      case 'INSTALLMENTS':
+        final others = params['noOtherInstallmentPayments'] as int;
+        final amount = params['amount'] as int;
+        final other = amount ~/ (others + 1);
+        return {
+          'creditTerms': terms,
+          'noOtherInstallmentPayments': others,
+          'firstPayment': amount - other * others,
+          'otherPayment': other,
+          'paymentLinkedTo': 'NONE',
+        };
+      case 'CREDIT':
+        return {
+          'creditTerms': terms,
+          'noCreditPayments': params['noCreditPayments'],
+          'paymentLinkedTo': 'NONE',
+        };
+      default:
+        return {'creditTerms': terms};
+    }
+  }
+
   Map<String, dynamic> _transaction(
     Map<String, dynamic> params,
     String status,
@@ -243,7 +271,8 @@ class FakeSynqpayDevice implements SynqpayTransport {
       'maskedPan': '458008XXXXXX3303',
       'panSuffix': '3303',
       'terminalNo': 1,
-      'creditTerms': 'REGULAR',
+      // The credit terms as asked, echoed the way the terminal reports them.
+      ..._creditTerms(params),
       'panEntryMode': 'CONTACTLESS',
       'acquirer': 7,
       'acquirerName': 'קארדקום',

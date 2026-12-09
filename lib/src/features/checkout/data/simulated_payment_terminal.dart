@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../domain/payment_plan.dart';
 import '../domain/payment_terminal.dart';
 import '../domain/payment_transaction.dart';
 
@@ -16,6 +17,7 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
     this.capabilities = const TerminalCapabilities(
       canLookup: true,
       canVoid: true,
+      canSplitPayments: true,
     ),
     this.loseResultAfterCharge = false,
     this.cardDelay = const Duration(seconds: 3),
@@ -47,6 +49,7 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,
+    PaymentPlan plan = PaymentPlan.single,
   }) {
     _controller?.close();
     _scheduled?.cancel();
@@ -79,7 +82,7 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
       );
 
       _scheduled = Timer(authDelay, () {
-        final approval = _simulatedApproval(txnId, reference, amount);
+        final approval = _simulatedApproval(txnId, reference, amount, plan);
         _journal[reference] = approval;
         if (loseResultAfterCharge) {
           // Charged, but the kiosk never hears about it.
@@ -134,7 +137,9 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
     String txnId,
     String reference,
     double amount,
+    PaymentPlan plan,
   ) {
+    final split = plan.splitMinor((amount * 100).round());
     return {
       'simulated': true,
       'transaction_id': txnId,
@@ -146,8 +151,17 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
       'issuer_code': '2',
       'acquirer_code': '2',
       'brand_name': 'VISA (SIMULATED)',
-      'credit_type': '1',
-      'installments': 1,
+      // Shva credit types, as a real terminal reports them.
+      'credit_type': switch (plan.kind) {
+        PaymentPlanKind.single => '1',
+        PaymentPlanKind.credit => '6',
+        PaymentPlanKind.installments => '8',
+      },
+      'installments': plan.payments,
+      if (plan.kind == PaymentPlanKind.installments) ...{
+        'first_payment': split.first / 100,
+        'fixed_payment': split.other / 100,
+      },
       'terminal_number': 'SIM-TERMINAL',
       'terminal_name': 'Simulated terminal',
       'approved_at': DateTime.now().toIso8601String(),

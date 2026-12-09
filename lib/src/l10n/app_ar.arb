@@ -523,5 +523,21 @@
   "restoreTagsReaderNotConnected": "القارئ غير متصل",
   "restoreTagsUnknownItem": "غير موجود في الكتالوج",
   "deactivateTagsAlreadyDeactivated": "معطّلة مسبقًا",
-  "deactivateTagsCannotDeactivate": "لا يمكن تعطيلها"
+  "deactivateTagsCannotDeactivate": "لا يمكن تعطيلها",
+  "paymentPlanTitle": "كم دفعة؟",
+  "paymentPlanFreeSection": "بدون فائدة",
+  "paymentPlanContinue": "متابعة الدفع",
+  "paymentPlanInstallmentsSummary": "{count, plural, =1{دفعة واحدة} other{{count} دفعات بدون فائدة}}",
+  "paymentPlanCreditSummary": "{count, plural, =1{دفعة واحدة} other{{count} دفعات ائتمانية}}",
+  "paymentPlanCountLabel": "{count, plural, =1{دفعة} other{دفعات}}",
+  "paymentPlanCreditTag": "ائتمان · بفائدة شركة البطاقة",
+  "paymentPlanOnePayment": "دفعة واحدة",
+  "paymentPlanFewer": "دفعات أقل",
+  "paymentPlanMore": "دفعات أكثر",
+  "paymentPlanAmountLabel": "المبلغ الإجمالي",
+  "paymentPlanFirstLabel": "الدفعة الأولى",
+  "paymentPlanRestLabel": "{count, plural, =1{ثم دفعة واحدة بقيمة} other{ثم {count} دفعات بقيمة}}",
+  "paymentPlanEqualLabel": "{count, plural, =1{دفعة واحدة بقيمة} other{{count} دفعات بقيمة}}",
+  "paymentPlanCreditLabel": "{count, plural, =1{دفعة واحدة بقيمة تقريبية} other{{count} دفعات بقيمة تقريبية}}",
+  "paymentPlanInterestNote": "+ فائدة شركة البطاقة"
 }

@@ -4,6 +4,7 @@ import 'package:kiosk/src/features/checkout/data/synqpay/synqpay_approval.dart';
 import 'package:kiosk/src/features/checkout/data/synqpay/synqpay_client.dart';
 import 'package:kiosk/src/features/checkout/data/synqpay/synqpay_payment_terminal.dart';
 import 'package:kiosk/src/features/checkout/data/synqpay/synqpay_settings.dart';
+import 'package:kiosk/src/features/checkout/domain/payment_plan.dart';
 import 'package:kiosk/src/features/checkout/domain/payment_terminal.dart';
 import 'package:kiosk/src/features/checkout/domain/payment_transaction.dart';
 import 'package:kiosk/src/features/kiosk/domain/kiosk_payment_config.dart';
@@ -43,6 +44,64 @@ void main() {
       expect(device.journal['ref-1']!['currency'], 376);
       expect(device.endpoint!.apiKey, '1234abcd');
       expect(device.endpoint!.tls, isTrue);
+    });
+
+    test('one payment sends no credit terms (the REGULAR default)', () async {
+      final last = (await charge(10, 'ref-p1')).last;
+
+      expect(device.journal['ref-p1']!['creditTerms'], 'REGULAR');
+      expect(last.terminalResponse!['installments'], 1);
+      expect(last.terminalResponse!['credit_type'], '1');
+      expect(SynqpayPaymentTerminal.creditTerms(PaymentPlan.single), isEmpty);
+    });
+
+    test('interest-free payments go as INSTALLMENTS, counted after the '
+        'first', () async {
+      expect(SynqpayPaymentTerminal.creditTerms(PaymentPlan.installments(3)), {
+        'creditTerms': 'INSTALLMENTS',
+        'noOtherInstallmentPayments': 2,
+      });
+
+      final last =
+          (await terminal
+                  .charge(
+                    100,
+                    reference: 'ref-p2',
+                    plan: PaymentPlan.installments(3),
+                  )
+                  .toList())
+              .last;
+
+      expect(last.status, PaymentTransactionStatus.approved);
+      final approval = last.terminalResponse!;
+      expect(approval['credit_type'], '8');
+      expect(approval['credit_terms'], 'INSTALLMENTS');
+      expect(approval['installments'], 3);
+      // ₪100 / 3: the odd agora goes on the first payment.
+      expect(approval['first_payment'], 33.34);
+      expect(approval['fixed_payment'], 33.33);
+    });
+
+    test('credit payments go as CREDIT with the total count', () async {
+      expect(SynqpayPaymentTerminal.creditTerms(PaymentPlan.credit(12)), {
+        'creditTerms': 'CREDIT',
+        'noCreditPayments': 12,
+      });
+
+      final last =
+          (await terminal
+                  .charge(
+                    600,
+                    reference: 'ref-p3',
+                    plan: PaymentPlan.credit(12),
+                  )
+                  .toList())
+              .last;
+
+      expect(last.status, PaymentTransactionStatus.approved);
+      expect(last.terminalResponse!['credit_type'], '6');
+      expect(last.terminalResponse!['installments'], 12);
+      expect(terminal.capabilities.canSplitPayments, isTrue);
     });
 
     test('a host decline is declined with the card company message', () async {

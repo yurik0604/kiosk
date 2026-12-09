@@ -2483,6 +2483,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Can\'t be deactivated'**
   String get deactivateTagsCannotDeactivate;
+
+  /// Payment-count picker shown before the card terminal: title
+  ///
+  /// In en, this message translates to:
+  /// **'How many payments?'**
+  String get paymentPlanTitle;
+
+  /// No description provided for @paymentPlanFreeSection.
+  ///
+  /// In en, this message translates to:
+  /// **'No interest'**
+  String get paymentPlanFreeSection;
+
+  /// No description provided for @paymentPlanContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to payment'**
+  String get paymentPlanContinue;
+
+  /// On the terminal screen: the chosen interest-free split
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment} other{{count} payments, no interest}}'**
+  String paymentPlanInstallmentsSummary(int count);
+
+  /// On the terminal screen: the chosen credit split
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment} other{{count} credit payments}}'**
+  String paymentPlanCreditSummary(int count);
+
+  /// Payment-count stepper: the word under the number
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{payment} other{payments}}'**
+  String paymentPlanCountLabel(int count);
+
+  /// Payment-count stepper: tag for credit payments (the card company splits them, with interest)
+  ///
+  /// In en, this message translates to:
+  /// **'Credit · card company interest'**
+  String get paymentPlanCreditTag;
+
+  /// No description provided for @paymentPlanOnePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'One payment'**
+  String get paymentPlanOnePayment;
+
+  /// No description provided for @paymentPlanFewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer payments'**
+  String get paymentPlanFewer;
+
+  /// No description provided for @paymentPlanMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More payments'**
+  String get paymentPlanMore;
+
+  /// Payment-count dialog: the label over the total
+  ///
+  /// In en, this message translates to:
+  /// **'Total to pay'**
+  String get paymentPlanAmountLabel;
+
+  /// Label over the first interest-free payment (it takes the odd agorot)
+  ///
+  /// In en, this message translates to:
+  /// **'First payment'**
+  String get paymentPlanFirstLabel;
+
+  /// Label over the amount of each payment after the first (interest-free)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Then 1 payment of} other{Then {count} payments of}}'**
+  String paymentPlanRestLabel(int count);
+
+  /// Label over the amount of each payment, when all are equal (interest-free)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment of} other{{count} payments of}}'**
+  String paymentPlanEqualLabel(int count);
+
+  /// Label over the estimated amount of each credit payment
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 payment of about} other{{count} payments of about}}'**
+  String paymentPlanCreditLabel(int count);
+
+  /// Under a credit payment amount: the card company adds interest
+  ///
+  /// In en, this message translates to:
+  /// **'+ the card company\'s interest'**
+  String get paymentPlanInterestNote;
 }
 
 class _AppLocalizationsDelegate

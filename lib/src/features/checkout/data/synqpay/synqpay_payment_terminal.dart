@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../../../../core/logging/app_logger.dart';
 import '../../../kiosk/domain/kiosk_payment_config.dart';
+import '../../domain/payment_plan.dart';
 import '../../domain/payment_terminal.dart';
 import '../../domain/payment_transaction.dart';
 import 'synqpay_approval.dart';
@@ -26,7 +27,8 @@ final SynqpayClient synqpaySharedClient = SynqpayClient(
 ///
 /// - charge → `startTransaction` SALE (amount in agorot, `referenceId` = the
 ///   kiosk's transaction uuid, unique for the device's lifetime), with
-///   `transactionEvent` notifications for the card / PIN / authorization steps;
+///   `transactionEvent` notifications for the card / PIN / authorization steps
+///   and the shopper's [PaymentPlan] as its `creditTerms` (see [creditTerms]);
 /// - lookup → `getTransaction` by `REF_ID` (the device must be idle);
 /// - void → `startTransaction` VOID on the original reference (before
 ///   settlement only);
@@ -80,8 +82,11 @@ class SynqpayPaymentTerminal implements PaymentTerminal {
   _Charge? _active;
 
   @override
-  TerminalCapabilities get capabilities =>
-      const TerminalCapabilities(canLookup: true, canVoid: true);
+  TerminalCapabilities get capabilities => const TerminalCapabilities(
+    canLookup: true,
+    canVoid: true,
+    canSplitPayments: true,
+  );
 
   @override
   Future<void> initialize() async {
@@ -158,9 +163,10 @@ class SynqpayPaymentTerminal implements PaymentTerminal {
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,
+    PaymentPlan plan = PaymentPlan.single,
   }) {
     final controller = StreamController<PaymentTransaction>();
-    final charge = _Charge(reference, amount, controller);
+    final charge = _Charge(reference, amount, plan, controller);
     _active = charge;
     charge.emit(PaymentTransactionStatus.waitingForCard);
     unawaited(_run(charge));
@@ -204,6 +210,7 @@ class SynqpayPaymentTerminal implements PaymentTerminal {
           'amount': toMinorUnits(c.amount),
           'currency': settings.currency,
           'notifyEvents': true,
+          ...creditTerms(c.plan),
         },
         timeout: chargeTimeout,
       );
@@ -331,6 +338,24 @@ class SynqpayPaymentTerminal implements PaymentTerminal {
       'the terminal refused the sale (${e.data ?? e.message})',
     _ => 'the terminal refused the sale: ${e.message}',
   };
+
+  /// The `startTransaction` credit-terms fields for [plan]: none for a single
+  /// payment (the terminal's default, `REGULAR`); `INSTALLMENTS` with the
+  /// payments after the first (the terminal divides the amount equally and
+  /// adds the remainder to the first payment); `CREDIT` with the total number
+  /// of payments (the card company divides, with its interest).
+  static Map<String, Object> creditTerms(PaymentPlan plan) =>
+      switch (plan.kind) {
+        PaymentPlanKind.single => const {},
+        PaymentPlanKind.installments => {
+          'creditTerms': 'INSTALLMENTS',
+          'noOtherInstallmentPayments': plan.payments - 1,
+        },
+        PaymentPlanKind.credit => {
+          'creditTerms': 'CREDIT',
+          'noCreditPayments': plan.payments,
+        },
+      };
 
   /// Major units (shekels) → the minor units Synqpay expects (agorot).
   static int toMinorUnits(double amount) => (amount * 100).round();
@@ -483,10 +508,11 @@ class SynqpayPaymentTerminal implements PaymentTerminal {
 
 /// One charge in progress.
 class _Charge {
-  _Charge(this.reference, this.amount, this._controller);
+  _Charge(this.reference, this.amount, this.plan, this._controller);
 
   final String reference;
   final double amount;
+  final PaymentPlan plan;
   final StreamController<PaymentTransaction> _controller;
   final Completer<void> _done = Completer<void>();
 
@@ -535,7 +561,7 @@ class _Charge {
   void finish(PaymentTransaction outcome) {
     if (isDone) return;
     _log.i(
-      'Synqpay: charge $reference → ${outcome.status.name}'
+      'Synqpay: charge $reference ($plan) → ${outcome.status.name}'
       '${outcome.message == null ? '' : ' (${outcome.message})'}',
     );
     _controller.add(outcome);
