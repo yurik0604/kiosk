@@ -55,16 +55,17 @@ class KioskPreferences {
   /// Falls back to [defaultLanguageFallback] for unknown/blank codes.
   String get effectiveDefaultLanguage =>
       supportedLanguages.contains(defaultLanguage)
-          ? defaultLanguage
-          : defaultLanguageFallback;
+      ? defaultLanguage
+      : defaultLanguageFallback;
 
   factory KioskPreferences.fromJson(Map<String, dynamic> json) {
     final lang = (json['default_language'] as String?)?.trim();
     final color = (json['main_color'] as String?)?.trim();
     final languages = json['languages'];
     return KioskPreferences(
-      defaultLanguage:
-          (lang == null || lang.isEmpty) ? defaultLanguageFallback : lang,
+      defaultLanguage: (lang == null || lang.isEmpty)
+          ? defaultLanguageFallback
+          : lang,
       languages: languages is List
           ? languages.whereType<String>().map((l) => l.trim()).toList()
           : null,
@@ -73,10 +74,10 @@ class KioskPreferences {
   }
 
   Map<String, dynamic> toJson() => {
-        'default_language': defaultLanguage,
-        'languages': ?languages,
-        'main_color': ?mainColor,
-      };
+    'default_language': defaultLanguage,
+    'languages': ?languages,
+    'main_color': ?mainColor,
+  };
 
   KioskPreferences copyWith({
     String? defaultLanguage,

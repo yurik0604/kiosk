@@ -1935,7 +1935,10 @@ class _DeliveryStageState extends State<_DeliveryStage>
                     scheme: scheme,
                   ),
                   _DeliveryKind.sms => _SmsAnimation(t: t, scheme: scheme),
-                  _DeliveryKind.verify => _LookupAnimation(t: t, scheme: scheme),
+                  _DeliveryKind.verify => _LookupAnimation(
+                    t: t,
+                    scheme: scheme,
+                  ),
                 };
               },
             ),

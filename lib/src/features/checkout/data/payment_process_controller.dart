@@ -172,7 +172,8 @@ class PaymentProcessController extends Notifier<PaymentTransaction> {
           status: PaymentTransactionStatus.receiptFailed,
           message: switch (e) {
             ReceiptPrintException(:final message) => message,
-            TimeoutException() => 'No response within ${receiptTimeout.inSeconds} s',
+            TimeoutException() =>
+              'No response within ${receiptTimeout.inSeconds} s',
             _ => e.toString(),
           },
         );

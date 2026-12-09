@@ -44,11 +44,11 @@ class KioskPrinterConfig {
   }
 
   Map<String, dynamic> toJson() => {
-        'vendor': vendor,
-        'ip': ip,
-        'port': port,
-        'enabled': enabled,
-      };
+    'vendor': vendor,
+    'ip': ip,
+    'port': port,
+    'enabled': enabled,
+  };
 
   /// Map this server config onto the app's runtime [PrinterConfig] (the shape
   /// the factory + transport consume).
@@ -57,13 +57,9 @@ class KioskPrinterConfig {
   ///   name, defaulting to generic ESC/POS when unknown/empty.
   /// - [ip] → `host`, [port] → `port` (9100 when absent).
   PrinterConfig toPrinterConfig() {
-    final resolvedVendor = PrinterVendor.fromDisplayName(vendor) ??
-        PrinterVendor.escPosGeneric;
-    return PrinterConfig(
-      vendor: resolvedVendor,
-      host: ip,
-      port: port,
-    );
+    final resolvedVendor =
+        PrinterVendor.fromDisplayName(vendor) ?? PrinterVendor.escPosGeneric;
+    return PrinterConfig(vendor: resolvedVendor, host: ip, port: port);
   }
 
   KioskPrinterConfig copyWith({

@@ -234,24 +234,23 @@ class KioskRfidConfig {
 
   @override
   int get hashCode => Object.hash(
-        vendor,
-        ip,
-        port,
-        preventDuplicates,
-        Object.hashAll([
-          for (final e in _sortedEntries(antennas)) ...[e.key, e.value],
-        ]),
-        mask,
-        cartActivation,
-        singulation,
-        deactivation,
-        detacher,
-      );
+    vendor,
+    ip,
+    port,
+    preventDuplicates,
+    Object.hashAll([
+      for (final e in _sortedEntries(antennas)) ...[e.key, e.value],
+    ]),
+    mask,
+    cartActivation,
+    singulation,
+    deactivation,
+    detacher,
+  );
 
   static List<MapEntry<int, AntennaSettings>> _sortedEntries(
     Map<int, AntennaSettings> m,
-  ) =>
-      m.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  ) => m.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
 
   static bool _antennasEqual(
     Map<int, AntennaSettings> a,

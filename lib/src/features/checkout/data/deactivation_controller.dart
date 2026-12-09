@@ -63,13 +63,12 @@ class DeactivationState {
     int? total,
     List<TagWriteResult>? results,
     String? error,
-  }) =>
-      DeactivationState(
-        phase: phase ?? this.phase,
-        total: total ?? this.total,
-        results: results ?? this.results,
-        error: error ?? this.error,
-      );
+  }) => DeactivationState(
+    phase: phase ?? this.phase,
+    total: total ?? this.total,
+    results: results ?? this.results,
+    error: error ?? this.error,
+  );
 }
 
 /// Drives the post-payment "deactivate paid tags" pipeline step.
@@ -183,7 +182,10 @@ class DeactivationController extends Notifier<DeactivationState> {
       return;
     }
     final config = _config;
-    state = state.copyWith(phase: DeactivationPhase.running, total: failed.length);
+    state = state.copyWith(
+      phase: DeactivationPhase.running,
+      total: failed.length,
+    );
     await _runMaskEpc(config, failed);
   }
 
@@ -193,5 +195,5 @@ class DeactivationController extends Notifier<DeactivationState> {
 
 final deactivationControllerProvider =
     NotifierProvider<DeactivationController, DeactivationState>(
-  DeactivationController.new,
-);
+      DeactivationController.new,
+    );

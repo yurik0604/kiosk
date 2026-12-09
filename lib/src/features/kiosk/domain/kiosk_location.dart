@@ -19,11 +19,7 @@ class KioskLocation {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'label': label,
-      };
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'label': label};
 
   @override
   bool operator ==(Object other) =>

@@ -1,12 +1,7 @@
 import '../data/kiosk_service.dart';
 import 'kiosk.dart';
 
-enum KioskStatus {
-  unknown,
-  loading,
-  ready,
-  error,
-}
+enum KioskStatus { unknown, loading, ready, error }
 
 /// Global state of the device's kiosk (the `Kiosks` swagger entity).
 class KioskStateData {
@@ -29,13 +24,9 @@ class KioskStateData {
   const KioskStateData.unknown() : this(status: KioskStatus.unknown);
   const KioskStateData.loading() : this(status: KioskStatus.loading);
   const KioskStateData.ready(Kiosk kiosk)
-      : this(status: KioskStatus.ready, kiosk: kiosk);
+    : this(status: KioskStatus.ready, kiosk: kiosk);
   const KioskStateData.error(String error, {KioskFailureReason? reason})
-      : this(
-          status: KioskStatus.error,
-          error: error,
-          failureReason: reason,
-        );
+    : this(status: KioskStatus.error, error: error, failureReason: reason);
 
   int? get kioskId => kiosk?.id;
   bool get isReady => status == KioskStatus.ready && kiosk != null;

@@ -122,8 +122,9 @@ class _ThankYouDialogState extends State<_ThankYouDialog>
                 child: AnimatedBuilder(
                   animation: Listenable.merge([_entry, _shimmer]),
                   builder: (context, _) {
-                    final ring = Curves.easeOutCubic
-                        .transform((_entry.value * 1.3).clamp(0.0, 1.0));
+                    final ring = Curves.easeOutCubic.transform(
+                      (_entry.value * 1.3).clamp(0.0, 1.0),
+                    );
                     return Stack(
                       alignment: Alignment.center,
                       children: [
@@ -186,23 +187,23 @@ class _ThankYouDialogState extends State<_ThankYouDialog>
                 l10n.thankYouTitle,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: scheme.primary,
-                      letterSpacing: -1.4,
-                      fontSize: 80,
-                      height: 1.0,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  color: scheme.primary,
+                  letterSpacing: -1.4,
+                  fontSize: 80,
+                  height: 1.0,
+                ),
               ),
               const SizedBox(height: KioskTokens.spaceM),
               Text(
                 l10n.thankYouBody,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w400,
-                      height: 1.35,
-                      fontSize: 30,
-                    ),
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w400,
+                  height: 1.35,
+                  fontSize: 30,
+                ),
               ),
               // Notable success confirmation, in green text (no card), animated
               // in shortly after the header lands: the process is done and the
@@ -254,20 +255,17 @@ class _SuccessPanel extends StatelessWidget {
         final t = reveal.value.clamp(0.0, 1.0);
         return Opacity(
           opacity: t,
-          child: Transform.scale(
-            scale: 0.85 + 0.15 * t,
-            child: child,
-          ),
+          child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
         );
       },
       child: Text(
         message,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: _green,
-              fontWeight: FontWeight.w800,
-              height: 1.35,
-            ),
+          color: _green,
+          fontWeight: FontWeight.w800,
+          height: 1.35,
+        ),
       ),
     );
   }
@@ -321,10 +319,7 @@ class _Sparkle extends StatelessWidget {
         child: Container(
           width: 8,
           height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
       ),
     );
@@ -374,11 +369,10 @@ class _FinishButtonState extends State<_FinishButton>
         child: AnimatedBuilder(
           animation: _ticker,
           builder: (context, _) {
-            final remaining = (widget.duration.inMilliseconds *
-                    (1 - _ticker.value) /
-                    1000)
-                .ceil()
-                .clamp(0, widget.duration.inSeconds);
+            final remaining =
+                (widget.duration.inMilliseconds * (1 - _ticker.value) / 1000)
+                    .ceil()
+                    .clamp(0, widget.duration.inSeconds);
             final label = remaining > 0
                 ? '${l10n.thankYouFinish.toUpperCase()}  ·  $remaining'
                 : l10n.thankYouFinish.toUpperCase();
@@ -386,10 +380,10 @@ class _FinishButtonState extends State<_FinishButton>
               label,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.5,
+              ),
             );
           },
         ),

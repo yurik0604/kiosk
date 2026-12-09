@@ -149,88 +149,87 @@ class _RunningViewState extends State<_RunningView>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-          // Top icon: a pulsing HAND — the "stop / do not remove" cue, tinted to
-          // the error color so it reads as a firm instruction, not decoration.
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, child) {
-              final glow = 0.15 + 0.20 * _pulse.value;
-              return Container(
-                width: 156,
-                height: 156,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.errorContainer,
-                  boxShadow: [
-                    BoxShadow(
-                      color: scheme.error.withValues(alpha: glow),
-                      blurRadius: 40,
-                      spreadRadius: 4,
-                    ),
-                  ],
-                ),
-                child: child,
-              );
-            },
-            // The hand glyph sits right-of-centre and slightly high within its
-            // bounding box, so box-centring looks shifted right/up — nudge it
-            // left and down a few px to look optically centred in the circle.
-            child: Transform.translate(
-              offset: const Offset(-4, 3),
-              child: Icon(
-                Icons.pan_tool_rounded,
-                size: 76,
-                color: scheme.onErrorContainer,
+        // Top icon: a pulsing HAND — the "stop / do not remove" cue, tinted to
+        // the error color so it reads as a firm instruction, not decoration.
+        AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, child) {
+            final glow = 0.15 + 0.20 * _pulse.value;
+            return Container(
+              width: 156,
+              height: 156,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.errorContainer,
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.error.withValues(alpha: glow),
+                    blurRadius: 40,
+                    spreadRadius: 4,
+                  ),
+                ],
               ),
+              child: child,
+            );
+          },
+          // The hand glyph sits right-of-centre and slightly high within its
+          // bounding box, so box-centring looks shifted right/up — nudge it
+          // left and down a few px to look optically centred in the circle.
+          child: Transform.translate(
+            offset: const Offset(-4, 3),
+            child: Icon(
+              Icons.pan_tool_rounded,
+              size: 76,
+              color: scheme.onErrorContainer,
             ),
           ),
-          const SizedBox(height: KioskTokens.spaceL),
-          // Title: the "do not remove the items" instruction itself.
-          Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
-            child: Text(
-              widget.title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+        ),
+        const SizedBox(height: KioskTokens.spaceL),
+        // Title: the "do not remove the items" instruction itself.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
+          child: Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: KioskTokens.spaceL),
+        // Subtitle: the description of what's happening — shown in an
+        // error-tinted callout so it clearly draws the shopper's attention.
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KioskTokens.spaceL,
+            vertical: KioskTokens.spaceL,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.errorContainer.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+          ),
+          child: Text(
+            widget.body,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: scheme.onSurface,
+              height: 1.45,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: KioskTokens.spaceL),
-          // Subtitle: the description of what's happening — shown in an
-          // error-tinted callout so it clearly draws the shopper's attention.
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KioskTokens.spaceL,
-              vertical: KioskTokens.spaceL,
-            ),
-            decoration: BoxDecoration(
-              color: scheme.errorContainer.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-            ),
-            child: Text(
-              widget.body,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: scheme.onSurface,
-                    height: 1.45,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
+        ),
+        const SizedBox(height: KioskTokens.spaceXL),
+        SizedBox(
+          width: 200,
+          child: LinearProgressIndicator(
+            borderRadius: BorderRadius.circular(8),
+            minHeight: 6,
+            backgroundColor: scheme.surfaceContainerHighest,
+            color: scheme.primary,
           ),
-          const SizedBox(height: KioskTokens.spaceXL),
-          SizedBox(
-            width: 200,
-            child: LinearProgressIndicator(
-              borderRadius: BorderRadius.circular(8),
-              minHeight: 6,
-              backgroundColor: scheme.surfaceContainerHighest,
-              color: scheme.primary,
-            ),
-          ),
-        ],
+        ),
+      ],
     );
   }
 }
@@ -299,9 +298,9 @@ class _ProblemView extends StatelessWidget {
           title,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: scheme.error,
-              ),
+            fontWeight: FontWeight.w800,
+            color: scheme.error,
+          ),
         ),
         const SizedBox(height: KioskTokens.spaceL),
         // Critical instruction in an error-tinted callout so the warning about
@@ -320,10 +319,10 @@ class _ProblemView extends StatelessWidget {
             body,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: scheme.onSurface,
-                  height: 1.45,
-                  fontWeight: FontWeight.w700,
-                ),
+              color: scheme.onSurface,
+              height: 1.45,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
         if (failedItems.isNotEmpty) ...[
@@ -334,9 +333,9 @@ class _ProblemView extends StatelessWidget {
               child: Text(
                 failedListTitle!,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             const SizedBox(height: KioskTokens.spaceS),
@@ -352,8 +351,7 @@ class _ProblemView extends StatelessWidget {
               itemCount: failedItems.length,
               separatorBuilder: (_, _) =>
                   const SizedBox(height: KioskTokens.spaceS),
-              itemBuilder: (context, i) =>
-                  _FailedItemRow(item: failedItems[i]),
+              itemBuilder: (context, i) => _FailedItemRow(item: failedItems[i]),
             ),
           ),
         ],
@@ -369,9 +367,7 @@ class _ProblemView extends StatelessWidget {
               onRetry();
             },
             style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(
-                vertical: KioskTokens.spaceM,
-              ),
+              padding: const EdgeInsets.symmetric(vertical: KioskTokens.spaceM),
             ),
             child: Text(retryLabel),
           ),
@@ -415,9 +411,9 @@ class _FailedItemRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.onSurface,
-                      ),
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
                 if (item.barcode.isNotEmpty) ...[
                   const SizedBox(height: 2),
@@ -426,9 +422,9 @@ class _FailedItemRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
