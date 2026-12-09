@@ -203,51 +203,62 @@ class _ProductBody extends ConsumerWidget {
       ),
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
+    // Two columns: the product details on the image side, and a price column
+    // against the card's trailing border. The price column spans the card's
+    // full height, so a discount (original + discount + final, stacked) fits
+    // beside the details instead of adding a row — a discounted card is
+    // exactly as tall as a full-price one.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Row 1 — the model (style) code, above the product name. Shown exactly
-        // as stored (no case change) and always left-to-right, since it's a
-        // code; omitted when the item has none.
-        if (product.model.isNotEmpty) ...[
-          Text(
-            product.model,
-            textDirection: TextDirection.ltr,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: scheme.secondary,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 2.2,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // The model (style) code, above the product name. Shown exactly
+              // as stored (no case change) and always left-to-right, since
+              // it's a code; omitted when the item has none.
+              if (product.model.isNotEmpty) ...[
+                Text(
+                  product.model,
+                  textDirection: TextDirection.ltr,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.secondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                SizedBox(height: s(6)),
+              ],
+              // Product name on a single line, cut with an ellipsis when too
+              // long.
+              Text(
+                product.name,
+                style: nameStyle?.copyWith(
+                  fontSize: (nameStyle.fontSize ?? 28) * _kNameScale,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface.withValues(alpha: 0.72),
+                  height: 1.15,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+              ),
+              SizedBox(height: s(KioskTokens.spaceXS)),
+              barcode,
+              SizedBox(height: s(KioskTokens.spaceS)),
+              // The chips sit on the card's bottom line, level with the final
+              // price.
+              chips,
+            ],
           ),
-          SizedBox(height: s(6)),
-        ],
-        // Row 2 — product name spanning the full width on a single line,
-        // cut with an ellipsis when too long.
-        Text(
-          product.name,
-          style: nameStyle?.copyWith(
-            fontSize: (nameStyle.fontSize ?? 28) * _kNameScale,
-            fontWeight: FontWeight.w600,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: 0.72),
-            height: 1.15,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          softWrap: false,
         ),
-        SizedBox(height: s(KioskTokens.spaceXS)),
-        // Row 3 — a 2-column grid whose rows are aligned pairwise with the
-        // price column: the attribute chips always sit on the final-price row,
-        // and the barcode sits on the discount row (or directly above the
-        // chips when there is no discount).
-        _DetailsPriceGrid(item: item, fmt: fmt, barcode: barcode, chips: chips),
+        SizedBox(width: s(KioskTokens.spaceS)),
+        _PriceColumn(item: item, fmt: fmt),
       ],
     );
   }
@@ -272,183 +283,132 @@ class _ProductBody extends ConsumerWidget {
   }
 }
 
-/// Row 3 of the card body: a two-column [Table] that keeps the left column
-/// (barcode / chips / discount label) aligned row-for-row with the price
-/// column. The price column is [IntrinsicColumnWidth] and end-aligned, so every
-/// amount hugs the card's trailing border (decimals line up), matching the
-/// totals panel.
+/// The card's price column, hugging the trailing border (the far side from
+/// the product name — the left edge in RTL), bottom-aligned with the chips.
 ///
-///   no discount              with discount
-///   ┌────────────┬────────┐  ┌──────────────┬────────────┐
-///   │ barcode    │        │  │ barcode      │  ₪original  │  (strikethrough)
-///   ├────────────┼────────┤  ├──────────────┼────────────┤
-///   │ chips      │ ₪final │  │ «label»      │  -₪discount │
-///   └────────────┴────────┘  ├──────────────┼────────────┤
-///                            │ chips        │  ₪final     │
-///                            └──────────────┴────────────┘
+///   no discount        with discount
+///                      ┌──────────────────────┐
+///                      │            ₪original │  (strikethrough)
+///                      │ «label»  -₪discount  │  (tinted pill)
+///   ┌────────┐         │                      │
+///   │ ₪final │         │ ₪final               │
+///   └────────┘         └──────────────────────┘
 ///
-/// The chips always sit on the final-price row; the barcode pairs with the
-/// original price. Only bare amounts live in the price column. The discount
-/// *label* sits at the start (image side) of the left column, vertically
-/// centered against its value.
-class _DetailsPriceGrid extends ConsumerWidget {
-  const _DetailsPriceGrid({
-    required this.item,
-    required this.fmt,
-    required this.barcode,
-    required this.chips,
-  });
+/// The discount label sits right next to its amount, inside one pill. The
+/// strike-through original and the discount amount share one font and are
+/// rendered with [Currency.decimalAligned] against a shared whole-part slot,
+/// so their decimal points line up — dot below dot.
+class _PriceColumn extends ConsumerWidget {
+  const _PriceColumn({required this.item, required this.fmt});
 
   final CartItem item;
   final CurrencyFormat fmt;
-  final Widget barcode;
-  final Widget chips;
+
+  /// Horizontal padding inside the discount pill. The original price above it
+  /// gets the same end padding, so both amounts keep a shared decimal axis.
+  static const double _pillHPadding = 8;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context);
-    final product = item.item;
     final s = ModalScale.of(context);
 
     final session = ref.watch(sessionControllerProvider);
     final memberSaves = session.memberSavingsFor(item);
-    final effectivePrice = session.effectivePriceFor(item);
     final hasMemberDiscount = memberSaves > 0.005;
+    final finalAmount = hasMemberDiscount
+        ? session.effectivePriceFor(item)
+        : item.item.price;
 
-    final priceBase = Theme.of(context).textTheme.headlineMedium;
-    final priceTextStyle = priceBase?.copyWith(
-      fontSize: (priceBase.fontSize ?? 28) * _kPriceScale,
-      color: scheme.primary,
-      fontWeight: FontWeight.w800,
-      height: 1.0,
-      letterSpacing: -0.5,
-    );
-    final discountLabelStyle = Theme.of(context).textTheme.labelMedium
-        ?.copyWith(
-          color: scheme.error,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.2,
-          height: 1.0,
-        );
-    final discountAmountStyle = Theme.of(context).textTheme.titleMedium
-        ?.copyWith(color: scheme.error, fontWeight: FontWeight.w700);
-    final strikeStyle = Theme.of(context).textTheme.titleMedium?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontWeight: FontWeight.w700,
-      decoration: TextDecoration.lineThrough,
-    );
-
-    // Discount context, if any. The catalog carries a single price with no
-    // sale concept, so the only discount shown is the club-member discount.
-    final ({String label, double from, double savings, double to})? discount;
-    if (hasMemberDiscount) {
-      discount = (
-        label: l10n.memberDiscountShort.toUpperCase(),
-        from: product.price,
-        savings: memberSaves,
-        to: effectivePrice,
-      );
-    } else {
-      discount = null;
-    }
-
-    // A row of the outer two-column Table. Column 0 is flexible and absorbs all
-    // slack, pushing the intrinsic price column flush against the card's trailing
-    // border (the far side from the product name — the left edge in RTL): the
-    // price block hugs that outer edge.
-    TableRow priceRow(
-      Widget left,
-      Widget right, {
-      TableCellVerticalAlignment valign = TableCellVerticalAlignment.bottom,
-    }) => TableRow(
-      children: [
-        TableCell(
-          verticalAlignment: valign,
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(end: s(KioskTokens.spaceS)),
-            child: left,
-          ),
-        ),
-        TableCell(verticalAlignment: valign, child: right),
-      ],
-    );
-
-    // The emphasized final price, left-aligned so its ₪ sits on the card border
-    // like the bottom totals panel's total.
-    Widget finalPrice(String text) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Currency.amount(text, style: priceTextStyle),
+    final priceBase = theme.textTheme.headlineMedium;
+    final finalPrice = Currency.amount(
+      fmt.format(finalAmount),
+      style: priceBase?.copyWith(
+        fontSize: (priceBase.fontSize ?? 28) * _kPriceScale,
+        color: scheme.primary,
+        fontWeight: FontWeight.w800,
+        height: 1.0,
+        letterSpacing: -0.5,
       ),
     );
 
-    // A spacer row that adds vertical breathing room between two price rows.
-    TableRow gap(double height) => TableRow(
-      children: [
-        SizedBox(height: height),
-        const SizedBox.shrink(),
-      ],
+    // The catalog carries a single price with no sale concept, so the only
+    // discount shown is the club-member discount.
+    if (!hasMemberDiscount) return finalPrice;
+
+    final strikeStyle = theme.textTheme.titleMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontWeight: FontWeight.w700,
+      decoration: TextDecoration.lineThrough,
+      height: 1.2,
+    );
+    final discountAmountStyle = theme.textTheme.titleMedium?.copyWith(
+      color: scheme.error,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+    );
+    final discountLabelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: scheme.error,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.4,
     );
 
-    final List<TableRow> tableRows;
-    if (discount != null) {
-      // The strike-through original and the discount share one font. Render each
-      // with [Currency.decimalAligned]: the whole part (`₪65`, `-₪20`) is right-
-      // aligned inside a shared-width slot and the `.00` follows, so both rows'
-      // decimal points land on the same vertical axis — dot below dot — no matter
-      // how many integer digits each has. The slot width is the widest of the two
-      // whole parts, measured with the actual text styles. The big final price is
-      // border-anchored on its own row below.
-      final originalParts = fmt.formatParts(discount.from);
-      final savingsParts = fmt.formatParts(discount.savings, signed: true);
-      final wholeSlot = math.max(
-        Currency.measureWidth(originalParts.whole, strikeStyle),
-        Currency.measureWidth(savingsParts.whole, discountAmountStyle),
-      );
-      tableRows = [
-        priceRow(
-          barcode,
-          Currency.decimalAligned(
+    final originalParts = fmt.formatParts(item.item.price);
+    final savingsParts = fmt.formatParts(memberSaves, signed: true);
+    final wholeSlot = math.max(
+      Currency.measureWidth(originalParts.whole, strikeStyle),
+      Currency.measureWidth(savingsParts.whole, discountAmountStyle),
+    );
+    final pillHPadding = s(_pillHPadding);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.only(end: pillHPadding),
+          child: Currency.decimalAligned(
             originalParts,
             style: strikeStyle,
             wholeSlot: wholeSlot,
           ),
         ),
-        gap(2),
-        priceRow(
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              discount.label,
-              style: discountLabelStyle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        SizedBox(height: s(4)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.error.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: pillHPadding,
+              vertical: s(2),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  l10n.memberDiscountShort,
+                  style: discountLabelStyle,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+                SizedBox(width: s(6)),
+                Currency.decimalAligned(
+                  savingsParts,
+                  style: discountAmountStyle,
+                  wholeSlot: wholeSlot,
+                ),
+              ],
             ),
           ),
-          Currency.decimalAligned(
-            savingsParts,
-            style: discountAmountStyle,
-            wholeSlot: wholeSlot,
-          ),
-          valign: TableCellVerticalAlignment.middle,
         ),
-        gap(s(KioskTokens.spaceS)),
-        priceRow(chips, finalPrice(fmt.format(discount.to))),
-      ];
-    } else {
-      tableRows = [
-        priceRow(barcode, const SizedBox.shrink()),
-        gap(s(KioskTokens.spaceS)),
-        priceRow(chips, finalPrice(fmt.format(product.price))),
-      ];
-    }
-
-    return Table(
-      columnWidths: const {0: FlexColumnWidth(), 1: IntrinsicColumnWidth()},
-      defaultVerticalAlignment: TableCellVerticalAlignment.bottom,
-      children: tableRows,
+        SizedBox(height: s(KioskTokens.spaceXS)),
+        finalPrice,
+      ],
     );
   }
 }
