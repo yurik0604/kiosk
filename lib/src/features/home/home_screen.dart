@@ -424,8 +424,8 @@ class _Hero extends StatelessWidget {
         // Scale the hero typography to the card so it never overflows on
         // small (mobile) screens while keeping its impact on large kiosks.
         final side = constraints.biggest.shortestSide;
-        final titleSize = (side * 0.16).clamp(32.0, 96.0);
-        final subtitleSize = (side * 0.06).clamp(16.0, 38.0);
+        final titleSize = (side * 0.12).clamp(32.0, 72.0);
+        final subtitleSize = (side * 0.045).clamp(16.0, 28.0);
         return Container(
           width: double.infinity,
           decoration: BoxDecoration(
@@ -551,11 +551,11 @@ class _StartSessionButton extends StatefulWidget {
 
 class _StartSessionButtonState extends State<_StartSessionButton>
     with SingleTickerProviderStateMixin {
-  /// The button's height as a share of the screen's shortest side (120 on an
+  /// The button's height as a share of the screen's shortest side (96 on an
   /// 800-wide tablet), within a comfortable range for any kiosk screen.
-  static const double _heightShare = 0.15;
-  static const double _minHeight = 96;
-  static const double _maxHeight = 160;
+  static const double _heightShare = 0.12;
+  static const double _minHeight = 80;
+  static const double _maxHeight = 128;
 
   /// The label's size as a share of the button's height, so the text keeps
   /// the same weight inside the button on every screen (a long translation

@@ -16,6 +16,7 @@ import 'src/core/network/connectivity_controller.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
 import 'src/core/theme/appearance_controller.dart';
+import 'src/core/theme/ui_scale.dart';
 import 'src/features/catalog/data/catalog_repository.dart';
 import 'src/features/catalog/data/catalog_sync_controller.dart';
 import 'src/features/checkout/data/payment_recovery_service.dart';
@@ -125,25 +126,30 @@ class KioskApp extends ConsumerWidget {
       supportedLocales: supportedAppLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: router,
-      // Titles are sized for a full-size kiosk display and buttons for a 10"
-      // tablet; scale both to the actual screen (MediaQuery only exists below
-      // MaterialApp, hence here).
-      builder: (context, child) {
-        final size = MediaQuery.sizeOf(context);
-        final titleScale = AppTheme.titleScaleFor(size);
-        final controlScale = AppTheme.controlScaleFor(size);
-        final content = child ?? const SizedBox.shrink();
-        if (titleScale == 1.0 && controlScale == 1.0) return content;
-        return Theme(
-          data: AppTheme.light(
-            locale: locale,
-            titleScale: titleScale,
-            controlScale: controlScale,
-            accent: accent,
-          ),
-          child: content,
-        );
-      },
+      // A screen bigger than the 10" design tablet shows the tablet layout
+      // scaled up ([UiScale]); within it, titles and buttons follow the
+      // (design-sized) screen. MediaQuery only exists below MaterialApp,
+      // hence here.
+      builder: (context, child) => UiScale(
+        child: Builder(
+          builder: (context) {
+            final size = MediaQuery.sizeOf(context);
+            final titleScale = AppTheme.titleScaleFor(size);
+            final controlScale = AppTheme.controlScaleFor(size);
+            final content = child ?? const SizedBox.shrink();
+            if (titleScale == 1.0 && controlScale == 1.0) return content;
+            return Theme(
+              data: AppTheme.light(
+                locale: locale,
+                titleScale: titleScale,
+                controlScale: controlScale,
+                accent: accent,
+              ),
+              child: content,
+            );
+          },
+        ),
+      ),
     );
   }
 }
