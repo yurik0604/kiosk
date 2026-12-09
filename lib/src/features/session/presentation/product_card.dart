@@ -289,25 +289,22 @@ class _ProductBody extends ConsumerWidget {
 ///
 ///   no discount        with discount
 ///                      ┌──────────────────────┐
-///                      │            ₪original │  (strikethrough)
-///                      │ «label»  -₪discount  │  (tinted pill)
+///                      │            ₪original │  (small, muted, struck)
+///                      │ «label»  -₪discount  │  (small, soft red)
 ///   ┌────────┐         │                      │
 ///   │ ₪final │         │ ₪final               │
 ///   └────────┘         └──────────────────────┘
 ///
-/// The discount label sits right next to its amount, inside one pill. The
-/// strike-through original and the discount amount share one font and are
-/// rendered with [Currency.decimalAligned] against a shared whole-part slot,
-/// so their decimal points line up — dot below dot.
+/// The original and the discount are quiet secondary lines — light weight,
+/// small, no background — so the final price stays the one bold figure. The
+/// struck original and the discount amount share one font and are rendered
+/// with [Currency.decimalAligned] against a shared whole-part slot, so their
+/// decimal points line up — dot below dot.
 class _PriceColumn extends ConsumerWidget {
   const _PriceColumn({required this.item, required this.fmt});
 
   final CartItem item;
   final CurrencyFormat fmt;
-
-  /// Horizontal padding inside the discount pill. The original price above it
-  /// gets the same end padding, so both amounts keep a shared decimal axis.
-  static const double _pillHPadding = 8;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,36 +321,45 @@ class _PriceColumn extends ConsumerWidget {
         : item.item.price;
 
     final priceBase = theme.textTheme.headlineMedium;
+    final finalStyle = priceBase?.copyWith(
+      fontSize: (priceBase.fontSize ?? 28) * _kPriceScale,
+      color: scheme.primary,
+      fontWeight: FontWeight.w800,
+      height: 1.0,
+      letterSpacing: -0.5,
+    );
     final finalPrice = Currency.amount(
       fmt.format(finalAmount),
-      style: priceBase?.copyWith(
-        fontSize: (priceBase.fontSize ?? 28) * _kPriceScale,
-        color: scheme.primary,
-        fontWeight: FontWeight.w800,
-        height: 1.0,
-        letterSpacing: -0.5,
-      ),
+      style: finalStyle,
     );
 
     // The catalog carries a single price with no sale concept, so the only
     // discount shown is the club-member discount.
     if (!hasMemberDiscount) return finalPrice;
 
-    final strikeStyle = theme.textTheme.titleMedium?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontWeight: FontWeight.w700,
+    // Secondary lines: small and light, so they don't compete with the final
+    // price. The struck original is muted; the discount a softened red.
+    final muted = scheme.onSurfaceVariant.withValues(alpha: 0.7);
+    final discountColor = Color.lerp(
+      scheme.error,
+      scheme.onSurfaceVariant,
+      0.2,
+    );
+    final strikeStyle = theme.textTheme.titleSmall?.copyWith(
+      color: muted,
+      fontWeight: FontWeight.w400,
       decoration: TextDecoration.lineThrough,
+      decorationColor: muted,
       height: 1.2,
     );
-    final discountAmountStyle = theme.textTheme.titleMedium?.copyWith(
-      color: scheme.error,
-      fontWeight: FontWeight.w700,
+    final discountAmountStyle = theme.textTheme.titleSmall?.copyWith(
+      color: discountColor,
+      fontWeight: FontWeight.w600,
       height: 1.2,
     );
     final discountLabelStyle = theme.textTheme.labelMedium?.copyWith(
-      color: scheme.error,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 0.4,
+      color: discountColor,
+      fontWeight: FontWeight.w500,
     );
 
     final originalParts = fmt.formatParts(item.item.price);
@@ -362,54 +368,91 @@ class _PriceColumn extends ConsumerWidget {
       Currency.measureWidth(originalParts.whole, strikeStyle),
       Currency.measureWidth(savingsParts.whole, discountAmountStyle),
     );
-    final pillHPadding = s(_pillHPadding);
-
+    // Each line sits on a baseline a whole number of physical pixels from the
+    // column's top (see [_PixelLine]): the list scrolls by fractional pixels
+    // and the renderer snaps every text run to the pixel grid on its own, so
+    // lines at fractional distances would round apart and visibly jiggle
+    // against each other while scrolling.
+    final px = _PixelLine.snapper(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Padding(
-          padding: EdgeInsetsDirectional.only(end: pillHPadding),
+        _PixelLine(
+          style: strikeStyle,
           child: Currency.decimalAligned(
             originalParts,
             style: strikeStyle,
             wholeSlot: wholeSlot,
           ),
         ),
-        SizedBox(height: s(4)),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.error.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: pillHPadding,
-              vertical: s(2),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  l10n.memberDiscountShort,
-                  style: discountLabelStyle,
-                  maxLines: 1,
-                  softWrap: false,
-                ),
-                SizedBox(width: s(6)),
-                Currency.decimalAligned(
-                  savingsParts,
-                  style: discountAmountStyle,
-                  wholeSlot: wholeSlot,
-                ),
-              ],
-            ),
+        _PixelLine(
+          style: discountAmountStyle,
+          // One baseline for the label and its amount (two font sizes), so
+          // they round together and the gap between them never jumps.
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                l10n.memberDiscountShort,
+                style: discountLabelStyle,
+                maxLines: 1,
+                softWrap: false,
+              ),
+              SizedBox(width: s(6)),
+              Currency.decimalAligned(
+                savingsParts,
+                style: discountAmountStyle,
+                wholeSlot: wholeSlot,
+              ),
+            ],
           ),
         ),
-        SizedBox(height: s(KioskTokens.spaceXS)),
-        finalPrice,
+        SizedBox(height: px(s(KioskTokens.spaceXS))),
+        _PixelLine(style: finalStyle, child: finalPrice),
       ],
+    );
+  }
+}
+
+/// One line of text placed so its baseline, and its height, are whole numbers
+/// of physical pixels: stacked [_PixelLine]s then keep exact pixel distances
+/// between their baselines however the list's fractional scroll offset makes
+/// the renderer round them. The line takes the height [style] gives a line of
+/// text (font size × line height), with the baseline where the text style
+/// would put it.
+class _PixelLine extends StatelessWidget {
+  const _PixelLine({required this.style, required this.child});
+
+  final TextStyle? style;
+  final Widget child;
+
+  /// The app font's ascent share of a line (Rubik: ascent 0.935 / (ascent
+  /// 0.935 + descent 0.25)), so the baseline lands where [Text] puts it.
+  static const double _ascentShare = 0.79;
+
+  /// Rounds a logical length to whole physical pixels on this screen.
+  static double Function(double) snapper(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return (value) => (value * dpr).roundToDouble() / dpr;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final px = snapper(context);
+    final fontSize = MediaQuery.textScalerOf(
+      context,
+    ).scale(style?.fontSize ?? 14);
+    final lineHeight = fontSize * (style?.height ?? 1.2);
+    return SizedBox(
+      height: px(lineHeight),
+      child: Baseline(
+        baseline: px(lineHeight * _ascentShare),
+        baselineType: TextBaseline.alphabetic,
+        child: child,
+      ),
     );
   }
 }
