@@ -345,20 +345,20 @@ class _PriceColumn extends ConsumerWidget {
       scheme.onSurfaceVariant,
       0.2,
     );
-    final strikeStyle = theme.textTheme.titleSmall?.copyWith(
+    final strikeStyle = theme.textTheme.titleMedium?.copyWith(
       color: muted,
       fontWeight: FontWeight.w400,
       decoration: TextDecoration.lineThrough,
       decorationColor: muted,
       height: 1.2,
     );
-    final discountAmountStyle = theme.textTheme.titleSmall?.copyWith(
+    final discountAmountStyle = theme.textTheme.titleMedium?.copyWith(
       color: discountColor,
       fontWeight: FontWeight.w600,
       height: 1.2,
     );
-    final discountLabelStyle = theme.textTheme.labelMedium?.copyWith(
-      color: discountColor,
+    // The label in the amount's own size (one line, one size), lighter.
+    final discountLabelStyle = discountAmountStyle?.copyWith(
       fontWeight: FontWeight.w500,
     );
 
