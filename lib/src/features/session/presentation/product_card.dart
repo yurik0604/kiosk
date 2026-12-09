@@ -11,6 +11,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../data/session_controller.dart';
+import '../data/shopping_bags_provider.dart';
 import '../domain/cart_item.dart';
 import 'product_details_sheet.dart';
 
@@ -237,7 +238,7 @@ class _ProductBody extends ConsumerWidget {
               // Product name on a single line, cut with an ellipsis when too
               // long.
               Text(
-                product.name,
+                cartItemDisplayName(context, ref, item),
                 style: nameStyle?.copyWith(
                   fontSize: (nameStyle.fontSize ?? 28) * _kNameScale,
                   fontWeight: FontWeight.w600,

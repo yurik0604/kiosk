@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
@@ -6,6 +7,7 @@ import '../../catalog/data/catalog_sync_controller.dart';
 import '../../kiosk/data/kiosk_controller.dart';
 import '../../kiosk/domain/kiosk.dart';
 import '../../kiosk/domain/kiosk_catalog_config.dart';
+import '../domain/cart_item.dart';
 import '../domain/shopping_bag.dart';
 
 final _log = AppLogger.instance;
@@ -45,3 +47,19 @@ final shoppingBagsProvider = Provider<List<ShoppingBag>>((ref) {
 final shoppingBagBarcodesProvider = Provider<Set<String>>(
   (ref) => {for (final bag in ref.watch(shoppingBagsProvider)) bag.barcode},
 );
+
+/// The offered bags by barcode, for showing a bag's cart line under its
+/// localized name.
+final shoppingBagsByBarcodeProvider = Provider<Map<String, ShoppingBag>>(
+  (ref) => {
+    for (final bag in ref.watch(shoppingBagsProvider)) bag.barcode: bag,
+  },
+);
+
+/// The name to show for a cart line: a bag's [ShoppingBag.displayName] in the
+/// current UI language, any other item's catalog name.
+String cartItemDisplayName(BuildContext context, WidgetRef ref, CartItem line) {
+  if (!line.isBag) return line.item.name;
+  final bag = ref.watch(shoppingBagsByBarcodeProvider)[line.item.barcode];
+  return bag?.displayName(Localizations.localeOf(context)) ?? line.item.name;
+}

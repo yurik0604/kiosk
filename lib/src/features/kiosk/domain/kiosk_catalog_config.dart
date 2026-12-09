@@ -23,12 +23,14 @@ enum KioskBagSource {
 /// A [KioskBagSource.catalog] bag carries only [barcode]; a
 /// [KioskBagSource.kiosk] bag carries its own [name], [description], [price],
 /// [imageUrl] and [model] (the sale line's model, from which the ERP item code
-/// is read like a catalog item's).
+/// is read like a catalog item's), plus an optional English name [nameEn]
+/// shown instead of [name] while the kiosk speaks English.
 class KioskBagConfig {
   const KioskBagConfig({
     required this.source,
     required this.barcode,
     this.name = '',
+    this.nameEn = '',
     this.description = '',
     this.price = 0,
     this.imageUrl = '',
@@ -38,6 +40,7 @@ class KioskBagConfig {
   const KioskBagConfig.catalog(this.barcode)
     : source = KioskBagSource.catalog,
       name = '',
+      nameEn = '',
       description = '',
       price = 0,
       imageUrl = '',
@@ -46,6 +49,9 @@ class KioskBagConfig {
   final KioskBagSource source;
   final String barcode;
   final String name;
+
+  /// The English name; '' when only [name] is set.
+  final String nameEn;
   final String description;
   final double price;
   final String imageUrl;
@@ -69,6 +75,7 @@ class KioskBagConfig {
       source: source,
       barcode: barcode,
       name: name,
+      nameEn: _string(json['name_en']),
       description: _string(json['description']),
       price: price.toDouble(),
       imageUrl: _string(json['image_url']),
@@ -82,6 +89,7 @@ class KioskBagConfig {
       'source': source.name,
       'barcode': barcode,
       'name': name,
+      'name_en': nameEn,
       'description': description,
       'price': price,
       'image_url': imageUrl,
@@ -97,14 +105,23 @@ class KioskBagConfig {
       other.source == source &&
       other.barcode == barcode &&
       other.name == name &&
+      other.nameEn == nameEn &&
       other.description == description &&
       other.price == price &&
       other.imageUrl == imageUrl &&
       other.model == model;
 
   @override
-  int get hashCode =>
-      Object.hash(source, barcode, name, description, price, imageUrl, model);
+  int get hashCode => Object.hash(
+    source,
+    barcode,
+    name,
+    nameEn,
+    description,
+    price,
+    imageUrl,
+    model,
+  );
 
   @override
   String toString() => 'KioskBagConfig{${source.name}: $barcode}';

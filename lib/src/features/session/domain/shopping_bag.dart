@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import '../../catalog/domain/catalog_item.dart';
 import '../../kiosk/domain/kiosk_catalog_config.dart';
 
@@ -8,13 +10,28 @@ import '../../kiosk/domain/kiosk_catalog_config.dart';
 /// built from its settings (not stored in the catalog), so either one prices,
 /// prints and reports like any other cart line.
 class ShoppingBag {
-  const ShoppingBag({required this.source, required this.item});
+  const ShoppingBag({
+    required this.source,
+    required this.item,
+    this.nameEn = '',
+  });
 
   final KioskBagSource source;
   final CatalogItem item;
 
+  /// A kiosk-defined bag's English name; '' when it has none (always for a
+  /// catalog bag, whose name is the catalog's).
+  final String nameEn;
+
   /// The barcode the bag's cart lines carry.
   String get barcode => item.barcode;
+
+  /// The name to show the shopper in [locale]: the English name while the
+  /// kiosk speaks English (when one is set), else the bag's own name.
+  ///
+  /// Display only — the cart line, receipt and ERP keep [item]'s name.
+  String displayName(Locale locale) =>
+      locale.languageCode == 'en' && nameEn.isNotEmpty ? nameEn : item.name;
 
   /// Resolves the configured bags, in their configured order.
   ///
@@ -49,7 +66,9 @@ class ShoppingBag {
         continue;
       }
       if (seen.add(item.barcode)) {
-        bags.add(ShoppingBag(source: config.source, item: item));
+        bags.add(
+          ShoppingBag(source: config.source, item: item, nameEn: config.nameEn),
+        );
       }
     }
     return List.unmodifiable(bags);

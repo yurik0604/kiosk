@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiosk/src/features/catalog/data/catalog_repository.dart';
@@ -125,6 +126,31 @@ void main() {
         expect(bags.map((b) => b.item.model), ['BAG-L', 'ERP-77']);
       },
     );
+
+    test('a kiosk-defined bag shows its English name in English only', () {
+      const config = KioskBagConfig(
+        source: KioskBagSource.kiosk,
+        barcode: 'BAG-L',
+        name: 'שקית נייר גדולה',
+        nameEn: 'Large paper bag',
+        price: 1.5,
+      );
+      final bag = ShoppingBag.resolve([config], findInCatalog: find).single;
+      expect(bag.displayName(const Locale('en')), 'Large paper bag');
+      expect(bag.displayName(const Locale('he')), 'שקית נייר גדולה');
+      expect(bag.displayName(const Locale('ru')), 'שקית נייר גדולה');
+      // The cart line, receipt and ERP keep the bag's own name.
+      expect(bag.item.name, 'שקית נייר גדולה');
+    });
+
+    test('without an English name every language shows the bag name', () {
+      final bag = ShoppingBag.resolve([_kioskBag], findInCatalog: find).single;
+      expect(bag.displayName(const Locale('en')), 'Large paper bag');
+      final catalog = ShoppingBag.resolve([
+        KioskBagConfig.catalog(_catalogBag.barcode),
+      ], findInCatalog: find).single;
+      expect(catalog.displayName(const Locale('en')), 'Small tote');
+    });
 
     test('keeps the configured order and skips a bag offered twice', () {
       final bags = ShoppingBag.resolve([

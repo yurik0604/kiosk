@@ -12,6 +12,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/data/variant_fields_provider.dart';
 import '../../catalog/domain/catalog_item_display.dart';
 import '../data/session_controller.dart';
+import '../data/shopping_bags_provider.dart';
 import '../domain/cart_item.dart';
 import 'product_card.dart';
 import '../../../core/widgets/button_label.dart';
@@ -214,7 +215,7 @@ class _DetailsBody extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          product.name,
+          cartItemDisplayName(context, ref, item),
           style: Theme.of(context).textTheme.displaySmall?.copyWith(
             fontWeight: FontWeight.w800,
             height: 1.1,

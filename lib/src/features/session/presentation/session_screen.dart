@@ -1603,7 +1603,7 @@ class _BagPill extends ConsumerWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              bag.item.name,
+              bag.displayName(Localizations.localeOf(context)),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: labelStyle?.copyWith(fontWeight: FontWeight.w800),
@@ -1632,7 +1632,7 @@ class _BagPill extends ConsumerWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  bag.item.name,
+                  bag.displayName(Localizations.localeOf(context)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: labelStyle,
@@ -2062,7 +2062,7 @@ class _BagVariantCard extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          item.name,
+                          bag.displayName(Localizations.localeOf(context)),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.headlineLarge?.copyWith(

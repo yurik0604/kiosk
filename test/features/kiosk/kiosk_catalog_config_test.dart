@@ -39,6 +39,20 @@ void main() {
       expect(bags.offered, bags.items);
     });
 
+    test('reads a kiosk bag\'s English name, trimmed; missing is empty', () {
+      final bags = KioskBagsConfig.fromJson({
+        'enabled': true,
+        'items': [
+          {...kioskBagJson, 'barcode': 'A', 'name_en': ' Large bag '},
+          {...kioskBagJson, 'barcode': 'B'},
+          {'source': 'catalog', 'barcode': 'C', 'name_en': 'ignored'},
+        ],
+      });
+      expect(bags.items.map((b) => b.nameEn), ['Large bag', '', '']);
+      expect(bags.items.first.toJson()['name_en'], 'Large bag');
+      expect(bags.items.last.toJson().containsKey('name_en'), isFalse);
+    });
+
     test('a whole-number price is read as a double', () {
       final bags = KioskBagsConfig.fromJson({
         'enabled': true,
