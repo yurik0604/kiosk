@@ -38,7 +38,8 @@ import 'kiosk_rfid_config.dart';
 ///     "mask": ""
 ///   },
 ///   "effective_payment_config": {
-///     "enabled": true, "vendor": "simulator", "config": {}, "missing": []
+///     "enabled": true, "vendor": "simulator", "config": {}, "missing": [],
+///     "gift_cards": ["dreamcard", "buyme"]
 ///   },
 ///   "sale_settings": {
 ///     "erp": true, "invoice_sms": false, "tenders": ["credit_card"],

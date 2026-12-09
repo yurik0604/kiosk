@@ -250,12 +250,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get paymentMethodGiftCard => 'Подарочная карта';
 
   @override
-  String get paymentMethodCreditCardSubtitle =>
-      'Visa, Mastercard, American Express · бесконтактно или чип';
+  String get paymentMethodCardHint => 'бесконтактно или чип';
 
   @override
   String get paymentMethodGiftCardSubtitle =>
       'Погасить подарочную карту или ваучер';
+
+  @override
+  String giftCardSoonTitle(String brand) {
+    return '$brand — скоро';
+  }
+
+  @override
+  String get giftCardSoonBody =>
+      'Оплата этой подарочной картой в киоске скоро появится. Деньги не списаны — оплатите кредитной картой или обратитесь к сотруднику.';
+
+  @override
+  String get giftCardSoonDismiss => 'Понятно';
 
   @override
   String get paymentAmount => 'Сумма';

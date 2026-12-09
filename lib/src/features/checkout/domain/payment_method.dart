@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 import '../../../l10n/generated/app_localizations.dart';
 import '../../transaction/domain/transaction_enums.dart';
 
@@ -13,7 +11,7 @@ enum PaymentMethod {
   };
 
   String subtitle(AppLocalizations l10n) => switch (this) {
-    PaymentMethod.creditCard => l10n.paymentMethodCreditCardSubtitle,
+    PaymentMethod.creditCard => l10n.paymentMethodCardHint,
     PaymentMethod.giftCard => l10n.paymentMethodGiftCardSubtitle,
   };
 
@@ -21,10 +19,5 @@ enum PaymentMethod {
   TxnPaymentMethod get txnMethod => switch (this) {
     PaymentMethod.creditCard => TxnPaymentMethod.creditCard,
     PaymentMethod.giftCard => TxnPaymentMethod.giftCard,
-  };
-
-  IconData get icon => switch (this) {
-    PaymentMethod.creditCard => Icons.credit_card_rounded,
-    PaymentMethod.giftCard => Icons.card_giftcard_rounded,
   };
 }

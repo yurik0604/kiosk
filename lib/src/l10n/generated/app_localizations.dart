@@ -498,17 +498,35 @@ abstract class AppLocalizations {
   /// **'Gift card'**
   String get paymentMethodGiftCard;
 
-  /// No description provided for @paymentMethodCreditCardSubtitle.
+  /// No description provided for @paymentMethodCardHint.
   ///
   /// In en, this message translates to:
-  /// **'Visa, Mastercard, American Express · Tap or insert'**
-  String get paymentMethodCreditCardSubtitle;
+  /// **'Tap or insert'**
+  String get paymentMethodCardHint;
 
   /// No description provided for @paymentMethodGiftCardSubtitle.
   ///
   /// In en, this message translates to:
   /// **'Redeem a gift card or voucher'**
   String get paymentMethodGiftCardSubtitle;
+
+  /// No description provided for @giftCardSoonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{brand} — coming soon'**
+  String giftCardSoonTitle(String brand);
+
+  /// No description provided for @giftCardSoonBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Paying with this gift card at the kiosk is coming soon. You haven\'t been charged — please pay by credit card or ask a staff member for help.'**
+  String get giftCardSoonBody;
+
+  /// No description provided for @giftCardSoonDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get giftCardSoonDismiss;
 
   /// No description provided for @paymentAmount.
   ///

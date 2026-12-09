@@ -255,11 +255,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentMethodGiftCard => 'بطاقة هدية';
 
   @override
-  String get paymentMethodCreditCardSubtitle =>
-      'Visa, Mastercard, American Express · تقريب أو إدخال';
+  String get paymentMethodCardHint => 'تقريب أو إدخال';
 
   @override
   String get paymentMethodGiftCardSubtitle => 'استرداد بطاقة هدية أو قسيمة';
+
+  @override
+  String giftCardSoonTitle(String brand) {
+    return '$brand — قريبًا';
+  }
+
+  @override
+  String get giftCardSoonBody =>
+      'الدفع بهذه البطاقة الهدية في الكشك سيتوفر قريبًا. لم يتم خصم أي مبلغ — يُرجى الدفع ببطاقة ائتمان أو طلب المساعدة من أحد الموظفين.';
+
+  @override
+  String get giftCardSoonDismiss => 'حسنًا';
 
   @override
   String get paymentAmount => 'المبلغ';

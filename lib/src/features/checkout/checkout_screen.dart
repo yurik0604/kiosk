@@ -20,13 +20,18 @@ import '../erp/data/erp_providers.dart';
 import '../session/data/session_controller.dart';
 import '../session/domain/cart_item.dart';
 import 'data/deactivation_controller.dart';
+import 'data/gift_card_programs_provider.dart';
 import 'data/payment_controller.dart';
 import 'data/payment_process_controller.dart';
 import 'data/payment_terminal_registry.dart';
+import 'domain/card_brand.dart';
+import 'domain/gift_card_program.dart';
 import 'domain/payment_method.dart';
 import 'domain/payment_transaction.dart';
 import 'presentation/erp_preflight_dialog.dart';
+import 'presentation/gift_card_soon_dialog.dart';
 import 'presentation/keep_items_dialog.dart';
+import 'presentation/payment_logo.dart';
 import 'presentation/payment_process_dialog.dart';
 import 'presentation/thank_you_dialog.dart';
 
@@ -83,10 +88,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final erp = ref.watch(saleSettingsProvider);
     // No card tile without a usable terminal (payment off, unknown vendor).
     final cardAvailable = ref.watch(cardPaymentAvailableProvider);
-    final methods = PaymentMethod.values
-        .where((m) => erp.supportsTender(m.txnMethod))
-        .where((m) => m != PaymentMethod.creditCard || cardAvailable)
-        .toList(growable: false);
+    // Gift cards are offered per program, as switched on in the dashboard. The
+    // tiles only say redemption is coming soon (nothing is charged), so they
+    // need no tender: gate them on `gift_card` once redemption is real.
+    final giftCards = ref.watch(giftCardProgramsProvider);
+    final cardOffered =
+        cardAvailable && erp.supportsTender(PaymentMethod.creditCard.txnMethod);
+    final options = <_PaymentOption>[
+      if (cardOffered) const _CardOption(),
+      for (final program in giftCards) _GiftCardOption(program),
+    ];
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     // Same symbol-first, always-LTR money format as the cart (₪1,115.00).
@@ -150,7 +161,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ),
                   const SizedBox(height: KioskTokens.spaceM),
                   Expanded(
-                    child: methods.isEmpty
+                    // Without the card there is nothing to pay with yet.
+                    child: !cardOffered
                         ? _PaymentUnavailable(l10n: l10n)
                         : GridView.builder(
                             gridDelegate:
@@ -158,17 +170,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                                   // Up to three methods per row; with fewer,
                                   // each card is wider and its content grows
                                   // with it.
-                                  crossAxisCount: methods.length.clamp(2, 3),
+                                  crossAxisCount: options.length.clamp(2, 3),
                                   mainAxisSpacing: KioskTokens.spaceM,
                                   crossAxisSpacing: KioskTokens.spaceM,
                                   childAspectRatio: 1.05,
                                 ),
-                            itemCount: methods.length,
+                            itemCount: options.length,
                             itemBuilder: (_, index) {
-                              final method = methods[index];
+                              final option = options[index];
                               return _PaymentMethodTile(
-                                method: method,
-                                amount: payment.amountFor(method),
+                                option: option,
+                                amount: switch (option) {
+                                  _CardOption() => payment.amountFor(
+                                    PaymentMethod.creditCard,
+                                  ),
+                                  _GiftCardOption() => 0,
+                                },
                                 total: session.total,
                                 fmt: fmt,
                                 l10n: l10n,
@@ -620,16 +637,32 @@ class _Thumb extends StatelessWidget {
   }
 }
 
+/// A tile on the payment screen: the card terminal, or a gift-card program
+/// (shown only — redemption isn't implemented yet).
+sealed class _PaymentOption {
+  const _PaymentOption();
+}
+
+final class _CardOption extends _PaymentOption {
+  const _CardOption();
+}
+
+final class _GiftCardOption extends _PaymentOption {
+  const _GiftCardOption(this.program);
+
+  final GiftCardProgram program;
+}
+
 class _PaymentMethodTile extends ConsumerWidget {
   const _PaymentMethodTile({
-    required this.method,
+    required this.option,
     required this.amount,
     required this.total,
     required this.fmt,
     required this.l10n,
   });
 
-  final PaymentMethod method;
+  final _PaymentOption option;
   final double amount;
   final double total;
   final CurrencyFormat fmt;
@@ -655,11 +688,13 @@ class _PaymentMethodTile extends ConsumerWidget {
 
   Widget _buildCard(BuildContext context, WidgetRef ref, double width) {
     final scheme = Theme.of(context).colorScheme;
-    final iconSize = _iconSizeFor(width);
+    // Every card's logo area has the same size, so titles line up.
+    final logoWidth = width * 0.72;
+    final logoHeight = _iconSizeFor(width) * 1.15;
     final subtitleFontSize = _subtitleSizeFor(width);
     final spacing = width * 0.04;
     // Reserve two subtitle lines so single-line subtitles occupy the same
-    // space and titles/icons stay aligned across cards.
+    // space and titles stay aligned across cards.
     final subtitleHeight = subtitleFontSize * _subtitleLineHeight * 2 + 2;
     final isActive = amount > 0.005;
     final canStartPayment = total > 0.005;
@@ -669,10 +704,6 @@ class _PaymentMethodTile extends ConsumerWidget {
     );
 
     final cardColor = isActive ? scheme.primary : Colors.white;
-    final iconBg = isActive
-        ? Colors.white.withValues(alpha: 0.18)
-        : scheme.primary.withValues(alpha: 0.10);
-    final iconColor = isActive ? scheme.onPrimary : scheme.primary;
     final titleColor = isActive
         ? scheme.onPrimary
         : scheme.onSurface.withValues(alpha: 0.72);
@@ -715,12 +746,18 @@ class _PaymentMethodTile extends ConsumerWidget {
         child: InkWell(
           borderRadius: borderRadius,
           onTap: canStartPayment
-              ? () => runPaymentFlow(
-                  context: context,
-                  ref: ref,
-                  method: method,
-                  total: total,
-                )
+              ? () => switch (option) {
+                  _CardOption() => runPaymentFlow(
+                    context: context,
+                    ref: ref,
+                    method: PaymentMethod.creditCard,
+                    total: total,
+                  ),
+                  _GiftCardOption(:final program) => showGiftCardSoonDialog(
+                    context,
+                    program: program,
+                  ),
+                }
               : null,
           child: Padding(
             padding: EdgeInsets.all(spacing),
@@ -729,43 +766,26 @@ class _PaymentMethodTile extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Fixed-size icon so every card's icon is identical, regardless
-                // of how many lines the subtitle wraps to.
-                SizedBox(
-                  width: iconSize,
-                  height: iconSize,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: iconSize,
-                        height: iconSize,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: iconBg,
-                        ),
-                      ),
-                      Container(
-                        width: iconSize * 0.72,
-                        height: iconSize * 0.72,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: isActive
-                              ? Colors.white.withValues(alpha: 0.10)
-                              : scheme.primary.withValues(alpha: 0.06),
-                        ),
-                      ),
-                      Icon(
-                        method.icon,
-                        size: iconSize * 0.52,
-                        color: iconColor,
-                      ),
-                    ],
+                // The brands the card stands for, so they read from a step
+                // back: the accepted card brands, or the gift card's own logo.
+                switch (option) {
+                  _CardOption() => _CardBrandGrid(
+                    width: logoWidth,
+                    height: logoHeight,
                   ),
-                ),
+                  _GiftCardOption(:final program) => PaymentLogo(
+                    asset: program.logoAsset,
+                    semanticLabel: program.brandName,
+                    width: logoWidth,
+                    height: logoHeight,
+                  ),
+                },
                 SizedBox(height: spacing),
                 Text(
-                  method.label(l10n),
+                  switch (option) {
+                    _CardOption() => PaymentMethod.creditCard.label(l10n),
+                    _GiftCardOption(:final program) => program.brandName,
+                  },
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
@@ -780,7 +800,11 @@ class _PaymentMethodTile extends ConsumerWidget {
                 SizedBox(
                   height: subtitleHeight,
                   child: Text(
-                    isActive ? fmt.format(amount) : method.subtitle(l10n),
+                    switch (option) {
+                      _ when isActive => fmt.format(amount),
+                      _CardOption() => PaymentMethod.creditCard.subtitle(l10n),
+                      _GiftCardOption() => l10n.paymentMethodGiftCard,
+                    },
                     // A money amount stays LTR so RTL can't move its ₪.
                     textDirection: isActive ? TextDirection.ltr : null,
                     maxLines: 2,
@@ -798,6 +822,71 @@ class _PaymentMethodTile extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The accepted card brands' logos as the credit card's main image: a 2×2
+/// grid of white badges filling [width] × [height], each logo contained in its
+/// badge so the wide ones (Isracard) and the square ones (Amex) sit evenly.
+class _CardBrandGrid extends StatelessWidget {
+  const _CardBrandGrid({required this.width, required this.height});
+
+  final double width;
+  final double height;
+
+  static const int _columns = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = Theme.of(context).colorScheme.outlineVariant;
+    final gap = height * 0.08;
+    const brands = CardBrand.values;
+    final rows = (brands.length / _columns).ceil();
+    final badgeWidth = (width - gap * (_columns - 1)) / _columns;
+    final badgeHeight = (height - gap * (rows - 1)) / rows;
+    final padH = badgeWidth * 0.12;
+    final padV = badgeHeight * 0.2;
+
+    Widget badge(CardBrand brand) => Container(
+      width: badgeWidth,
+      height: badgeHeight,
+      padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(badgeHeight * 0.2),
+        border: Border.all(color: border),
+      ),
+      child: PaymentLogo(
+        asset: brand.logoAsset,
+        semanticLabel: brand.brandName,
+        width: badgeWidth - padH * 2,
+        height: badgeHeight - padV * 2,
+      ),
+    );
+
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (var row = 0; row < rows; row++)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (
+                  var i = row * _columns;
+                  i < math.min((row + 1) * _columns, brands.length);
+                  i++
+                ) ...[
+                  if (i > row * _columns) SizedBox(width: gap),
+                  badge(brands[i]),
+                ],
+              ],
+            ),
+        ],
       ),
     );
   }

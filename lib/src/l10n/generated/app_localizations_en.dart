@@ -244,11 +244,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentMethodGiftCard => 'Gift card';
 
   @override
-  String get paymentMethodCreditCardSubtitle =>
-      'Visa, Mastercard, American Express · Tap or insert';
+  String get paymentMethodCardHint => 'Tap or insert';
 
   @override
   String get paymentMethodGiftCardSubtitle => 'Redeem a gift card or voucher';
+
+  @override
+  String giftCardSoonTitle(String brand) {
+    return '$brand — coming soon';
+  }
+
+  @override
+  String get giftCardSoonBody =>
+      'Paying with this gift card at the kiosk is coming soon. You haven\'t been charged — please pay by credit card or ask a staff member for help.';
+
+  @override
+  String get giftCardSoonDismiss => 'Got it';
 
   @override
   String get paymentAmount => 'Amount';

@@ -106,8 +106,16 @@
   "paymentSelectMethods": "Select payment methods",
   "paymentMethodCreditCard": "Credit card",
   "paymentMethodGiftCard": "Gift card",
-  "paymentMethodCreditCardSubtitle": "Visa, Mastercard, American Express · Tap or insert",
+  "paymentMethodCardHint": "Tap or insert",
   "paymentMethodGiftCardSubtitle": "Redeem a gift card or voucher",
+  "giftCardSoonTitle": "{brand} — coming soon",
+  "@giftCardSoonTitle": {
+    "placeholders": {
+      "brand": {"type": "String"}
+    }
+  },
+  "giftCardSoonBody": "Paying with this gift card at the kiosk is coming soon. You haven't been charged — please pay by credit card or ask a staff member for help.",
+  "giftCardSoonDismiss": "Got it",
   "paymentAmount": "Amount",
   "paymentRemaining": "Remaining",
   "paymentAllocated": "Allocated",

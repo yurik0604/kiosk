@@ -246,11 +246,22 @@ class AppLocalizationsHe extends AppLocalizations {
   String get paymentMethodGiftCard => 'כרטיס מתנה';
 
   @override
-  String get paymentMethodCreditCardSubtitle =>
-      'Visa, Mastercard, American Express · הצמדה או הכנסה';
+  String get paymentMethodCardHint => 'הצמדה או הכנסה';
 
   @override
   String get paymentMethodGiftCardSubtitle => 'מימוש כרטיס מתנה או שובר';
+
+  @override
+  String giftCardSoonTitle(String brand) {
+    return '$brand — בקרוב';
+  }
+
+  @override
+  String get giftCardSoonBody =>
+      'תשלום בכרטיס מתנה זה בעמדה יתאפשר בקרוב. לא חויבת — אפשר לשלם בכרטיס אשראי או לפנות לאיש צוות לעזרה.';
+
+  @override
+  String get giftCardSoonDismiss => 'הבנתי';
 
   @override
   String get paymentAmount => 'סכום';
