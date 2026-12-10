@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../domain/receipt_document.dart';
+import '../domain/receipt_language.dart';
+import '../domain/receipt_layout.dart';
 
-/// A paper-like on-screen preview of a [ReceiptDocument], laid out to mirror what
-/// the thermal printer emits: centered header, a monospace item list with the
-/// price right-aligned, a totals block, and a footer. Purely presentational.
+/// A paper-like on-screen preview of a [ReceiptDocument]. It draws the same
+/// layout rows the printer prints ([buildReceiptLayout]), in the receipt's
+/// language and direction: monospace like the printer's own font for English,
+/// the device font for Hebrew (printed as an image drawn the same way).
+/// Purely presentational.
 class ReceiptPreview extends StatelessWidget {
   const ReceiptPreview({super.key, required this.document});
 
@@ -20,107 +23,133 @@ class ReceiptPreview extends StatelessWidget {
     color: Colors.black87,
   );
 
+  static const TextStyle _proportional = TextStyle(
+    fontSize: 13,
+    height: 1.35,
+    color: Colors.black87,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final doc = document;
-    final date = DateFormat('yyyy-MM-dd  HH:mm').format(doc.timestamp);
+    final language = document.language;
+    final painter = _RowPainter(
+      base: language.printsAsImage ? _proportional : _mono,
+      rtl: language.direction == TextDirection.rtl,
+    );
 
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 320),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
-        border: Border.all(color: const Color(0xFFE0E0E0)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return Directionality(
+      textDirection: language.direction,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 320),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
+          border: Border.all(color: const Color(0xFFE0E0E0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in buildReceiptLayout(document)) painter.row(row),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (doc.storeName.isNotEmpty)
-            _centered(doc.storeName, bold: true, size: 16),
-          if (doc.storeLocation.isNotEmpty) _centered(doc.storeLocation),
-          const SizedBox(height: 6),
-          _centered(date),
-          _divider(),
-          for (final line in doc.lines) ...[
-            _lineRow(line.name, doc.formatAmount(line.price)),
-            if (line.barcode.isNotEmpty || line.variant.isNotEmpty)
-              Text(
-                '  ${[
-                  if (line.barcode.isNotEmpty) line.barcode,
-                  if (line.variant.isNotEmpty) line.variant,
-                ].join('   ')}',
-                style: _mono.copyWith(
-                  fontSize: 11,
-                  color: Colors.black54,
-                ),
-              ),
-          ],
-          _divider(),
-          if (doc.hasMemberDiscount) ...[
-            _lineRow('Subtotal', doc.formatAmount(doc.subtotal)),
-            _lineRow('Member discount', doc.formatAmount(-doc.memberDiscount)),
-          ],
-          _lineRow('TOTAL', doc.formatAmount(doc.total), bold: true, size: 15),
-          _divider(),
-          if (doc.transactionId != null && doc.transactionId!.isNotEmpty)
-            _centered('Ref: ${doc.transactionId}'),
-          const SizedBox(height: 4),
-          _centered('Thank you!', bold: true),
-        ],
+    );
+  }
+}
+
+/// Builds the widget for each layout row in one receipt's style and
+/// direction.
+class _RowPainter {
+  const _RowPainter({required this.base, required this.rtl});
+
+  final TextStyle base;
+
+  /// The receipt reads right to left: its start side is the right.
+  final bool rtl;
+
+  // Each piece of text keeps its own direction (see [_text]), so alignment is
+  // given in absolute terms from the receipt's direction.
+  TextAlign get _startAlign => rtl ? TextAlign.right : TextAlign.left;
+  TextAlign get _endAlign => rtl ? TextAlign.left : TextAlign.right;
+
+  Widget row(ReceiptRow row) => switch (row) {
+    ReceiptRuleRow() => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        '-' * 40,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        textDirection: TextDirection.ltr,
+        style: ReceiptPreview._mono.copyWith(color: Colors.black38),
+      ),
+    ),
+    ReceiptTextRow() => Padding(
+      padding: EdgeInsetsDirectional.only(start: row.indent ? 16 : 0),
+      child: _text(
+        row.text,
+        _style(row.size, row.bold),
+        align: row.centered ? TextAlign.center : _startAlign,
+      ),
+    ),
+    ReceiptPairRow() => _pair(row),
+  };
+
+  /// An item or totals line keeps its amount whole and lets the label wrap;
+  /// a payment detail keeps its short label whole and lets the value wrap.
+  Widget _pair(ReceiptPairRow row) {
+    final style = _style(row.size, row.bold);
+    final detail = row.kind == ReceiptPairKind.detail;
+    final start = _text(row.start, style, align: _startAlign);
+    final end = _text(row.end, style, align: _endAlign);
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        top: 1,
+        bottom: 1,
+        start: detail ? 16 : 0,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: detail
+            ? [start, const SizedBox(width: 8), Expanded(child: end)]
+            : [Expanded(child: start), const SizedBox(width: 8), end],
       ),
     );
   }
 
-  Widget _centered(String text, {bool bold = false, double? size}) {
+  /// [text] in its own direction (see [hasRtlLetters]) so an amount keeps
+  /// its minus sign and digits in order inside a Hebrew receipt.
+  static Widget _text(
+    String text,
+    TextStyle style, {
+    required TextAlign align,
+  }) {
     return Text(
       text,
-      textAlign: TextAlign.center,
-      style: _mono.copyWith(
-        fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-        fontSize: size,
-      ),
+      style: style,
+      textAlign: align,
+      textDirection: hasRtlLetters(text)
+          ? TextDirection.rtl
+          : TextDirection.ltr,
     );
   }
 
-  Widget _lineRow(
-    String label,
-    String amount, {
-    bool bold = false,
-    double? size,
-  }) {
-    final style = _mono.copyWith(
-      fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-      fontSize: size,
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(child: Text(label, style: style)),
-          const SizedBox(width: 8),
-          Text(amount, style: style),
-        ],
-      ),
-    );
-  }
-
-  Widget _divider() => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(
-          '-' * 40,
-          maxLines: 1,
-          overflow: TextOverflow.clip,
-          style: _mono.copyWith(color: Colors.black38),
-        ),
-      );
+  TextStyle _style(ReceiptTextSize size, bool bold) => base.copyWith(
+    fontSize: switch (size) {
+      ReceiptTextSize.small => 11,
+      ReceiptTextSize.normal => null,
+      ReceiptTextSize.large => 16,
+    },
+    color: size == ReceiptTextSize.small ? Colors.black54 : null,
+    fontWeight: bold || size == ReceiptTextSize.large
+        ? FontWeight.w700
+        : FontWeight.w400,
+  );
 }

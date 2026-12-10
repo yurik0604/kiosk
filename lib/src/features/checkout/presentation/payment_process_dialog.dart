@@ -18,7 +18,9 @@ import '../../group/data/group_controller.dart';
 import '../../group/domain/display_currency.dart';
 import '../../kiosk/data/kiosk_controller.dart';
 import '../../member/data/current_shopper_controller.dart';
+import '../../printer/data/printer_controller.dart';
 import '../../printer/domain/receipt_document.dart';
+import '../../printer/domain/receipt_language.dart';
 import '../../session/data/session_controller.dart';
 import '../../transaction/data/checkout_transaction_controller.dart';
 import '../../transaction/domain/transaction_enums.dart';
@@ -28,6 +30,7 @@ import '../data/receipt_delivery_service.dart';
 import '../domain/payment_method.dart';
 import '../domain/payment_plan.dart';
 import '../domain/payment_transaction.dart';
+import '../domain/receipt_payment_mapper.dart';
 import 'tag_deactivation_stage.dart';
 import 'thank_you_stage.dart';
 import '../../../core/widgets/button_label.dart';
@@ -612,6 +615,20 @@ class _PaymentProcessDialogState extends ConsumerState<_PaymentProcessDialog> {
           .activeReceiptNumber,
       timestamp: DateTime.now(),
       isExchangeSlip: isExchangeSlip,
+      // The kiosk's receipt language (printer_config.language).
+      language:
+          ref.read(printerControllerProvider).config?.language ??
+          ReceiptLanguage.english,
+      // What paid the total, from the terminal's approval (card brand, last
+      // four digits, approval code, the payments split). Not on a slip.
+      payment: isExchangeSlip
+          ? null
+          : receiptPaymentFor(
+              method: widget.method,
+              amount: txn.amount,
+              plan: widget.plan,
+              approval: txn.terminalResponse,
+            ),
     );
   }
 }

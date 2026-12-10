@@ -5,14 +5,21 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../checkout/data/demo_card_approval.dart';
+import '../../checkout/data/installment_policy_provider.dart';
+import '../../checkout/domain/payment_method.dart';
+import '../../checkout/domain/payment_plan.dart';
+import '../../checkout/domain/receipt_payment_mapper.dart';
 import '../../group/data/group_controller.dart';
 import '../../group/domain/display_currency.dart';
 import '../../kiosk/data/kiosk_controller.dart';
+import '../../transaction/data/receipt_number_service.dart';
 import '../data/printer_controller.dart';
 import '../domain/printer_config.dart';
 import '../domain/printer_hardware_status.dart';
 import '../domain/printer_vendor.dart';
 import '../domain/receipt_document.dart';
+import '../domain/receipt_language.dart';
 import '../domain/sample_receipt.dart';
 import 'receipt_preview.dart';
 import '../../../core/widgets/button_label.dart';
@@ -31,18 +38,28 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
   late final TextEditingController _portCtrl;
   PrinterVendor _vendor = PrinterVendor.escPosGeneric;
   bool _enabled = true;
+
+  /// The language receipts print in; the preview follows it as it changes.
+  ReceiptLanguage _language = ReceiptLanguage.english;
   bool _busy = false;
 
   /// Captured once so the preview is stable across rebuilds yet shows a
   /// realistic current time (and matches the printed test receipt).
   late final DateTime _sampleTimestamp;
 
+  /// The sample's payment block: a demo card approval shaped like a real
+  /// terminal's (a random card each visit), built once so the preview stays
+  /// put and the test print matches it.
+  late final ReceiptPayment _samplePayment;
+
   @override
   void initState() {
     super.initState();
     _sampleTimestamp = DateTime.now();
+    _samplePayment = _buildSamplePayment();
     final current = ref.read(printerControllerProvider).config;
     _vendor = current?.vendor ?? PrinterVendor.snbcBtpS80;
+    _language = current?.language ?? ReceiptLanguage.english;
     _hostCtrl = TextEditingController(text: current?.host ?? '');
     _portCtrl = TextEditingController(text: '${current?.port ?? 9100}');
     // A configured runtime printer implies it's enabled; default on otherwise.
@@ -64,6 +81,7 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
       vendor: _vendor,
       host: _enabled ? _hostCtrl.text.trim() : '',
       port: int.tryParse(_portCtrl.text.trim()) ?? 9100,
+      language: _language,
     );
   }
 
@@ -149,16 +167,47 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
     return kiosk?.name ?? 'Sample Store';
   }
 
+  /// A demo card payment of the sample's total. When this kiosk offers
+  /// interest-free payments for that amount, the sample shows the most it
+  /// offers, so staff see how a split prints.
+  ReceiptPayment _buildSamplePayment() {
+    final plans = ref
+        .read(installmentPolicyProvider)
+        .plansFor(sampleReceiptTotal);
+    final plan = plans.lastWhere(
+      (p) => p.kind == PaymentPlanKind.installments,
+      orElse: () => PaymentPlan.single,
+    );
+    return receiptPaymentFor(
+      method: PaymentMethod.creditCard,
+      amount: sampleReceiptTotal,
+      plan: plan,
+      approval: demoCardApproval(
+        amount: sampleReceiptTotal,
+        transactionId: 'TEST-0001',
+        plan: plan,
+        approvedAt: _sampleTimestamp,
+      ),
+    );
+  }
+
   /// The sample used for both the preview and the printed test receipt, so what
-  /// staff see matches what the printer emits. Timestamp is captured once (in
-  /// [initState]) to stay stable across rebuilds.
-  ReceiptDocument _sampleDocument() => buildSampleReceipt(
-    timestamp: _sampleTimestamp,
-    storeName: _storeName,
-    storeLocation:
-        ref.read(kioskControllerProvider).kiosk?.location?.label ?? '',
-    currency: _currency,
-  );
+  /// staff see matches what the printer emits. Timestamp and payment are
+  /// captured once (in [initState]) to stay stable across rebuilds.
+  ReceiptDocument _sampleDocument() {
+    final kiosk = ref.read(kioskControllerProvider).kiosk;
+    return buildSampleReceipt(
+      timestamp: _sampleTimestamp,
+      storeName: _storeName,
+      storeLocation: kiosk?.location?.label ?? '',
+      currency: _currency,
+      receiptNumber: kiosk == null
+          ? null
+          : ReceiptNumberService.format(kioskId: kiosk.id, seq: 1),
+      payment: _samplePayment,
+      language: _language,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +262,25 @@ class _PrinterSettingsScreenState extends ConsumerState<PrinterSettingsScreen> {
                                 )
                                 .toList(),
                             onChanged: (v) => setState(() => _vendor = v!),
+                          ),
+                          const SizedBox(height: KioskTokens.spaceM),
+                          DropdownButtonFormField<ReceiptLanguage>(
+                            initialValue: _language,
+                            decoration: const InputDecoration(
+                              labelText: 'Receipt language',
+                              helperText:
+                                  'Hebrew prints as an image (right-to-left, '
+                                  'with the ₪ sign)',
+                              border: OutlineInputBorder(),
+                            ),
+                            items: [
+                              for (final language in ReceiptLanguage.values)
+                                DropdownMenuItem(
+                                  value: language,
+                                  child: Text(language.nativeName),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _language = v!),
                           ),
                           const SizedBox(height: KioskTokens.spaceL),
                           _SectionLabel(label: 'Network'),

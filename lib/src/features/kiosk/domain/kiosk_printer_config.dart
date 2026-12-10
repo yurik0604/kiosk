@@ -1,5 +1,6 @@
 import '../../printer/domain/printer_config.dart';
 import '../../printer/domain/printer_vendor.dart';
+import '../../printer/domain/receipt_language.dart';
 
 /// Receipt-printer configuration carried on a [Kiosk] (`printer_config`).
 ///
@@ -13,6 +14,7 @@ class KioskPrinterConfig {
     this.ip = '',
     this.port = defaultPort,
     this.enabled = true,
+    this.language = ReceiptLanguage.english,
   });
 
   /// Standard RAW/JetDirect TCP port for network ESC/POS printers.
@@ -31,6 +33,10 @@ class KioskPrinterConfig {
   /// to the simulated delivery service (no real hardware I/O).
   final bool enabled;
 
+  /// The language receipts print in (`language`: `en` | `he`). A backend
+  /// that predates the setting sends none: English.
+  final ReceiptLanguage language;
+
   /// A real printer is usable only when enabled and given a host.
   bool get isConfigured => enabled && ip.isNotEmpty;
 
@@ -40,6 +46,7 @@ class KioskPrinterConfig {
       ip: json['ip'] as String? ?? '',
       port: (json['port'] as num?)?.toInt() ?? defaultPort,
       enabled: json['enabled'] as bool? ?? true,
+      language: ReceiptLanguage.fromCode(json['language'] as String?),
     );
   }
 
@@ -48,6 +55,7 @@ class KioskPrinterConfig {
     'ip': ip,
     'port': port,
     'enabled': enabled,
+    'language': language.code,
   };
 
   /// Map this server config onto the app's runtime [PrinterConfig] (the shape
@@ -59,7 +67,12 @@ class KioskPrinterConfig {
   PrinterConfig toPrinterConfig() {
     final resolvedVendor =
         PrinterVendor.fromDisplayName(vendor) ?? PrinterVendor.escPosGeneric;
-    return PrinterConfig(vendor: resolvedVendor, host: ip, port: port);
+    return PrinterConfig(
+      vendor: resolvedVendor,
+      host: ip,
+      port: port,
+      language: language,
+    );
   }
 
   KioskPrinterConfig copyWith({
@@ -67,12 +80,14 @@ class KioskPrinterConfig {
     String? ip,
     int? port,
     bool? enabled,
+    ReceiptLanguage? language,
   }) {
     return KioskPrinterConfig(
       vendor: vendor ?? this.vendor,
       ip: ip ?? this.ip,
       port: port ?? this.port,
       enabled: enabled ?? this.enabled,
+      language: language ?? this.language,
     );
   }
 
@@ -82,8 +97,9 @@ class KioskPrinterConfig {
       other.vendor == vendor &&
       other.ip == ip &&
       other.port == port &&
-      other.enabled == enabled;
+      other.enabled == enabled &&
+      other.language == language;
 
   @override
-  int get hashCode => Object.hash(vendor, ip, port, enabled);
+  int get hashCode => Object.hash(vendor, ip, port, enabled, language);
 }

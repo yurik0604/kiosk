@@ -39,7 +39,7 @@ class EscPosNetworkPrinter implements ReceiptPrinter {
     final List<int> bytes;
     try {
       final builder = await EscPosReceiptBuilder.forVendor(config.vendor);
-      bytes = builder.build(document);
+      bytes = await builder.build(document);
     } catch (e) {
       throw ReceiptPrintException('Failed to render the receipt', cause: e);
     }
@@ -124,8 +124,9 @@ class EscPosNetworkPrinter implements ReceiptPrinter {
       // Keep only valid status bytes, preserving order, then map positionally to
       // (printer, offline, paper). A printer that answers partially still yields
       // whatever it sent.
-      final statusBytes =
-          reply.where(EscPosStatus.isStatusByte).toList(growable: false);
+      final statusBytes = reply
+          .where(EscPosStatus.isStatusByte)
+          .toList(growable: false);
       return EscPosStatus.decode(
         printer: statusBytes.isNotEmpty ? statusBytes[0] : null,
         offline: statusBytes.length > 1 ? statusBytes[1] : null,

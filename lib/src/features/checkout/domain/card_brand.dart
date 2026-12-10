@@ -33,6 +33,38 @@ enum CardBrand {
   /// The backend's id of the brand.
   String get wireId => name;
 
+  /// The brand of the card a terminal approved: from the terminal's
+  /// [brandName] (Israeli terminals report it in Hebrew, e.g. `ויזה`), else
+  /// from the issuer prefix (BIN) of the [maskedPan], e.g. `458008XXXXXX3303`.
+  /// Null when neither tells.
+  static CardBrand? detect({String? brandName, String? maskedPan}) {
+    final name = brandName?.toLowerCase() ?? '';
+    for (final (brand, words) in _brandWords) {
+      if (words.any(name.contains)) return brand;
+    }
+    final digits = RegExp(r'^\d+').stringMatch(maskedPan?.trim() ?? '') ?? '';
+    if (digits.isEmpty) return null;
+    if (digits.startsWith('4')) return CardBrand.visa;
+    if (digits.startsWith(RegExp('3[47]'))) return CardBrand.amex;
+    if (digits.startsWith(RegExp('3(0[0-5]|[68])'))) return CardBrand.diners;
+    if (digits.startsWith(RegExp('5[1-5]'))) return CardBrand.mastercard;
+    if (digits.length >= 4) {
+      final four = int.parse(digits.substring(0, 4));
+      if (four >= 2221 && four <= 2720) return CardBrand.mastercard;
+    }
+    return null;
+  }
+
+  /// Words that name each brand, in English and Hebrew (lower case). Diners
+  /// and Amex come first: their Hebrew names hold no other brand's word.
+  static const _brandWords = [
+    (CardBrand.amex, ['amex', 'american', 'אמריקן']),
+    (CardBrand.diners, ['diners', 'דיינרס']),
+    (CardBrand.isracard, ['isracard', 'ישראכרט']),
+    (CardBrand.mastercard, ['master', 'מאסטרקארד', 'מסטרקארד']),
+    (CardBrand.visa, ['visa', 'ויזה']),
+  ];
+
   /// The brands whose ids are in [ids], in display order; ids this app
   /// doesn't know (a newer backend) are left out.
   static List<CardBrand> fromWireIds(Iterable<String> ids) {

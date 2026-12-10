@@ -1,5 +1,16 @@
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 
+/// The ESC/POS command a printer prints an image with (receipts in a
+/// language its text mode can't print, e.g. Hebrew).
+enum EscPosImageCommand {
+  /// `GS ( L` raster graphics (store, then print) — Epson's current command.
+  graphics,
+
+  /// `GS v 0` raster bit image — what most Chinese-OEM ESC/POS printers
+  /// document for images (Epson lists it as superseded by [graphics]).
+  rasterBitImage,
+}
+
 /// Supported receipt-printer vendors/models.
 ///
 /// Nearly all LAN kiosk receipt printers speak **ESC/POS** over a raw TCP
@@ -19,6 +30,7 @@ enum PrinterVendor {
     'esc_pos_generic',
     'Generic ESC/POS',
     profileName: 'default',
+    imageCommand: EscPosImageCommand.graphics,
   ),
 
   /// SNBC / Beeprt BTP-S80 — 80mm ESC/POS thermal receipt printer with an
@@ -35,6 +47,8 @@ enum PrinterVendor {
     paperWidthMm: 80,
     partialCut: false,
     leftMarginDots: 32,
+    // SNBC's ESC/POS command set documents GS v 0 for raster images.
+    imageCommand: EscPosImageCommand.rasterBitImage,
   );
 
   const PrinterVendor(
@@ -44,6 +58,7 @@ enum PrinterVendor {
     this.paperWidthMm = 80,
     this.partialCut = false,
     this.leftMarginDots = 0,
+    required this.imageCommand,
   });
 
   /// Stable identifier persisted in config.
@@ -68,6 +83,9 @@ enum PrinterVendor {
   /// centered on printers whose real head is wider than the layout the ESC/POS
   /// library assumes. `0` (the default) leaves the origin at the left edge.
   final int leftMarginDots;
+
+  /// How this model prints an image (a receipt printed as one).
+  final EscPosImageCommand imageCommand;
 
   /// Maps [paperWidthMm] to the library's [PaperSize]. Falls back to 80mm for
   /// any unrecognized width.

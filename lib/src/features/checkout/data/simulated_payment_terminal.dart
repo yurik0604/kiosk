@@ -4,6 +4,7 @@ import 'dart:math';
 import '../domain/payment_plan.dart';
 import '../domain/payment_terminal.dart';
 import '../domain/payment_transaction.dart';
+import 'demo_card_approval.dart';
 
 /// Development stand-in for an EMV terminal SDK. Supports lookup and void (in
 /// memory, so a restart forgets its charges — recovery then sees `notFound`).
@@ -130,43 +131,21 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
     return _journal.remove(reference) != null;
   }
 
-  /// A fake approval in the canonical approval keys (see the backend's
-  /// `SalePayment.terminal_response`), so the ERP tender
-  /// mapping runs end-to-end in development. Clearly marked as simulated.
+  /// A demo approval shaped like a real terminal's (a random card, real
+  /// BIN prefixes and Shva codes), so the receipt, the ERP tender mapping and
+  /// the transaction log run end-to-end in development. Marked `simulated`.
   Map<String, dynamic> _simulatedApproval(
     String txnId,
     String reference,
     double amount,
     PaymentPlan plan,
-  ) {
-    final split = plan.splitMinor((amount * 100).round());
-    return {
-      'simulated': true,
-      'transaction_id': txnId,
-      'merchant_reference': reference,
-      'amount': amount,
-      'approval_number': (1000000 + _random.nextInt(8999999)).toString(),
-      'voucher_number': 1 + _random.nextInt(99999),
-      'masked_pan': '458000******0000',
-      'issuer_code': '2',
-      'acquirer_code': '2',
-      'brand_name': 'VISA (SIMULATED)',
-      // Shva credit types, as a real terminal reports them.
-      'credit_type': switch (plan.kind) {
-        PaymentPlanKind.single => '1',
-        PaymentPlanKind.credit => '6',
-        PaymentPlanKind.installments => '8',
-      },
-      'installments': plan.payments,
-      if (plan.kind == PaymentPlanKind.installments) ...{
-        'first_payment': split.first / 100,
-        'fixed_payment': split.other / 100,
-      },
-      'terminal_number': 'SIM-TERMINAL',
-      'terminal_name': 'Simulated terminal',
-      'approved_at': DateTime.now().toIso8601String(),
-    };
-  }
+  ) => demoCardApproval(
+    amount: amount,
+    transactionId: txnId,
+    plan: plan,
+    reference: reference,
+    random: _random,
+  );
 
   /// Cancels a charge that hasn't reached authorization. The simulator knows
   /// for certain nothing was charged, so this is a definitive `error`.
