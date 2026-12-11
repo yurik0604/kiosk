@@ -2,6 +2,7 @@ import '../../catalog/domain/variant_fields.dart';
 import '../../erp/domain/sale_settings.dart';
 import 'kiosk_catalog_config.dart';
 import 'kiosk_group_ref.dart';
+import 'kiosk_home_slides.dart';
 import 'kiosk_location.dart';
 import 'kiosk_payment_config.dart';
 import 'kiosk_preferences.dart';
@@ -28,6 +29,11 @@ import 'kiosk_scan_mode.dart';
 ///   "effective_bags": {
 ///     "enabled": true,
 ///     "items": [{"source": "catalog", "barcode": "7290012345678"}],
+///     "source": "group"
+///   },
+///   "effective_home_slides": {
+///     "enabled": true,
+///     "items": [{"image_url": "https://images.guyde.org/acme/main/home/a.jpg"}],
 ///     "source": "group"
 ///   },
 ///   "rfid_config": {
@@ -67,6 +73,7 @@ class Kiosk {
     this.scanMode = KioskScanMode.fallback,
     this.catalogConfig = const KioskCatalogConfig(),
     this.bags = KioskBagsConfig.none,
+    this.homeSlides = KioskHomeSlides.none,
     required this.rfidConfig,
     this.printerConfig = const KioskPrinterConfig(),
     this.paymentConfig = const KioskPaymentConfig(),
@@ -112,6 +119,11 @@ class Kiosk {
   /// `effective_bags`; the kiosk's own `catalog_config.bags` applies then.
   final KioskBagsConfig bags;
 
+  /// The photos the home screen fades through (`effective_home_slides`): its
+  /// group's, or the kiosk's own. [KioskHomeSlides.none] from a backend that
+  /// predates the setting.
+  final KioskHomeSlides homeSlides;
+
   /// RFID reader configuration for this kiosk.
   final KioskRfidConfig rfidConfig;
 
@@ -156,6 +168,7 @@ class Kiosk {
       json['catalog_config'] as Map<String, dynamic>? ?? const {},
     );
     final effectiveBags = json['effective_bags'];
+    final effectiveHomeSlides = json['effective_home_slides'];
     return Kiosk(
       id: json['id'] as int,
       name: json['name'] as String? ?? '',
@@ -173,6 +186,9 @@ class Kiosk {
       bags: effectiveBags is Map
           ? KioskBagsConfig.fromJson(effectiveBags)
           : catalogConfig.bags,
+      homeSlides: effectiveHomeSlides is Map
+          ? KioskHomeSlides.fromJson(effectiveHomeSlides)
+          : KioskHomeSlides.none,
       rfidConfig: KioskRfidConfig.fromJson(
         json['rfid_config'] as Map<String, dynamic>? ?? const {},
       ),
@@ -206,6 +222,7 @@ class Kiosk {
       'scan_mode': scanMode.wireId,
       'catalog_config': catalogConfig.toJson(),
       'effective_bags': bags.toJson(),
+      'effective_home_slides': homeSlides.toJson(),
       'rfid_config': rfidConfig.toJson(),
       'printer_config': printerConfig.toJson(),
       'effective_payment_config': paymentConfig.toJson(),
@@ -228,6 +245,7 @@ class Kiosk {
     KioskScanMode? scanMode,
     KioskCatalogConfig? catalogConfig,
     KioskBagsConfig? bags,
+    KioskHomeSlides? homeSlides,
     KioskRfidConfig? rfidConfig,
     KioskPrinterConfig? printerConfig,
     KioskPaymentConfig? paymentConfig,
@@ -248,6 +266,7 @@ class Kiosk {
       scanMode: scanMode ?? this.scanMode,
       catalogConfig: catalogConfig ?? this.catalogConfig,
       bags: bags ?? this.bags,
+      homeSlides: homeSlides ?? this.homeSlides,
       rfidConfig: rfidConfig ?? this.rfidConfig,
       printerConfig: printerConfig ?? this.printerConfig,
       paymentConfig: paymentConfig ?? this.paymentConfig,
@@ -280,6 +299,7 @@ class Kiosk {
         other.scanMode == scanMode &&
         other.catalogConfig == catalogConfig &&
         other.bags == bags &&
+        other.homeSlides == homeSlides &&
         other.rfidConfig == rfidConfig &&
         other.printerConfig == printerConfig &&
         other.paymentConfig == paymentConfig &&
@@ -301,6 +321,7 @@ class Kiosk {
     scanMode,
     catalogConfig,
     bags,
+    homeSlides,
     rfidConfig,
     printerConfig,
     paymentConfig,

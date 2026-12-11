@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +24,7 @@ import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
 import '../rfid/domain/reader_status.dart';
 import '../session/data/session_controller.dart';
-import 'data/home_slides_provider.dart';
+import 'data/home_photos_controller.dart';
 
 Future<void> _startSession(BuildContext context, WidgetRef ref) async {
   // Gate the session on a ready reader: if it isn't connected (offline,
@@ -80,7 +82,7 @@ class HomeScreen extends ConsumerWidget {
                 children: [
                   _TopBar(onOpenMenu: () => context.push(AppRoutes.menu)),
                   const SizedBox(height: KioskTokens.spaceL),
-                  Expanded(child: _AttractPanel(onStart: start)),
+                  const Expanded(child: _AttractPanel()),
                   const SizedBox(height: KioskTokens.spaceL),
                   _StartButton(label: l10n.clickToStart, onTap: start),
                   const SizedBox(height: KioskTokens.spaceL),
@@ -634,12 +636,10 @@ class _SpinningState extends State<_Spinning>
 /// The home screen's main area: the store's photos, full-bleed and fading
 /// slowly from one to the next, with the welcome message over them. With no
 /// photo to show (none set, or none loads — e.g. offline) it is a calm panel
-/// with the store's icon and name instead. The whole panel starts a visit,
-/// like the START button under it.
+/// with the store's icon and name instead. A tap on a photo shows the next
+/// one; only the START button under it starts a visit.
 class _AttractPanel extends ConsumerWidget {
-  const _AttractPanel({required this.onStart});
-
-  final VoidCallback onStart;
+  const _AttractPanel();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -650,31 +650,28 @@ class _AttractPanel extends ConsumerWidget {
     final radius = BorderRadius.circular(KioskTokens.radiusLarge);
 
     return Semantics(
-      button: true,
       label: '$title. $hint',
       excludeSemantics: true,
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainer,
         shape: RoundedRectangleBorder(borderRadius: radius),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onStart,
-          child: _Slideshow(
-            slides: ref.watch(homeSlidesProvider),
-            fallback: _StorePanel(title: title, hint: hint),
-            overlay: _WelcomeMessage(title: title, hint: hint, onPhoto: true),
-          ),
+        child: _Slideshow(
+          slides: ref.watch(homePhotosProvider),
+          fallback: _StorePanel(title: title, hint: hint),
+          overlay: _WelcomeMessage(title: title, hint: hint, onPhoto: true),
         ),
       ),
     );
   }
 }
 
-/// Cycles through [slides], each shown for [_slideDuration] with a slow zoom
-/// and a cross-fade to the next, [overlay] on top. Only photos that have
-/// loaded take part, so a slow or missing photo never shows as a blank frame;
-/// until one has, [fallback] shows. Photos that failed are retried now and
-/// then, so the panel recovers when the network does.
+/// Cycles through [slides] (photos stored on the device), each shown for
+/// [_slideDuration] with a slow zoom and a cross-fade to the next, [overlay] on
+/// top. Each photo is decoded once, at most the screen's size, before it takes
+/// part — so a photo that can't be decoded never shows as a blank frame; until
+/// one is ready, [fallback] shows. A tap shows the next photo at once, and the
+/// next change waits a full [_slideDuration] from then.
 class _Slideshow extends StatefulWidget {
   const _Slideshow({
     required this.slides,
@@ -682,7 +679,7 @@ class _Slideshow extends StatefulWidget {
     required this.overlay,
   });
 
-  final List<Uri> slides;
+  final List<File> slides;
   final Widget fallback;
   final Widget overlay;
 
@@ -693,42 +690,61 @@ class _Slideshow extends StatefulWidget {
 class _SlideshowState extends State<_Slideshow> {
   static const Duration _slideDuration = Duration(seconds: 8);
   static const Duration _fadeDuration = Duration(milliseconds: 600);
-  static const Duration _retryEvery = Duration(minutes: 1);
 
   /// How far a photo zooms in over its time on screen.
   static const double _zoom = 0.06;
 
-  final Set<Uri> _ready = {};
-  final Set<Uri> _loading = {};
+  final Set<String> _ready = {};
+  final Set<String> _loading = {};
   Timer? _advance;
-  Timer? _retry;
   int _index = 0;
 
-  List<Uri> get _shown => [
+  /// The longest side, in physical pixels, a photo is decoded at: the
+  /// screen's. A camera photo decoded at full size would take tens of MB.
+  int _decodeSide = 0;
+
+  List<File> get _shown => [
     for (final slide in widget.slides)
-      if (_ready.contains(slide)) slide,
+      if (_ready.contains(slide.path)) slide,
   ];
 
   @override
   void initState() {
     super.initState();
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _advance?.cancel();
     _advance = Timer.periodic(_slideDuration, (_) {
       if (_shown.length > 1) setState(() => _index++);
     });
-    _retry = Timer.periodic(_retryEvery, (_) => _loadPending());
+  }
+
+  /// A tap: the next photo now, then the usual pace from here.
+  void _next() {
+    if (_shown.length < 2) return;
+    setState(() => _index++);
+    _startTimer();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final media = MediaQuery.of(context);
+    final side = (media.size.longestSide * media.devicePixelRatio).ceil();
+    if (side != _decodeSide) {
+      _decodeSide = side;
+      _ready.clear();
+    }
     _loadPending();
   }
 
   @override
   void didUpdateWidget(_Slideshow old) {
     super.didUpdateWidget(old);
-    if (old.slides != widget.slides) {
-      _ready.retainAll(widget.slides);
+    if (!listEquals(old.slides, widget.slides)) {
+      _ready.retainAll(widget.slides.map((f) => f.path));
       _loadPending();
     }
   }
@@ -736,23 +752,32 @@ class _SlideshowState extends State<_Slideshow> {
   @override
   void dispose() {
     _advance?.cancel();
-    _retry?.cancel();
     super.dispose();
   }
 
-  /// Loads every slide that isn't ready (or loading) yet into the image cache.
+  ImageProvider _image(File file) => ResizeImage(
+    FileImage(file),
+    width: _decodeSide,
+    height: _decodeSide,
+    policy: ResizeImagePolicy.fit,
+    allowUpscaling: false,
+  );
+
+  /// Decodes every slide that isn't ready (or decoding) yet into the image
+  /// cache.
   void _loadPending() {
     for (final slide in widget.slides) {
-      if (_ready.contains(slide) || !_loading.add(slide)) continue;
+      final key = slide.path;
+      if (_ready.contains(key) || !_loading.add(key)) continue;
       var failed = false;
       precacheImage(
-        NetworkImage(slide.toString()),
+        _image(slide),
         context,
         onError: (_, _) => failed = true,
       ).whenComplete(() {
-        _loading.remove(slide);
+        _loading.remove(key);
         if (failed || !mounted) return;
-        setState(() => _ready.add(slide));
+        setState(() => _ready.add(key));
       });
     }
   }
@@ -763,31 +788,35 @@ class _SlideshowState extends State<_Slideshow> {
     if (shown.isEmpty) return widget.fallback;
     final slide = shown[_index % shown.length];
     final still = MediaQuery.disableAnimationsOf(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        AnimatedSwitcher(
-          duration: _fadeDuration,
-          child: TweenAnimationBuilder<double>(
-            key: ValueKey(slide),
-            tween: Tween(begin: 1, end: still ? 1 : 1 + _zoom),
-            duration: _slideDuration + _fadeDuration,
-            builder: (context, scale, child) =>
-                Transform.scale(scale: scale, child: child),
-            child: Image(
-              image: NetworkImage(slide.toString()),
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
-              gaplessPlayback: true,
-              // Loaded before it is shown; should the cache have dropped it
-              // meanwhile, the panel's own color shows rather than an error.
-              errorBuilder: (_, _, _) => const SizedBox.expand(),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _next,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedSwitcher(
+            duration: _fadeDuration,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(slide.path),
+              tween: Tween(begin: 1, end: still ? 1 : 1 + _zoom),
+              duration: _slideDuration + _fadeDuration,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Image(
+                image: _image(slide),
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                gaplessPlayback: true,
+                // Decoded before it is shown; should the cache have dropped it
+                // meanwhile, the panel's own color shows rather than an error.
+                errorBuilder: (_, _, _) => const SizedBox.expand(),
+              ),
             ),
           ),
-        ),
-        widget.overlay,
-      ],
+          widget.overlay,
+        ],
+      ),
     );
   }
 }
@@ -1056,7 +1085,7 @@ class _LanguageSwitcher extends ConsumerWidget {
               ExcludeSemantics(
                 child: Icon(
                   Icons.language_rounded,
-                  size: 28,
+                  size: 24,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -1095,9 +1124,16 @@ class _LangChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  static const double _minTarget = 48;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // A step below the theme's titleLarge (which scales with the screen).
+    final titleLarge = Theme.of(context).textTheme.titleLarge;
+    final labelStyle = titleLarge?.copyWith(
+      fontSize: (titleLarge.fontSize ?? 20) * 0.85,
+    );
     final radius = BorderRadius.circular(KioskTokens.radiusMedium);
     return Semantics(
       button: true,
@@ -1133,12 +1169,14 @@ class _LangChip extends StatelessWidget {
             onTap: onTap,
             borderRadius: radius,
             child: Container(
+              // A secondary control: the recommended minimum touch target
+              // (48), so it stays easy to hit without rivalling START.
               constraints: const BoxConstraints(
-                minWidth: KioskTokens.touchTargetSmall,
-                minHeight: KioskTokens.touchTargetSmall,
+                minWidth: _minTarget,
+                minHeight: _minTarget,
               ),
               padding: const EdgeInsets.symmetric(
-                horizontal: KioskTokens.spaceM,
+                horizontal: KioskTokens.spaceS,
               ),
               alignment: Alignment.center,
               // A check mark on the selected one, so the choice doesn't rest
@@ -1153,14 +1191,14 @@ class _LangChip extends StatelessWidget {
                     if (selected) ...[
                       Icon(
                         Icons.check_rounded,
-                        size: 24,
+                        size: 20,
                         color: scheme.primary,
                       ),
                       const SizedBox(width: KioskTokens.spaceXS),
                     ],
                     Text(
                       label,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      style: labelStyle?.copyWith(
                         color: selected
                             ? scheme.primary
                             : scheme.onSurfaceVariant,
