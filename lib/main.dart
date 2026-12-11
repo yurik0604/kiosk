@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -30,6 +31,11 @@ import 'src/l10n/generated/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The bundled Rubik font is under the SIL OFL, which travels with it.
+  LicenseRegistry.addLicense(() async* {
+    final ofl = await rootBundle.loadString('assets/fonts/rubik/OFL.txt');
+    yield LicenseEntryWithLineBreaks(const ['Rubik'], ofl);
+  });
   // Anything older than this was left by a previous run (payment recovery).
   final bootTime = DateTime.now();
 

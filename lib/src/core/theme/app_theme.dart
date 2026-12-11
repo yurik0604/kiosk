@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'accent_color.dart';
 
@@ -7,6 +6,9 @@ class AppTheme {
   AppTheme._();
 
   static const Color _gold = Color(0xFFB8945F);
+
+  /// The app's typeface, bundled in the app (see pubspec.yaml `fonts:`).
+  static const String fontFamily = 'Rubik';
 
   static const Map<String, double> _languageFontScale = {
     'he': 1.18,
@@ -94,6 +96,7 @@ class AppTheme {
     final scheme = colorScheme(brightness, accent);
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
       visualDensity: VisualDensity.standard,
@@ -111,57 +114,64 @@ class AppTheme {
     // typography geometry later), and TextStyle.apply can't scale a null
     // size — so merge the geometry in first.
     final sizedBase = base.typography.englishLike.merge(base.textTheme);
-    final textTheme =
-        GoogleFonts.rubikTextTheme(
-          sizedBase.apply(fontSizeFactor: controlScale),
-        ).copyWith(
-          displayLarge: GoogleFonts.rubik(
+    final textTheme = sizedBase
+        .apply(fontSizeFactor: controlScale, fontFamily: fontFamily)
+        .copyWith(
+          displayLarge: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 64 * titleSize,
             fontWeight: FontWeight.w700,
             letterSpacing: -1.4,
             color: scheme.onSurface,
             height: 1.05,
           ),
-          displayMedium: GoogleFonts.rubik(
+          displayMedium: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 48 * titleSize,
             fontWeight: FontWeight.w700,
             letterSpacing: -1.0,
             color: scheme.onSurface,
             height: 1.05,
           ),
-          headlineLarge: GoogleFonts.rubik(
+          headlineLarge: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 36 * titleSize,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.6,
             color: scheme.onSurface,
             height: 1.1,
           ),
-          headlineMedium: GoogleFonts.rubik(
+          headlineMedium: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 28 * titleSize,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.3,
             color: scheme.onSurface,
             height: 1.15,
           ),
-          titleLarge: GoogleFonts.rubik(
+          titleLarge: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 20 * textSize,
             fontWeight: FontWeight.w600,
             letterSpacing: 0,
             color: scheme.onSurface,
           ),
-          bodyLarge: GoogleFonts.rubik(
+          bodyLarge: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 18 * textSize,
             fontWeight: FontWeight.w400,
             color: scheme.onSurface,
             height: 1.5,
           ),
-          bodyMedium: GoogleFonts.rubik(
+          bodyMedium: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 15 * textSize,
             fontWeight: FontWeight.w400,
             color: scheme.onSurface,
             height: 1.5,
           ),
-          labelLarge: GoogleFonts.rubik(
+          labelLarge: TextStyle(
+            fontFamily: fontFamily,
             fontSize: 17 * textSize,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.8,

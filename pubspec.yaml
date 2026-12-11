@@ -26,9 +26,6 @@ dependencies:
   # Kiosk system
   wakelock_plus: ^1.3.2
 
-  # UI
-  google_fonts: ^6.3.2
-
   # Networking
   http: ^1.5.0
 
@@ -81,3 +78,24 @@ flutter:
     - assets/certs/synqpay_root_ca.pem
     - .env.local
     - .env.prod
+    # Rubik's licence (SIL OFL 1.1), shown on the licences page.
+    - assets/fonts/rubik/OFL.txt
+
+  # Rubik, bundled (not fetched at runtime) so a kiosk that starts offline
+  # draws its first screens in the brand font too. The static weights the
+  # app uses, 400–900.
+  fonts:
+    - family: Rubik
+      fonts:
+        - asset: assets/fonts/rubik/Rubik-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/rubik/Rubik-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/rubik/Rubik-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/rubik/Rubik-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/rubik/Rubik-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/rubik/Rubik-Black.ttf
+          weight: 900
