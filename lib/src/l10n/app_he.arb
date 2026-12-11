@@ -3,6 +3,7 @@
   "appName": "Kiosk",
   "splashTagline": "קופה עצמית · FW26",
   "topBarSubtitle": "קופה עצמית",
+  "deviceStatus": "מצב המכשירים",
   "online": "מחובר",
   "offline": "מנותק",
   "clickToStart": "לחצו להתחלה",

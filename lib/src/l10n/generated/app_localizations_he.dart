@@ -18,6 +18,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get topBarSubtitle => 'קופה עצמית';
 
   @override
+  String get deviceStatus => 'מצב המכשירים';
+
+  @override
   String get online => 'מחובר';
 
   @override

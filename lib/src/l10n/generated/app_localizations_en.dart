@@ -18,6 +18,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topBarSubtitle => 'SELF-CHECKOUT';
 
   @override
+  String get deviceStatus => 'Device status';
+
+  @override
   String get online => 'Online';
 
   @override

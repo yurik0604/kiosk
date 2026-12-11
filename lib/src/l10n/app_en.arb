@@ -3,6 +3,8 @@
   "appName": "Kiosk",
   "splashTagline": "SELF-CHECKOUT · FW26",
   "topBarSubtitle": "SELF-CHECKOUT",
+  "deviceStatus": "Device status",
+  "@deviceStatus": { "description": "Screen-reader label of the home top bar's status dot, which opens the device status icons (internet, catalog, reader, printer, payment terminal)." },
   "online": "Online",
   "offline": "Offline",
   "clickToStart": "Tap to start",

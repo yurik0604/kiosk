@@ -18,6 +18,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get topBarSubtitle => 'الدفع الذاتي';
 
   @override
+  String get deviceStatus => 'حالة الأجهزة';
+
+  @override
   String get online => 'متصل';
 
   @override

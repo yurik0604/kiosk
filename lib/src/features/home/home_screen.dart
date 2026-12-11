@@ -104,7 +104,6 @@ class _TopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
     final readerStatus = ref.watch(
       rfidReaderControllerProvider.select((s) => s.status),
@@ -161,30 +160,30 @@ class _TopBar extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Staff-only health indicators (internet / catalog / reader /
-            // printer / payment terminal). Kept deliberately small and grouped
-            // in a quiet pill so they don't compete with customer-facing
-            // content; color carries the state and the tooltip (long-press)
-            // carries the detail.
-            _StatusCluster(
+            // printer / payment terminal), folded into one summary dot so
+            // they don't compete with customer-facing content; a tap opens
+            // the icons, where color carries each state and the tooltip
+            // (long-press) the detail.
+            _StatusSummary(
               items: [
                 _StatusGlyph(
                   icon: internetStatus.isOnline
                       ? Icons.cloud_done_rounded
                       : Icons.cloud_off_rounded,
-                  color: _internetColor(internetStatus, scheme),
+                  health: _internetHealth(internetStatus),
                   tooltip: internetStatus.isOnline ? l10n.online : l10n.offline,
                 ),
                 // ALWAYS shown: gray until a group/catalog is initialized.
                 _StatusGlyph(
                   icon: _catalogIcon(catalog),
-                  color: _catalogColor(catalog, scheme),
+                  health: _catalogHealth(catalog),
                   tooltip: _catalogTooltip(catalog, l10n),
                   spinning: _catalogBusy(catalog),
                 ),
                 if (usesReader)
                   _StatusGlyph(
                     icon: Icons.sensors_rounded,
-                    color: _statusColor(readerStatus, scheme),
+                    health: _readerHealth(readerStatus),
                     tooltip: readerStatus.isConnected
                         ? l10n.online
                         : l10n.offline,
@@ -193,7 +192,7 @@ class _TopBar extends ConsumerWidget {
                 // error), so a jam or empty roll shows red here too.
                 _StatusGlyph(
                   icon: Icons.print_rounded,
-                  color: _printerColor(printerState, scheme),
+                  health: _printerHealth(printerState),
                   tooltip: _printerTooltip(printerState, l10n),
                 ),
                 // Payment setup + whether the terminal answers (re-checked
@@ -201,7 +200,7 @@ class _TopBar extends ConsumerWidget {
                 // terminal shows before a shopper reaches the checkout.
                 _StatusGlyph(
                   icon: _terminalIcon(terminal),
-                  color: _terminalColor(terminal, scheme),
+                  health: _terminalHealth(terminal),
                   tooltip: _terminalTooltip(terminal, l10n),
                 ),
               ],
@@ -212,22 +211,17 @@ class _TopBar extends ConsumerWidget {
     );
   }
 
-  Color _statusColor(ReaderStatus s, ColorScheme scheme) {
-    switch (s) {
-      case ReaderStatus.reading:
-      case ReaderStatus.connected:
-      case ReaderStatus.idle:
-        return KioskTokens.statusOnline;
-      case ReaderStatus.connecting:
-        return scheme.secondary;
-      case ReaderStatus.error:
-      case ReaderStatus.offline:
-      case ReaderStatus.disconnected:
-        // Not connected is a real problem for a kiosk that can't scan, so flag
-        // it red rather than a passive gray.
-        return KioskTokens.statusOffline;
-    }
-  }
+  _Health _readerHealth(ReaderStatus s) => switch (s) {
+    ReaderStatus.reading ||
+    ReaderStatus.connected ||
+    ReaderStatus.idle => _Health.ok,
+    ReaderStatus.connecting => _Health.busy,
+    // Not connected is a real problem for a kiosk that can't scan, so flag it
+    // red rather than a passive gray.
+    ReaderStatus.error ||
+    ReaderStatus.offline ||
+    ReaderStatus.disconnected => _Health.fault,
+  };
 
   IconData _terminalIcon(PaymentTerminalStatus s) => switch (s) {
     PaymentTerminalStatus.loading ||
@@ -239,17 +233,15 @@ class _TopBar extends ConsumerWidget {
     PaymentTerminalStatus.offline => Icons.credit_card_off_rounded,
   };
 
-  Color _terminalColor(PaymentTerminalStatus s, ColorScheme scheme) =>
-      switch (s) {
-        PaymentTerminalStatus.online => KioskTokens.statusOnline,
-        PaymentTerminalStatus.checking => scheme.secondary,
-        // Not loaded yet, or card payment deliberately off (gray).
-        PaymentTerminalStatus.loading ||
-        PaymentTerminalStatus.off => scheme.outline,
-        PaymentTerminalStatus.notSetUp ||
-        PaymentTerminalStatus.unsupported ||
-        PaymentTerminalStatus.offline => KioskTokens.statusOffline,
-      };
+  _Health _terminalHealth(PaymentTerminalStatus s) => switch (s) {
+    PaymentTerminalStatus.online => _Health.ok,
+    PaymentTerminalStatus.checking => _Health.busy,
+    // Not loaded yet, or card payment deliberately off (gray).
+    PaymentTerminalStatus.loading || PaymentTerminalStatus.off => _Health.idle,
+    PaymentTerminalStatus.notSetUp ||
+    PaymentTerminalStatus.unsupported ||
+    PaymentTerminalStatus.offline => _Health.fault,
+  };
 
   String _terminalTooltip(PaymentTerminalStatus s, AppLocalizations l10n) =>
       switch (s) {
@@ -262,16 +254,11 @@ class _TopBar extends ConsumerWidget {
         PaymentTerminalStatus.offline => l10n.terminalStatusOffline,
       };
 
-  Color _internetColor(ConnectivityStatus s, ColorScheme scheme) {
-    switch (s) {
-      case ConnectivityStatus.online:
-        return KioskTokens.statusOnline;
-      case ConnectivityStatus.offline:
-        return KioskTokens.statusOffline;
-      case ConnectivityStatus.unknown:
-        return scheme.outline;
-    }
-  }
+  _Health _internetHealth(ConnectivityStatus s) => switch (s) {
+    ConnectivityStatus.online => _Health.ok,
+    ConnectivityStatus.offline => _Health.fault,
+    ConnectivityStatus.unknown => _Health.idle,
+  };
 
   /// True when the last hardware snapshot reports a blocking condition (out of
   /// paper, cover open, offline, mechanical error). A healthy or never-queried
@@ -279,20 +266,16 @@ class _TopBar extends ConsumerWidget {
   bool _printerHardwareBlocked(PrinterState s) =>
       s.hardware?.blocksPrinting ?? false;
 
-  Color _printerColor(PrinterState s, ColorScheme scheme) {
+  _Health _printerHealth(PrinterState s) {
     // Hardware trouble (jam / empty roll / open cover) overrides an otherwise
     // "ready" lifecycle status.
-    if (_printerHardwareBlocked(s)) return KioskTokens.statusOffline;
-    switch (s.status) {
-      case PrinterStatus.ready:
-        return KioskTokens.statusOnline;
-      case PrinterStatus.printing:
-        return scheme.secondary;
-      case PrinterStatus.error:
-        return KioskTokens.statusOffline;
-      case PrinterStatus.unconfigured:
-        return scheme.outline; // no printer set up yet (gray)
-    }
+    if (_printerHardwareBlocked(s)) return _Health.fault;
+    return switch (s.status) {
+      PrinterStatus.ready => _Health.ok,
+      PrinterStatus.printing => _Health.busy,
+      PrinterStatus.error => _Health.fault,
+      PrinterStatus.unconfigured => _Health.idle, // no printer set up yet
+    };
   }
 
   String _printerTooltip(PrinterState s, AppLocalizations l10n) {
@@ -335,14 +318,14 @@ class _TopBar extends ConsumerWidget {
   IconData _catalogIcon(CatalogState c) =>
       _catalogBusy(c) ? Icons.autorenew_rounded : Icons.category_rounded;
 
-  Color _catalogColor(CatalogState c, ColorScheme scheme) {
-    if (_catalogUninitialized(c)) return scheme.outline; // no status yet (gray)
-    if (_catalogBusy(c)) return scheme.secondary;
+  _Health _catalogHealth(CatalogState c) {
+    if (_catalogUninitialized(c)) return _Health.idle; // no status yet
+    if (_catalogBusy(c)) return _Health.busy;
     if (c.hasError || _catalogNeverSynced(c)) {
-      return KioskTokens.statusOffline; // failed / not synced yet (red)
+      return _Health.fault; // failed / not synced yet
     }
-    if (c.needsSync) return scheme.tertiary; // update available
-    return KioskTokens.statusOnline; // ready
+    if (c.needsSync) return _Health.notice; // update available
+    return _Health.ok; // ready
   }
 
   String _catalogTooltip(CatalogState c, AppLocalizations l10n) {
@@ -355,45 +338,238 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-/// Compact, low-contrast container for the staff-only status glyphs.
-class _StatusCluster extends StatelessWidget {
-  const _StatusCluster({required this.items});
+/// How one device or service is doing, as the top bar shows it. Declared from
+/// the least to the most urgent: the summary dot takes the most urgent.
+enum _Health {
+  /// No status yet, or deliberately off (card payment disabled): gray.
+  idle,
+
+  /// Working: green.
+  ok,
+
+  /// Fine, with something waiting (a catalog update): the warm tertiary.
+  notice,
+
+  /// Working on it (connecting, syncing, printing): the gold secondary.
+  busy,
+
+  /// A problem staff should look at: red.
+  fault;
+
+  Color color(ColorScheme scheme) => switch (this) {
+    _Health.idle => scheme.outline,
+    _Health.ok => KioskTokens.statusOnline,
+    _Health.notice => scheme.tertiary,
+    _Health.busy => scheme.secondary,
+    _Health.fault => KioskTokens.statusOffline,
+  };
+}
+
+/// The staff-only status indicators folded into one dot, colored for the most
+/// urgent of them (red when anything is wrong, gold while something is busy,
+/// green when all is well). The icons themselves are for staff: they open
+/// out to its side, one after another, as a quiet pill only after
+/// [_unlockTaps] taps within [_unlockWindow] — a shopper's stray tap does
+/// nothing. One tap, or [_openFor] untouched, folds them back.
+class _StatusSummary extends StatefulWidget {
+  const _StatusSummary({required this.items});
 
   final List<_StatusGlyph> items;
 
+  @override
+  State<_StatusSummary> createState() => _StatusSummaryState();
+}
+
+class _StatusSummaryState extends State<_StatusSummary>
+    with SingleTickerProviderStateMixin {
+  static const Duration _duration = Duration(milliseconds: 360);
+  static const Duration _openFor = Duration(seconds: 10);
+  static const int _unlockTaps = 5;
+  static const Duration _unlockWindow = Duration(seconds: 5);
   static const double _gap = 6;
+  static const double _dot = 14;
+
+  /// How much of the reveal each icon's own fade-in takes; the rest staggers
+  /// their starts, so they come out one after another.
+  static const double _itemShare = 0.5;
+
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: _duration,
+  );
+  late final Animation<double> _width = CurvedAnimation(
+    parent: _reveal,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  Timer? _autoClose;
+
+  /// When the recent taps on the closed dot came, oldest first.
+  final List<DateTime> _taps = [];
+
+  bool get _open => _reveal.isForwardOrCompleted;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion: the icons appear and go at once.
+    _reveal.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _duration;
+  }
+
+  @override
+  void dispose() {
+    _autoClose?.cancel();
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  void _onTap() {
+    if (_open) {
+      _autoClose?.cancel();
+      _reveal.reverse();
+      setState(() {}); // announces the closed state to a screen reader
+      return;
+    }
+    final now = DateTime.now();
+    _taps
+      ..removeWhere((t) => now.difference(t) > _unlockWindow)
+      ..add(now);
+    if (_taps.length < _unlockTaps) return;
+    _taps.clear();
+    _reveal.forward();
+    _autoClose = Timer(_openFor, () {
+      if (mounted) _reveal.reverse();
+    });
+    setState(() {}); // announces the open state to a screen reader
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: _gap,
-          children: items,
+    final l10n = AppLocalizations.of(context);
+    final items = widget.items;
+    final summary = items
+        .map((i) => i.health)
+        .fold(_Health.idle, (a, b) => a.index >= b.index ? a : b)
+        .color(scheme);
+    final stagger = items.length > 1
+        ? (1 - _itemShare) / (items.length - 1)
+        : 0.0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Grows out of the dot's side (its start edge, whichever side that is
+        // in the current language).
+        SizeTransition(
+          sizeFactor: _width,
+          axis: Axis.horizontal,
+          alignment: AlignmentDirectional.centerEnd,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: _gap),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(KioskTokens.radiusSmall),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: _gap,
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      _RevealItem(
+                        animation: CurvedAnimation(
+                          parent: _reveal,
+                          curve: Interval(
+                            i * stagger,
+                            i * stagger + _itemShare,
+                            curve: Curves.easeOutBack,
+                          ),
+                          reverseCurve: Interval(
+                            i * stagger,
+                            i * stagger + _itemShare,
+                            curve: Curves.easeIn,
+                          ),
+                        ),
+                        child: items[i],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
+        Semantics(
+          expanded: _open,
+          label: l10n.deviceStatus,
+          // No ripple: nothing hints a shopper that the dot does anything.
+          child: GestureDetector(
+            onTap: _onTap,
+            behavior: HitTestBehavior.opaque,
+            child: SizedBox.square(
+              dimension: KioskTokens.touchTargetSmall,
+              child: Center(
+                // The dot in a soft halo of its own color.
+                child: AnimatedContainer(
+                  duration: KioskTokens.motionMedium,
+                  width: _dot + 8,
+                  height: _dot + 8,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: summary.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: AnimatedContainer(
+                    duration: KioskTokens.motionMedium,
+                    width: _dot,
+                    height: _dot,
+                    decoration: BoxDecoration(
+                      color: summary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// One status icon coming out of the summary: it fades in and grows from
+/// slightly small as [animation] runs.
+class _RevealItem extends StatelessWidget {
+  const _RevealItem({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: animation.drive(Tween(begin: 0.0, end: 1.0)),
+    child: ScaleTransition(
+      scale: animation.drive(Tween(begin: 0.6, end: 1.0)),
+      child: child,
+    ),
+  );
 }
 
 /// A single small, color-coded status icon with a tooltip for staff.
 class _StatusGlyph extends StatelessWidget {
   const _StatusGlyph({
     required this.icon,
-    required this.color,
+    required this.health,
     required this.tooltip,
     this.spinning = false,
   });
 
   final IconData icon;
-  final Color color;
+  final _Health health;
   final String tooltip;
 
   /// Rotates the icon clockwise, for work in progress.
@@ -403,7 +579,11 @@ class _StatusGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glyph = Icon(icon, size: _size, color: color);
+    final glyph = Icon(
+      icon,
+      size: _size,
+      color: health.color(Theme.of(context).colorScheme),
+    );
     return Tooltip(
       message: tooltip,
       child: spinning ? _Spinning(child: glyph) : glyph,

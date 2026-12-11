@@ -120,6 +120,12 @@ abstract class AppLocalizations {
   /// **'SELF-CHECKOUT'**
   String get topBarSubtitle;
 
+  /// Screen-reader label of the home top bar's status dot, which opens the device status icons (internet, catalog, reader, printer, payment terminal).
+  ///
+  /// In en, this message translates to:
+  /// **'Device status'**
+  String get deviceStatus;
+
   /// No description provided for @online.
   ///
   /// In en, this message translates to:

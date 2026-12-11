@@ -3,6 +3,7 @@
   "appName": "Kiosk",
   "splashTagline": "الدفع الذاتي · FW26",
   "topBarSubtitle": "الدفع الذاتي",
+  "deviceStatus": "حالة الأجهزة",
   "online": "متصل",
   "offline": "غير متصل",
   "clickToStart": "انقر للبدء",

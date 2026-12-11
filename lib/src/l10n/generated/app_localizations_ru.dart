@@ -18,6 +18,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get topBarSubtitle => 'САМООБСЛУЖИВАНИЕ';
 
   @override
+  String get deviceStatus => 'Состояние устройств';
+
+  @override
   String get online => 'В сети';
 
   @override

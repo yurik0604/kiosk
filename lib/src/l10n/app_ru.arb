@@ -3,6 +3,7 @@
   "appName": "Kiosk",
   "splashTagline": "САМООБСЛУЖИВАНИЕ · FW26",
   "topBarSubtitle": "САМООБСЛУЖИВАНИЕ",
+  "deviceStatus": "Состояние устройств",
   "online": "В сети",
   "offline": "Не в сети",
   "clickToStart": "Нажмите для начала",
