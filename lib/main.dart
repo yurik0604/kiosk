@@ -14,6 +14,7 @@ import 'src/core/config/build_stamp.dart';
 import 'src/core/database/object_box.dart';
 import 'src/core/logging/app_logger.dart';
 import 'src/core/locale/locale_controller.dart';
+import 'src/core/locale/shopper_language_reset.dart';
 import 'src/core/network/connectivity_controller.dart';
 import 'src/core/router/app_router.dart';
 import 'src/core/theme/app_theme.dart';
@@ -105,11 +106,13 @@ Future<void> main() async {
 
   // Keep the catalog current without staff: route server push events to the
   // features that act on them, run a pending catalog update once the kiosk
-  // is idle, and re-check when the app resumes. Then connect to FCM (in the
-  // background: it needs the network, and the kiosk works without it).
+  // is idle, and re-check when the app resumes. Return to the kiosk's
+  // language after every visit. Then connect to FCM (in the background: it
+  // needs the network, and the kiosk works without it).
   container
     ..read(serverEventDispatcherProvider)
-    ..read(catalogAutoSyncProvider);
+    ..read(catalogAutoSyncProvider)
+    ..read(shopperLanguageResetProvider);
   unawaited(container.read(pushControllerProvider.notifier).start());
 
   // Log the device, its GPU and the rendering engine Flutter selected. Read

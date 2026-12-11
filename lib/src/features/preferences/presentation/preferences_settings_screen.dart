@@ -33,7 +33,11 @@ class PreferencesSettingsScreen extends ConsumerWidget {
   static String _russianName(AppLocalizations l) => l.preferencesLanguageRussian;
 
   void _apply(BuildContext context, WidgetRef ref, Locale locale) {
-    ref.read(localeControllerProvider.notifier).setLocale(locale);
+    // Staff's choice becomes the kiosk's language (until the next restart
+    // re-applies the server's), so the end of a visit returns to it.
+    ref
+        .read(localeControllerProvider.notifier)
+        .applyDefaultLanguage(locale.languageCode);
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(l10n.preferencesApplied)),

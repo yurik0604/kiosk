@@ -9,6 +9,7 @@ import '../../core/network/connectivity_controller.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/balanced_text.dart';
+import '../../core/widgets/idle_timeout_detector.dart';
 import '../../core/widgets/out_of_service_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../catalog/data/catalog_sync_controller.dart';
@@ -59,23 +60,33 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     void start() => _startSession(context, ref);
+    final locales = ref.read(localeControllerProvider.notifier);
+    final languageChanged =
+        ref.watch(localeControllerProvider) != locales.defaultLocale;
 
     return PopScope(
       canPop: false,
-      child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(KioskTokens.spaceL),
-            child: Column(
-              children: [
-                _TopBar(onOpenMenu: () => context.push(AppRoutes.menu)),
-                const SizedBox(height: KioskTokens.spaceL),
-                Expanded(child: _AttractPanel(onStart: start)),
-                const SizedBox(height: KioskTokens.spaceL),
-                _StartButton(label: l10n.clickToStart, onTap: start),
-                const SizedBox(height: KioskTokens.spaceL),
-                const SizedBox(height: 64, child: _LanguageSwitcher()),
-              ],
+      // A shopper switched the language, then walked away without starting:
+      // after a minute untouched, back to the kiosk's language for the next.
+      child: IdleTimeoutDetector(
+        enabled: languageChanged,
+        timeout: const Duration(minutes: 1),
+        onTimeout: locales.resetToDefault,
+        child: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(KioskTokens.spaceL),
+              child: Column(
+                children: [
+                  _TopBar(onOpenMenu: () => context.push(AppRoutes.menu)),
+                  const SizedBox(height: KioskTokens.spaceL),
+                  Expanded(child: _AttractPanel(onStart: start)),
+                  const SizedBox(height: KioskTokens.spaceL),
+                  _StartButton(label: l10n.clickToStart, onTap: start),
+                  const SizedBox(height: KioskTokens.spaceL),
+                  const _LanguageSwitcher(),
+                ],
+              ),
             ),
           ),
         ),
@@ -805,14 +816,18 @@ class _StartButton extends StatelessWidget {
   }
 }
 
+/// The shopper's language picker: a globe, then each language the kiosk offers
+/// written in full in its own script (English · עברית · العربية · Русский), so
+/// every shopper spots theirs without reading the others. No flags — they
+/// stand for countries, not languages. The pick lasts for the visit only.
 class _LanguageSwitcher extends ConsumerWidget {
   const _LanguageSwitcher();
 
   static const _options = [
-    (Locale('en'), 'EN', 'English'),
-    (Locale('he'), 'עב', 'עברית'),
-    (Locale('ar'), 'ع', 'العربية'),
-    (Locale('ru'), 'RU', 'Русский'),
+    (Locale('en'), 'English'),
+    (Locale('he'), 'עברית'),
+    (Locale('ar'), 'العربية'),
+    (Locale('ru'), 'Русский'),
   ];
 
   @override
@@ -832,27 +847,45 @@ class _LanguageSwitcher extends ConsumerWidget {
     ];
     // One language: nothing to switch between.
     if (options.length < 2) return const SizedBox.shrink();
+    // A fixed order whatever the current language, so a shopper finds theirs
+    // in the same place on every visit.
     return Directionality(
       textDirection: TextDirection.ltr,
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (locale, code, name) in options)
-              _LangChip(
-                label: code,
-                tooltip: name,
-                selected: current.languageCode == locale.languageCode,
-                onTap: () => ref
-                    .read(localeControllerProvider.notifier)
-                    .setLocale(locale),
+      // Shrinks as a whole on a narrow screen rather than wrapping.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            KioskTokens.spaceS,
+            6,
+            6,
+            6,
+          ),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.language_rounded,
+                  size: 28,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
-          ],
+              const SizedBox(width: KioskTokens.spaceXS),
+              for (final (locale, name) in options)
+                _LangChip(
+                  label: name,
+                  selected: current.languageCode == locale.languageCode,
+                  onTap: () => ref
+                      .read(localeControllerProvider.notifier)
+                      .setLocale(locale),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -862,46 +895,49 @@ class _LanguageSwitcher extends ConsumerWidget {
 class _LangChip extends StatelessWidget {
   const _LangChip({
     required this.label,
-    required this.tooltip,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
-  final String tooltip;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
+    final radius = BorderRadius.circular(KioskTokens.radiusMedium);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
       child: AnimatedContainer(
         duration: KioskTokens.motionFast,
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           color: selected ? scheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+          borderRadius: radius,
         ),
         child: Material(
-          color: Colors.transparent,
+          type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
+            borderRadius: radius,
             child: Container(
+              constraints: const BoxConstraints(
+                minWidth: KioskTokens.touchTargetSmall,
+                minHeight: KioskTokens.touchTargetSmall,
+              ),
               padding: const EdgeInsets.symmetric(
                 horizontal: KioskTokens.spaceM,
-                vertical: 12,
               ),
-              constraints: const BoxConstraints(minWidth: 56),
               alignment: Alignment.center,
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: selected ? scheme.onPrimary : scheme.onSurface,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),
