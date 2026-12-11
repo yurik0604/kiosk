@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feedback/feedback_sound.dart';
 import '../../../core/format/currency.dart';
 import '../../../core/format/percent.dart';
 import '../../../core/router/app_router.dart';
@@ -97,6 +98,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         HapticFeedback.lightImpact();
       case BarcodeScanOutcome.notFound:
         HapticFeedback.heavyImpact();
+        ref.read(feedbackSoundProvider).error();
         _showNotFound(code);
     }
   }
@@ -153,15 +155,15 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     super.dispose();
   }
 
-  /// Opens the member keypad over the cart, so a shopper who skipped it at the
-  /// start can still add their membership; once attached, the session reprices
-  /// every line with the member discount.
+  /// Opens the member keypad over the cart, so a shopper can add their
+  /// membership; once attached, the session reprices every line with the
+  /// member discount.
   Future<void> _addMember() async {
     if (_memberDialogOpen) return;
     HapticFeedback.selectionClick();
     setState(() => _memberDialogOpen = true);
     try {
-      await showMemberLookupDialog(context, fromCart: true);
+      await showMemberLookupDialog(context);
     } finally {
       if (mounted) setState(() => _memberDialogOpen = false);
     }
@@ -188,6 +190,14 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A beep for every item that goes into the cart — a tag read, a barcode
+    // scan or a bag — as shoppers expect from a self-checkout.
+    ref.listen(sessionControllerProvider.select((s) => s.itemCount), (
+      previous,
+      next,
+    ) {
+      if (next > (previous ?? 0)) ref.read(feedbackSoundProvider).itemAdded();
+    });
     final session = ref.watch(sessionControllerProvider);
     final isMember = ref.watch(
       memberControllerProvider.select((s) => s.isAttached),

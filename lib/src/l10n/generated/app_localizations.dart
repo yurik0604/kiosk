@@ -2016,17 +2016,11 @@ abstract class AppLocalizations {
   /// **'Are you a club member?'**
   String get memberLookupTitle;
 
-  /// No description provided for @memberLookupSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.'**
-  String get memberLookupSubtitle;
-
-  /// Member lookup subtitle when opened from the cart (no skip option: closing the dialog is the skip).
+  /// Subtitle of the member keypad, opened from the cart.
   ///
   /// In en, this message translates to:
   /// **'Enter your phone number or member ID to get your member discount.'**
-  String get memberLookupSubtitleInCart;
+  String get memberLookupSubtitle;
 
   /// Title of the cart / pay-confirmation card that invites a shopper to add their club membership.
   ///
@@ -2051,12 +2045,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Phone number'**
   String get memberInputPlaceholder;
-
-  /// No description provided for @memberSkip.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip'**
-  String get memberSkip;
 
   /// No description provided for @memberNext.
   ///

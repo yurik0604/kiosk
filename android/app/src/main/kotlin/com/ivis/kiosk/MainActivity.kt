@@ -1,6 +1,7 @@
 package com.ivis.kiosk
 
 import com.ivis.kiosk.device.DeviceInfoPlugin
+import com.ivis.kiosk.device.FeedbackSoundPlugin
 import com.ivis.kiosk.payment.synqpay.SynqpayPlugin
 import com.ivis.kiosk.rfid.RfidPlugin
 import io.flutter.embedding.android.FlutterActivity
@@ -11,6 +12,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         RfidPlugin(applicationContext).attach(flutterEngine)
         DeviceInfoPlugin(applicationContext).attach(flutterEngine)
+        FeedbackSoundPlugin().attach(flutterEngine)
         SynqpayPlugin(applicationContext).attach(flutterEngine)
     }
 }

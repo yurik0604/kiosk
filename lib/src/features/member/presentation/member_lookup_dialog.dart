@@ -17,37 +17,19 @@ import '../domain/member.dart';
 import '../domain/member_state.dart';
 import '../../../core/widgets/button_label.dart';
 
-/// Result returned by [showMemberLookupDialog].
-///
-/// - `true`  → start session (member attached or user pressed Skip)
-/// - `false` → user dismissed the dialog without committing to a session
-enum MemberLookupOutcome { attached, skipped, cancelled }
-
-/// Displays the membership lookup modal. Returns once the user has either:
-///   * successfully attached a member ([MemberLookupOutcome.attached])
-///   * chosen to skip and continue as a guest ([MemberLookupOutcome.skipped])
-///   * dismissed the dialog without proceeding ([MemberLookupOutcome.cancelled])
-///
-/// [fromCart] opens it from a running cart, to add a membership mid-visit:
-/// the keypad then has no Skip (closing the dialog is the skip) and its
-/// subtitle speaks of the member discount rather than of skipping.
-Future<MemberLookupOutcome> showMemberLookupDialog(
-  BuildContext context, {
-  bool fromCart = false,
-}) async {
-  final result = await showDialog<MemberLookupOutcome>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: Colors.black54,
-    builder: (_) => _MemberLookupDialog(fromCart: fromCart),
-  );
-  return result ?? MemberLookupOutcome.cancelled;
-}
+/// Opens the membership keypad over the cart, so a shopper can add their club
+/// membership mid-visit. Completes when the dialog closes — with a member
+/// attached (the session then reprices the cart), with a guest phone saved, or
+/// with nothing (closing it is the skip).
+Future<void> showMemberLookupDialog(BuildContext context) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  barrierColor: Colors.black54,
+  builder: (_) => const _MemberLookupDialog(),
+);
 
 class _MemberLookupDialog extends ConsumerStatefulWidget {
-  const _MemberLookupDialog({required this.fromCart});
-
-  final bool fromCart;
+  const _MemberLookupDialog();
 
   @override
   ConsumerState<_MemberLookupDialog> createState() =>
@@ -89,31 +71,27 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
     }
   }
 
-  void _skip() {
-    HapticFeedback.lightImpact();
-    ref.read(memberControllerProvider.notifier).clear();
-    Navigator.of(context).pop(MemberLookupOutcome.skipped);
-  }
-
   /// Not a member, but the shopper wants to keep going with the number they
   /// typed — save it as an anonymous (guest) phone so downstream flows (e.g. an
-  /// SMS receipt) can use it, then continue the session as a guest.
+  /// SMS receipt) can use it, then go back to the cart as a guest.
   void _continueWithGuestPhone(String phone) {
     final trimmed = phone.trim();
     if (trimmed.isEmpty) {
-      _skip();
+      _close();
       return;
     }
     HapticFeedback.mediumImpact();
     ref.read(memberControllerProvider.notifier).clear();
     ref.read(currentShopperProvider.notifier).setPhone(trimmed);
-    Navigator.of(context).pop(MemberLookupOutcome.skipped);
+    Navigator.of(context).pop();
   }
 
-  void _cancel() {
+  /// Back to the cart with no member: Cancel, "continue without a number", or
+  /// the dialog's own idle timeout.
+  void _close() {
     HapticFeedback.lightImpact();
     ref.read(memberControllerProvider.notifier).clear();
-    Navigator.of(context).pop(MemberLookupOutcome.cancelled);
+    Navigator.of(context).pop();
   }
 
   void _retry() {
@@ -124,7 +102,7 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
 
   void _continueAttached() {
     HapticFeedback.mediumImpact();
-    Navigator.of(context).pop(MemberLookupOutcome.attached);
+    Navigator.of(context).pop();
   }
 
   @override
@@ -148,7 +126,7 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
         // dismiss the modal mid-request.
         enabled: memberState.status != MemberStatus.looking,
         timeout: const Duration(minutes: 1),
-        onTimeout: _cancel,
+        onTimeout: _close,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: ms(720)),
           child: Padding(
@@ -190,18 +168,16 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
           onRetry: _retry,
           onContinueWithPhone: () =>
               _continueWithGuestPhone(state.lastQuery ?? _input),
-          onSkip: _skip,
+          onSkip: _close,
         );
       case MemberStatus.idle:
         return _InputView(
-          fromCart: widget.fromCart,
           input: _input,
           onDigit: _appendDigit,
           onBackspace: _backspace,
           onClear: _clearInput,
           onSubmit: _submit,
-          onSkip: _skip,
-          onCancel: _cancel,
+          onCancel: _close,
         );
     }
   }
@@ -209,24 +185,19 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
 
 class _InputView extends StatelessWidget {
   const _InputView({
-    required this.fromCart,
     required this.input,
     required this.onDigit,
     required this.onBackspace,
     required this.onClear,
     required this.onSubmit,
-    required this.onSkip,
     required this.onCancel,
   });
 
-  /// Opened from the cart: no Skip, as Cancel already returns to the cart.
-  final bool fromCart;
   final String input;
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
   final VoidCallback onClear;
   final VoidCallback onSubmit;
-  final VoidCallback onSkip;
   final VoidCallback onCancel;
 
   @override
@@ -267,9 +238,7 @@ class _InputView extends StatelessWidget {
         ),
         SizedBox(height: ms(KioskTokens.spaceS)),
         Text(
-          fromCart
-              ? l10n.memberLookupSubtitleInCart
-              : l10n.memberLookupSubtitle,
+          l10n.memberLookupSubtitle,
           textAlign: TextAlign.center,
           style: ms
               .text(theme.textTheme.headlineSmall)
@@ -309,18 +278,15 @@ class _InputView extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: FilledButton(
-                  // From the cart an empty keypad has nothing to skip to.
-                  onPressed: hasInput ? onSubmit : (fromCart ? null : onSkip),
+                  // No Skip: Cancel already goes back to the cart.
+                  onPressed: hasInput ? onSubmit : null,
                   style: FilledButton.styleFrom(
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.symmetric(
                       horizontal: ms(KioskTokens.spaceL),
                     ),
                   ),
-                  child: ButtonLabel(
-                    (hasInput || fromCart ? l10n.memberNext : l10n.memberSkip)
-                        .toUpperCase(),
-                  ),
+                  child: ButtonLabel(l10n.memberNext.toUpperCase()),
                 ),
               ),
             ],

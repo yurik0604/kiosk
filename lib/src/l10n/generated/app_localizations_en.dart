@@ -1124,10 +1124,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memberLookupSubtitle =>
-      'Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.';
-
-  @override
-  String get memberLookupSubtitleInCart =>
       'Enter your phone number or member ID to get your member discount.';
 
   @override
@@ -1142,9 +1138,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memberInputPlaceholder => 'Phone number';
-
-  @override
-  String get memberSkip => 'Skip';
 
   @override
   String get memberNext => 'Next';

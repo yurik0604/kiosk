@@ -1122,10 +1122,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get memberLookupSubtitle =>
-      'הזינו מספר טלפון או מספר חבר כדי ליהנות מההטבות — או דלגו והמשיכו כאורח.';
-
-  @override
-  String get memberLookupSubtitleInCart =>
       'הזינו מספר טלפון או מספר חבר כדי לקבל את הנחת המועדון.';
 
   @override
@@ -1140,9 +1136,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get memberInputPlaceholder => 'מספר טלפון';
-
-  @override
-  String get memberSkip => 'דלג';
 
   @override
   String get memberNext => 'הבא';

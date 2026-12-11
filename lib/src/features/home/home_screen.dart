@@ -16,7 +16,6 @@ import '../catalog/presentation/catalog_update_wait_dialog.dart';
 import '../checkout/data/payment_terminal_status_provider.dart';
 import '../kiosk/data/kiosk_controller.dart';
 import '../kiosk/domain/kiosk_preferences.dart';
-import '../member/presentation/member_lookup_dialog.dart';
 import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
 import '../rfid/domain/reader_status.dart';
@@ -43,18 +42,12 @@ Future<void> _startSession(BuildContext context, WidgetRef ref) async {
     return;
   }
   // A catalog update empties the catalog while it imports: let it finish
-  // before the shopper starts (and again after the member step, in case one
-  // started meanwhile — the kiosk counts as idle while the modal is open).
+  // before the shopper starts.
   await waitForCatalogUpdate(context, ref);
   if (!context.mounted) return;
-  // Reset before showing the modal so the member controller is in a clean
-  // state for the new shopper.
+  // A clean cart for the new shopper. Membership is offered in the cart
+  // itself, once items are in, so the visit starts straight at the cart.
   ref.read(sessionControllerProvider.notifier).reset();
-  final outcome = await showMemberLookupDialog(context);
-  if (!context.mounted) return;
-  if (outcome == MemberLookupOutcome.cancelled) return;
-  await waitForCatalogUpdate(context, ref);
-  if (!context.mounted) return;
   context.go(AppRoutes.session);
 }
 

@@ -1140,10 +1140,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get memberLookupSubtitle =>
-      'Введите номер телефона или номер участника, чтобы воспользоваться привилегиями — или пропустите и продолжите как гость.';
-
-  @override
-  String get memberLookupSubtitleInCart =>
       'Введите номер телефона или номер участника, чтобы получить скидку участника.';
 
   @override
@@ -1158,9 +1154,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get memberInputPlaceholder => 'Номер телефона';
-
-  @override
-  String get memberSkip => 'Пропустить';
 
   @override
   String get memberNext => 'Далее';

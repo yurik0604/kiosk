@@ -1145,10 +1145,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get memberLookupSubtitle =>
-      'أدخل رقم هاتفك أو رقم العضوية للاستفادة من المزايا — أو تخطَّ وتابع كزائر.';
-
-  @override
-  String get memberLookupSubtitleInCart =>
       'أدخل رقم هاتفك أو رقم العضوية للحصول على خصم الأعضاء.';
 
   @override
@@ -1162,9 +1158,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get memberInputPlaceholder => 'رقم الهاتف';
-
-  @override
-  String get memberSkip => 'تخطّي';
 
   @override
   String get memberNext => 'التالي';
