@@ -24,6 +24,9 @@ class UnavailablePaymentTerminal implements PaymentTerminal {
   Future<void> dispose() => cancel();
 
   @override
+  Future<TerminalHealth> checkHealth() async => TerminalHealth.offline;
+
+  @override
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,

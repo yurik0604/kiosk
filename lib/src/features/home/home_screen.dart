@@ -13,6 +13,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../catalog/data/catalog_sync_controller.dart';
 import '../catalog/domain/catalog_state.dart';
 import '../catalog/presentation/catalog_update_wait_dialog.dart';
+import '../checkout/data/payment_terminal_status_provider.dart';
 import '../kiosk/data/kiosk_controller.dart';
 import '../kiosk/domain/kiosk_preferences.dart';
 import '../member/presentation/member_lookup_dialog.dart';
@@ -31,6 +32,13 @@ Future<void> _startSession(BuildContext context, WidgetRef ref) async {
       !ref.read(kioskScanModeProvider).usesRfidReader ||
       ref.read(rfidReaderControllerProvider).status.isConnected;
   if (!readerReady) {
+    await showOutOfServiceDialog(context);
+    return;
+  }
+  // Nor when the shopper couldn't pay: no usable card terminal (off, not
+  // paired, not supported) or one that stopped answering. Better turned away
+  // here than at the checkout with a full cart.
+  if (!ref.read(canTakePaymentProvider)) {
     await showOutOfServiceDialog(context);
     return;
   }
@@ -109,6 +117,9 @@ class _TopBar extends ConsumerWidget {
       connectivityControllerProvider.select((s) => s.status),
     );
     final catalog = ref.watch(catalogSyncControllerProvider);
+    final terminal =
+        ref.watch(paymentTerminalStatusProvider).value ??
+        PaymentTerminalStatus.loading;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -171,9 +182,10 @@ class _TopBar extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Staff-only health indicators (internet / catalog / reader /
-            // printer). Kept deliberately small and grouped in a quiet pill so
-            // they don't compete with customer-facing content; color carries
-            // the state and the tooltip (long-press) carries the detail.
+            // printer / payment terminal). Kept deliberately small and grouped
+            // in a quiet pill so they don't compete with customer-facing
+            // content; color carries the state and the tooltip (long-press)
+            // carries the detail.
             _StatusCluster(
               items: [
                 _StatusGlyph(
@@ -205,6 +217,14 @@ class _TopBar extends ConsumerWidget {
                   color: _printerColor(printerState, scheme),
                   tooltip: _printerTooltip(printerState, l10n),
                 ),
+                // Payment setup + whether the terminal answers (re-checked
+                // while home is shown), so an unpaired or switched-off
+                // terminal shows before a shopper reaches the checkout.
+                _StatusGlyph(
+                  icon: _terminalIcon(terminal),
+                  color: _terminalColor(terminal, scheme),
+                  tooltip: _terminalTooltip(terminal, l10n),
+                ),
               ],
             ),
           ],
@@ -229,6 +249,39 @@ class _TopBar extends ConsumerWidget {
         return KioskTokens.statusOffline;
     }
   }
+
+  IconData _terminalIcon(PaymentTerminalStatus s) => switch (s) {
+    PaymentTerminalStatus.loading ||
+    PaymentTerminalStatus.checking ||
+    PaymentTerminalStatus.online => Icons.credit_card_rounded,
+    PaymentTerminalStatus.off ||
+    PaymentTerminalStatus.notSetUp ||
+    PaymentTerminalStatus.unsupported ||
+    PaymentTerminalStatus.offline => Icons.credit_card_off_rounded,
+  };
+
+  Color _terminalColor(PaymentTerminalStatus s, ColorScheme scheme) =>
+      switch (s) {
+        PaymentTerminalStatus.online => KioskTokens.statusOnline,
+        PaymentTerminalStatus.checking => scheme.secondary,
+        // Not loaded yet, or card payment deliberately off (gray).
+        PaymentTerminalStatus.loading ||
+        PaymentTerminalStatus.off => scheme.outline,
+        PaymentTerminalStatus.notSetUp ||
+        PaymentTerminalStatus.unsupported ||
+        PaymentTerminalStatus.offline => KioskTokens.statusOffline,
+      };
+
+  String _terminalTooltip(PaymentTerminalStatus s, AppLocalizations l10n) =>
+      switch (s) {
+        PaymentTerminalStatus.loading => l10n.terminalStatusLoading,
+        PaymentTerminalStatus.off => l10n.terminalStatusOff,
+        PaymentTerminalStatus.notSetUp => l10n.terminalStatusNotSetUp,
+        PaymentTerminalStatus.unsupported => l10n.terminalStatusUnsupported,
+        PaymentTerminalStatus.checking => l10n.terminalStatusChecking,
+        PaymentTerminalStatus.online => l10n.terminalStatusOnline,
+        PaymentTerminalStatus.offline => l10n.terminalStatusOffline,
+      };
 
   Color _internetColor(ConnectivityStatus s, ColorScheme scheme) {
     switch (s) {

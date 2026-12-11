@@ -79,6 +79,15 @@ class PaymentSettingsMissing implements Exception {
   String toString() => 'payment settings missing: ${names.join(', ')}';
 }
 
+/// Whether a payment terminal answers (see [PaymentTerminal.checkHealth]).
+enum TerminalHealth {
+  /// The terminal answered.
+  online,
+
+  /// The terminal didn't answer (off, unplugged, wrong address, rejected key).
+  offline,
+}
+
 /// Seam over an external EMV payment terminal SDK.
 ///
 /// Every charge carries a merchant [reference] (the kiosk transaction id) so
@@ -101,6 +110,11 @@ abstract interface class PaymentTerminal {
 
   /// Releases what [initialize] set up; the adapter is not used afterwards.
   Future<void> dispose();
+
+  /// Whether the terminal answers right now, for the staff status indicator.
+  /// Cheap and safe to call during a charge (never queued behind it); never
+  /// throws — an unreachable terminal is [TerminalHealth.offline].
+  Future<TerminalHealth> checkHealth();
 
   /// Charges [amount] under the merchant [reference], split as [plan]. A split
   /// [plan] is only passed when [TerminalCapabilities.canSplitPayments].

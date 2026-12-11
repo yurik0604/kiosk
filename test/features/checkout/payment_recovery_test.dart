@@ -69,6 +69,9 @@ class FakeTerminal implements PaymentTerminal {
   Future<void> dispose() async {}
 
   @override
+  Future<TerminalHealth> checkHealth() async => TerminalHealth.online;
+
+  @override
   Future<void> cancel() async {}
 
   @override

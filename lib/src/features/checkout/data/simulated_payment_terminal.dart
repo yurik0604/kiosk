@@ -47,6 +47,9 @@ class SimulatedPaymentTerminal implements PaymentTerminal {
   Future<void> dispose() => cancel();
 
   @override
+  Future<TerminalHealth> checkHealth() async => TerminalHealth.online;
+
+  @override
   Stream<PaymentTransaction> charge(
     double amount, {
     required String reference,

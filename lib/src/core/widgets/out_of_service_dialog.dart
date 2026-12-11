@@ -6,9 +6,9 @@ import '../theme/app_theme.dart';
 import 'button_label.dart';
 
 /// Shows the "out of service" message as a blocking modal and resolves once the
-/// user dismisses it. Use when an action can't proceed because the RFID reader
-/// isn't ready — e.g. pressing "start" on the home screen while the reader is
-/// not connected.
+/// user dismisses it. Use when an action can't proceed because the kiosk can't
+/// serve a shopper — e.g. pressing "start" on the home screen while the RFID
+/// reader is not connected or the payment terminal is unavailable.
 ///
 /// The dialog is barrier-dismissible-free (a single explicit "got it" button)
 /// so the shopper acknowledges it rather than tapping it away by accident.

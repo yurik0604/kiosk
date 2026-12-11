@@ -834,6 +834,29 @@ class AppLocalizationsRu extends AppLocalizations {
   String get printerStatusAttention => 'Принтеру требуется внимание';
 
   @override
+  String get terminalStatusLoading => 'Платёжный терминал: загрузка';
+
+  @override
+  String get terminalStatusOff => 'Оплата картой отключена';
+
+  @override
+  String get terminalStatusNotSetUp =>
+      'Платёжный терминал не настроен — выполните сопряжение в меню персонала';
+
+  @override
+  String get terminalStatusUnsupported =>
+      'Платёжный терминал не поддерживается';
+
+  @override
+  String get terminalStatusChecking => 'Проверка платёжного терминала…';
+
+  @override
+  String get terminalStatusOnline => 'Платёжный терминал готов';
+
+  @override
+  String get terminalStatusOffline => 'Платёжный терминал не отвечает';
+
+  @override
   String get menuPreferences => 'Настройки';
 
   @override

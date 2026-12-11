@@ -26,7 +26,7 @@ import 'data/gift_card_programs_provider.dart';
 import 'data/installment_policy_provider.dart';
 import 'data/payment_controller.dart';
 import 'data/payment_process_controller.dart';
-import 'data/payment_terminal_registry.dart';
+import 'data/payment_terminal_status_provider.dart';
 import 'domain/card_brand.dart';
 import 'domain/gift_card_program.dart';
 import 'domain/payment_method.dart';
@@ -88,17 +88,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final paymentStatus = ref.watch(
       paymentProcessControllerProvider.select((s) => s.status),
     );
-    // Only offer tenders the store's ERP can record (OTECH: card only), so a
-    // shopper can't pay with something that would be rejected after charging.
-    final erp = ref.watch(saleSettingsProvider);
-    // No card tile without a usable terminal (payment off, unknown vendor).
-    final cardAvailable = ref.watch(cardPaymentAvailableProvider);
+    // The card tile needs a usable terminal (payment off, unknown vendor, not
+    // paired: none) and a tender the store's ERP can record.
+    final cardOffered = ref.watch(cardPaymentOfferedProvider);
     // Gift cards are offered per program, as switched on in the dashboard. The
     // tiles only say redemption is coming soon (nothing is charged), so they
     // need no tender: gate them on `gift_card` once redemption is real.
     final giftCards = ref.watch(giftCardProgramsProvider);
-    final cardOffered =
-        cardAvailable && erp.supportsTender(PaymentMethod.creditCard.txnMethod);
     final options = <_PaymentOption>[
       if (cardOffered) const _CardOption(),
       for (final program in giftCards) _GiftCardOption(program),

@@ -155,6 +155,27 @@ class SynqpayPaymentTerminal implements PaymentTerminal {
     await _client.close();
   }
 
+  /// `getStatus`, outside the call queue so a charge in progress doesn't hold
+  /// it up (the same call the idle wait polls mid-transaction).
+  @override
+  Future<TerminalHealth> checkHealth() async {
+    try {
+      await _client.connect(settings.endpoint);
+      final status = await _client.call(
+        'getStatus',
+        exclusive: false,
+        timeout: healthTimeout,
+      );
+      return status == null ? TerminalHealth.offline : TerminalHealth.online;
+    } on Exception catch (e) {
+      _log.d('Synqpay: health check failed: $e');
+      return TerminalHealth.offline;
+    }
+  }
+
+  /// How long [checkHealth] waits for the terminal to answer.
+  static const Duration healthTimeout = Duration(seconds: 5);
+
   // --------------------------------------------------------------------------
   // Charge
   // --------------------------------------------------------------------------

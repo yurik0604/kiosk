@@ -840,6 +840,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String get printerStatusAttention => 'الطابعة تحتاج إلى انتباه';
 
   @override
+  String get terminalStatusLoading => 'جهاز الدفع: جارٍ التحميل';
+
+  @override
+  String get terminalStatusOff => 'الدفع بالبطاقة متوقف';
+
+  @override
+  String get terminalStatusNotSetUp =>
+      'جهاز الدفع غير مُعدّ — قم بإقرانه من قائمة الموظفين';
+
+  @override
+  String get terminalStatusUnsupported => 'جهاز الدفع غير مدعوم';
+
+  @override
+  String get terminalStatusChecking => 'جارٍ فحص جهاز الدفع…';
+
+  @override
+  String get terminalStatusOnline => 'جهاز الدفع جاهز';
+
+  @override
+  String get terminalStatusOffline => 'جهاز الدفع لا يستجيب';
+
+  @override
   String get menuPreferences => 'التفضيلات';
 
   @override

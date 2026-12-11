@@ -1452,6 +1452,48 @@ abstract class AppLocalizations {
   /// **'Printer needs attention'**
   String get printerStatusAttention;
 
+  /// No description provided for @terminalStatusLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment terminal: loading'**
+  String get terminalStatusLoading;
+
+  /// No description provided for @terminalStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Card payment is turned off'**
+  String get terminalStatusOff;
+
+  /// No description provided for @terminalStatusNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment terminal not set up — pair it in the staff menu'**
+  String get terminalStatusNotSetUp;
+
+  /// No description provided for @terminalStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment terminal not supported'**
+  String get terminalStatusUnsupported;
+
+  /// No description provided for @terminalStatusChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the payment terminal…'**
+  String get terminalStatusChecking;
+
+  /// No description provided for @terminalStatusOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment terminal ready'**
+  String get terminalStatusOnline;
+
+  /// No description provided for @terminalStatusOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment terminal not responding'**
+  String get terminalStatusOffline;
+
   /// No description provided for @menuPreferences.
   ///
   /// In en, this message translates to:

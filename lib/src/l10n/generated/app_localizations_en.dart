@@ -819,6 +819,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get printerStatusAttention => 'Printer needs attention';
 
   @override
+  String get terminalStatusLoading => 'Payment terminal: loading';
+
+  @override
+  String get terminalStatusOff => 'Card payment is turned off';
+
+  @override
+  String get terminalStatusNotSetUp =>
+      'Payment terminal not set up — pair it in the staff menu';
+
+  @override
+  String get terminalStatusUnsupported => 'Payment terminal not supported';
+
+  @override
+  String get terminalStatusChecking => 'Checking the payment terminal…';
+
+  @override
+  String get terminalStatusOnline => 'Payment terminal ready';
+
+  @override
+  String get terminalStatusOffline => 'Payment terminal not responding';
+
+  @override
   String get menuPreferences => 'Preferences';
 
   @override

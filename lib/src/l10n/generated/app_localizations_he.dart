@@ -817,6 +817,28 @@ class AppLocalizationsHe extends AppLocalizations {
   String get printerStatusAttention => 'המדפסת דורשת טיפול';
 
   @override
+  String get terminalStatusLoading => 'מסוף התשלום: בטעינה';
+
+  @override
+  String get terminalStatusOff => 'תשלום בכרטיס כבוי';
+
+  @override
+  String get terminalStatusNotSetUp =>
+      'מסוף התשלום לא מוגדר — יש לצמד אותו בתפריט הצוות';
+
+  @override
+  String get terminalStatusUnsupported => 'מסוף התשלום אינו נתמך';
+
+  @override
+  String get terminalStatusChecking => 'בודק את מסוף התשלום…';
+
+  @override
+  String get terminalStatusOnline => 'מסוף התשלום מוכן';
+
+  @override
+  String get terminalStatusOffline => 'מסוף התשלום לא מגיב';
+
+  @override
   String get menuPreferences => 'העדפות';
 
   @override
