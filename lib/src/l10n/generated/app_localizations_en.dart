@@ -24,37 +24,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offline => 'Offline';
 
   @override
-  String get heroEyebrow => 'FW26 COLLECTION';
+  String get clickToStart => 'Tap to start';
 
   @override
-  String get heroTitle => 'Style,\nuninterrupted.';
+  String get homeWelcome => 'Welcome';
 
   @override
-  String get heroSubtitle => 'Checkout, reimagined.\nNo queues. No rush.';
+  String get homeHintRfid =>
+      'Place your items in the basket and pay — no queue.';
 
   @override
-  String get clickToStart => 'Click To Start';
+  String get homeHintBarcode => 'Scan your items and pay — no queue.';
 
   @override
   String get language => 'Language';
-
-  @override
-  String get adFw26Title => 'Up to 30% off the FW26 edit';
-
-  @override
-  String get adFw26Subtitle => 'Selected outerwear & knitwear';
-
-  @override
-  String get adAlterationsTitle => 'Free alterations for members';
-
-  @override
-  String get adAlterationsSubtitle => 'Tailoring on every full-price piece';
-
-  @override
-  String get adSpringTitle => 'Just landed: Spring resort';
-
-  @override
-  String get adSpringSubtitle => 'Discover the new arrivals';
 
   @override
   String get yourBag => 'Your Bag';

@@ -24,37 +24,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get offline => 'Не в сети';
 
   @override
-  String get heroEyebrow => 'КОЛЛЕКЦИЯ FW26';
-
-  @override
-  String get heroTitle => 'Стиль\nбез ожидания.';
-
-  @override
-  String get heroSubtitle => 'Оплата по-новому.\nБез очередей и спешки.';
-
-  @override
   String get clickToStart => 'Нажмите для начала';
 
   @override
+  String get homeWelcome => 'Добро пожаловать';
+
+  @override
+  String get homeHintRfid =>
+      'Положите товары в корзину и оплатите — без очереди.';
+
+  @override
+  String get homeHintBarcode => 'Отсканируйте товары и оплатите — без очереди.';
+
+  @override
   String get language => 'Язык';
-
-  @override
-  String get adFw26Title => 'До 30% на коллекцию FW26';
-
-  @override
-  String get adFw26Subtitle => 'Избранная верхняя одежда и трикотаж';
-
-  @override
-  String get adAlterationsTitle => 'Бесплатная подгонка для участников';
-
-  @override
-  String get adAlterationsSubtitle => 'На каждую вещь без скидки';
-
-  @override
-  String get adSpringTitle => 'Только что: весенний резорт';
-
-  @override
-  String get adSpringSubtitle => 'Новые поступления';
 
   @override
   String get yourBag => 'Ваша корзина';

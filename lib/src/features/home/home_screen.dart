@@ -8,6 +8,7 @@ import '../../core/locale/locale_controller.dart';
 import '../../core/network/connectivity_controller.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/balanced_text.dart';
 import '../../core/widgets/out_of_service_dialog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../catalog/data/catalog_sync_controller.dart';
@@ -20,7 +21,7 @@ import '../printer/data/printer_controller.dart';
 import '../rfid/data/rfid_reader_controller.dart';
 import '../rfid/domain/reader_status.dart';
 import '../session/data/session_controller.dart';
-import 'widgets/ad_card.dart';
+import 'data/home_slides_provider.dart';
 
 Future<void> _startSession(BuildContext context, WidgetRef ref) async {
   // Gate the session on a ready reader: if it isn't connected (offline,
@@ -56,8 +57,8 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    void start() => _startSession(context, ref);
 
     return PopScope(
       canPop: false,
@@ -69,15 +70,9 @@ class HomeScreen extends ConsumerWidget {
               children: [
                 _TopBar(onOpenMenu: () => context.push(AppRoutes.menu)),
                 const SizedBox(height: KioskTokens.spaceL),
-                const Expanded(flex: 2, child: _Hero()),
+                Expanded(child: _AttractPanel(onStart: start)),
                 const SizedBox(height: KioskTokens.spaceL),
-                const Expanded(flex: 1, child: _AdCarousel()),
-                const SizedBox(height: KioskTokens.spaceL),
-                _StartSessionButton(
-                  label: l10n.clickToStart,
-                  onTap: () => _startSession(context, ref),
-                  color: scheme.primary,
-                ),
+                _StartButton(label: l10n.clickToStart, onTap: start),
                 const SizedBox(height: KioskTokens.spaceL),
                 const SizedBox(height: 64, child: _LanguageSwitcher()),
               ],
@@ -444,213 +439,38 @@ class _SpinningState extends State<_Spinning>
       RotationTransition(turns: _turns, child: widget.child);
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero();
+/// The home screen's main area: the store's photos, full-bleed and fading
+/// slowly from one to the next, with the welcome message over them. With no
+/// photo to show (none set, or none loads — e.g. offline) it is a calm panel
+/// with the store's icon and name instead. The whole panel starts a visit,
+/// like the START button under it.
+class _AttractPanel extends ConsumerWidget {
+  const _AttractPanel({required this.onStart});
+
+  final VoidCallback onStart;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Scale the hero typography to the card so it never overflows on
-        // small (mobile) screens while keeping its impact on large kiosks.
-        final side = constraints.biggest.shortestSide;
-        final titleSize = (side * 0.12).clamp(32.0, 72.0);
-        final subtitleSize = (side * 0.045).clamp(16.0, 28.0);
-        return Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              colors: [scheme.primary, scheme.secondary],
-            ),
-            borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
-          ),
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                end: -40,
-                bottom: -40,
-                child: Container(
-                  width: 240,
-                  height: 240,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-              PositionedDirectional(
-                end: 60,
-                top: -60,
-                child: Container(
-                  width: 160,
-                  height: 160,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.06),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(KioskTokens.spaceL),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KioskTokens.spaceS,
-                        vertical: KioskTokens.spaceXS,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(
-                          KioskTokens.radiusSmall,
-                        ),
-                      ),
-                      child: Text(
-                        l10n.heroEyebrow,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Colors.white,
-                          fontSize: 13,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Text(
-                                l10n.heroTitle,
-                                style: Theme.of(context).textTheme.displayLarge
-                                    ?.copyWith(
-                                      color: Colors.white,
-                                      fontSize: titleSize,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.05,
-                                    ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: KioskTokens.spaceS),
-                          Text(
-                            l10n.heroSubtitle,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: subtitleSize,
-                                  height: 1.35,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
+    final usesReader = ref.watch(kioskScanModeProvider).usesRfidReader;
+    final title = l10n.homeWelcome;
+    final hint = usesReader ? l10n.homeHintRfid : l10n.homeHintBarcode;
+    final radius = BorderRadius.circular(KioskTokens.radiusLarge);
 
-class _StartSessionButton extends StatefulWidget {
-  const _StartSessionButton({
-    required this.onTap,
-    required this.color,
-    required this.label,
-  });
-
-  final VoidCallback onTap;
-  final Color color;
-  final String label;
-
-  @override
-  State<_StartSessionButton> createState() => _StartSessionButtonState();
-}
-
-class _StartSessionButtonState extends State<_StartSessionButton>
-    with SingleTickerProviderStateMixin {
-  /// The button's height as a share of the screen's shortest side (96 on an
-  /// 800-wide tablet), within a comfortable range for any kiosk screen.
-  static const double _heightShare = 0.12;
-  static const double _minHeight = 80;
-  static const double _maxHeight = 128;
-
-  /// The label's size as a share of the button's height, so the text keeps
-  /// the same weight inside the button on every screen (a long translation
-  /// still shrinks to fit the width).
-  static const double _labelShare = 0.36;
-
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1800),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final height = (MediaQuery.sizeOf(context).shortestSide * _heightShare)
-        .clamp(_minHeight, _maxHeight);
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, child) {
-        final glow = 0.25 + 0.15 * _pulse.value;
-        return Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KioskTokens.radiusXLarge),
-            boxShadow: [
-              BoxShadow(
-                color: widget.color.withValues(alpha: glow),
-                blurRadius: 32,
-                spreadRadius: 2,
-              ),
-            ],
-          ),
-          child: child,
-        );
-      },
-      child: SizedBox(
-        width: double.infinity,
-        height: height,
-        child: FilledButton(
-          onPressed: widget.onTap,
-          style: FilledButton.styleFrom(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(KioskTokens.radiusXLarge),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              widget.label.toUpperCase(),
-              maxLines: 1,
-              style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                color: Theme.of(context).colorScheme.onPrimary,
-                fontSize: height * _labelShare,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.5,
-                height: 1.1,
-              ),
-            ),
+    return Semantics(
+      button: true,
+      label: '$title. $hint',
+      excludeSemantics: true,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onStart,
+          child: _Slideshow(
+            slides: ref.watch(homeSlidesProvider),
+            fallback: _StorePanel(title: title, hint: hint),
+            overlay: _WelcomeMessage(title: title, hint: hint, onPhoto: true),
           ),
         ),
       ),
@@ -658,75 +478,327 @@ class _StartSessionButtonState extends State<_StartSessionButton>
   }
 }
 
-class _AdCarousel extends StatefulWidget {
-  const _AdCarousel();
+/// Cycles through [slides], each shown for [_slideDuration] with a slow zoom
+/// and a cross-fade to the next, [overlay] on top. Only photos that have
+/// loaded take part, so a slow or missing photo never shows as a blank frame;
+/// until one has, [fallback] shows. Photos that failed are retried now and
+/// then, so the panel recovers when the network does.
+class _Slideshow extends StatefulWidget {
+  const _Slideshow({
+    required this.slides,
+    required this.fallback,
+    required this.overlay,
+  });
+
+  final List<Uri> slides;
+  final Widget fallback;
+  final Widget overlay;
 
   @override
-  State<_AdCarousel> createState() => _AdCarouselState();
+  State<_Slideshow> createState() => _SlideshowState();
 }
 
-class _AdCarouselState extends State<_AdCarousel> {
-  final _controller = PageController();
-  Timer? _timer;
+class _SlideshowState extends State<_Slideshow> {
+  static const Duration _slideDuration = Duration(seconds: 8);
+  static const Duration _fadeDuration = Duration(milliseconds: 600);
+  static const Duration _retryEvery = Duration(minutes: 1);
+
+  /// How far a photo zooms in over its time on screen.
+  static const double _zoom = 0.06;
+
+  final Set<Uri> _ready = {};
+  final Set<Uri> _loading = {};
+  Timer? _advance;
+  Timer? _retry;
   int _index = 0;
+
+  List<Uri> get _shown => [
+    for (final slide in widget.slides)
+      if (_ready.contains(slide)) slide,
+  ];
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!_controller.hasClients) return;
-      _index = (_index + 1) % 3;
-      _controller.animateToPage(
-        _index,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeOutCubic,
-      );
+    _advance = Timer.periodic(_slideDuration, (_) {
+      if (_shown.length > 1) setState(() => _index++);
     });
+    _retry = Timer.periodic(_retryEvery, (_) => _loadPending());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _loadPending();
+  }
+
+  @override
+  void didUpdateWidget(_Slideshow old) {
+    super.didUpdateWidget(old);
+    if (old.slides != widget.slides) {
+      _ready.retainAll(widget.slides);
+      _loadPending();
+    }
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _controller.dispose();
+    _advance?.cancel();
+    _retry?.cancel();
     super.dispose();
+  }
+
+  /// Loads every slide that isn't ready (or loading) yet into the image cache.
+  void _loadPending() {
+    for (final slide in widget.slides) {
+      if (_ready.contains(slide) || !_loading.add(slide)) continue;
+      var failed = false;
+      precacheImage(
+        NetworkImage(slide.toString()),
+        context,
+        onError: (_, _) => failed = true,
+      ).whenComplete(() {
+        _loading.remove(slide);
+        if (failed || !mounted) return;
+        setState(() => _ready.add(slide));
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final ads = <AdItem>[
-      AdItem(
-        title: l10n.adFw26Title,
-        subtitle: l10n.adFw26Subtitle,
-        icon: Icons.local_offer_outlined,
-        imageUrl:
-            'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200&q=80',
-      ),
-      AdItem(
-        title: l10n.adAlterationsTitle,
-        subtitle: l10n.adAlterationsSubtitle,
-        icon: Icons.content_cut_rounded,
-        imageUrl:
-            'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=1200&q=80',
-      ),
-      AdItem(
-        title: l10n.adSpringTitle,
-        subtitle: l10n.adSpringSubtitle,
-        icon: Icons.auto_awesome_outlined,
-        imageUrl:
-            'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200&q=80',
-      ),
-    ];
+    final shown = _shown;
+    if (shown.isEmpty) return widget.fallback;
+    final slide = shown[_index % shown.length];
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedSwitcher(
+          duration: _fadeDuration,
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey(slide),
+            tween: Tween(begin: 1, end: still ? 1 : 1 + _zoom),
+            duration: _slideDuration + _fadeDuration,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: Image(
+              image: NetworkImage(slide.toString()),
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              gaplessPlayback: true,
+              // Loaded before it is shown; should the cache have dropped it
+              // meanwhile, the panel's own color shows rather than an error.
+              errorBuilder: (_, _, _) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+        widget.overlay,
+      ],
+    );
+  }
+}
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(KioskTokens.radiusLarge),
-      child: PageView.builder(
-        controller: _controller,
-        itemCount: ads.length,
-        onPageChanged: (i) => setState(() => _index = i),
-        itemBuilder: (_, i) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: AdCard(ad: ads[i]),
+/// The panel without photos: the store's icon in a soft circle, then the
+/// welcome message, on the panel's quiet surface color.
+class _StorePanel extends StatelessWidget {
+  const _StorePanel({required this.title, required this.hint});
+
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final iconBox = (constraints.biggest.shortestSide * 0.3).clamp(
+          96.0,
+          200.0,
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Align(
+              alignment: const Alignment(0, -0.3),
+              child: Container(
+                width: iconBox,
+                height: iconBox,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  KioskTokens.brandIcon,
+                  size: iconBox * 0.5,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+            _WelcomeMessage(title: title, hint: hint, onPhoto: false),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// "Welcome" and what to do, at the panel's bottom-start corner. Over a photo
+/// it sits on a soft dark fade, in white, so it reads on any image.
+class _WelcomeMessage extends StatelessWidget {
+  const _WelcomeMessage({
+    required this.title,
+    required this.hint,
+    required this.onPhoto,
+  });
+
+  final String title;
+  final String hint;
+  final bool onPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final titleColor = onPhoto ? Colors.white : scheme.onSurface;
+    final hintColor = onPhoto ? Colors.white : scheme.onSurfaceVariant;
+    // Over a photo, a soft shadow keeps the white text clear on its lighter
+    // patches too.
+    final shadows = onPhoto
+        ? [Shadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12)]
+        : null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Sized to the panel, so the message keeps its weight on a large
+        // kiosk and still fits a small screen.
+        final side = constraints.biggest.shortestSide;
+        final titleSize = (side * 0.09).clamp(32.0, 64.0);
+        final hintSize = (side * 0.04).clamp(18.0, 28.0);
+        final titleStyle = theme.textTheme.displayLarge?.copyWith(
+          color: titleColor,
+          fontSize: titleSize,
+          fontWeight: FontWeight.w700,
+          height: 1.1,
+          shadows: shadows,
+        );
+        return Align(
+          alignment: AlignmentDirectional.bottomStart,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(
+              KioskTokens.spaceXL,
+              KioskTokens.spaceXXL,
+              KioskTokens.spaceXL,
+              KioskTokens.spaceXL,
+            ),
+            decoration: onPhoto
+                ? BoxDecoration(
+                    // Dark enough under the text to read on a light photo
+                    // (white sheets, a pale wall), fading out above it.
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, 0.45, 1],
+                      colors: [
+                        Colors.black.withValues(alpha: 0),
+                        Colors.black.withValues(alpha: 0.5),
+                        Colors.black.withValues(alpha: 0.75),
+                      ],
+                    ),
+                  )
+                : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Balanced, so a wrapped line never leaves one word alone.
+                BalancedText(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                ),
+                const SizedBox(height: KioskTokens.spaceS),
+                BalancedText(
+                  hint,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: hintColor,
+                    fontSize: hintSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.35,
+                    shadows: shadows,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The START button: full width, sized to the screen, in sentence case with a
+/// forward arrow (mirrored in right-to-left languages). Steady — no glow or
+/// pulse; the attract panel above it carries the motion.
+class _StartButton extends StatelessWidget {
+  const _StartButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// The button's height as a share of the screen's shortest side (96 on an
+  /// 800-wide tablet), within a comfortable range for any kiosk screen.
+  static const double _heightShare = 0.12;
+  static const double _minHeight = 80;
+  static const double _maxHeight = 128;
+
+  /// The label's size as a share of the button's height.
+  static const double _labelShare = 0.36;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final height = (MediaQuery.sizeOf(context).shortestSide * _heightShare)
+        .clamp(_minHeight, _maxHeight);
+    final labelSize = height * _labelShare;
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KioskTokens.radiusXLarge),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: KioskTokens.spaceL),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                style: theme.textTheme.headlineLarge?.copyWith(
+                  color: theme.colorScheme.onPrimary,
+                  fontSize: labelSize,
+                  fontWeight: FontWeight.w700,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(width: KioskTokens.spaceS),
+              Icon(
+                Icons.arrow_forward_rounded,
+                size: labelSize * 1.1,
+                color: theme.colorScheme.onPrimary,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -24,37 +24,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get offline => 'غير متصل';
 
   @override
-  String get heroEyebrow => 'مجموعة FW26';
-
-  @override
-  String get heroTitle => 'أناقة\nبلا انتظار.';
-
-  @override
-  String get heroSubtitle => 'تجربة دفع متجددة.\nبلا طوابير. بلا استعجال.';
-
-  @override
   String get clickToStart => 'انقر للبدء';
 
   @override
+  String get homeWelcome => 'أهلًا بكم';
+
+  @override
+  String get homeHintRfid => 'ضعوا مشترياتكم في السلة وادفعوا — بلا طابور.';
+
+  @override
+  String get homeHintBarcode => 'امسحوا مشترياتكم وادفعوا — بلا طابور.';
+
+  @override
   String get language => 'اللغة';
-
-  @override
-  String get adFw26Title => 'خصم حتى 30٪ على مجموعة FW26';
-
-  @override
-  String get adFw26Subtitle => 'ملابس خارجية ومحبوكات مختارة';
-
-  @override
-  String get adAlterationsTitle => 'تعديلات مجانية للأعضاء';
-
-  @override
-  String get adAlterationsSubtitle => 'خياطة لكل قطعة بالسعر الكامل';
-
-  @override
-  String get adSpringTitle => 'وصل حديثاً: مجموعة الربيع';
-
-  @override
-  String get adSpringSubtitle => 'اكتشف الإضافات الجديدة';
 
   @override
   String get yourBag => 'حقيبتك';

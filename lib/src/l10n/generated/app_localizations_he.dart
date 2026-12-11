@@ -24,37 +24,19 @@ class AppLocalizationsHe extends AppLocalizations {
   String get offline => 'מנותק';
 
   @override
-  String get heroEyebrow => 'קולקציית FW26';
-
-  @override
-  String get heroTitle => 'סטייל,\nבלי הפרעות.';
-
-  @override
-  String get heroSubtitle => 'קופה בגישה חדשה.\nבלי תורים. בלי לחץ.';
-
-  @override
   String get clickToStart => 'לחצו להתחלה';
 
   @override
+  String get homeWelcome => 'ברוכים הבאים';
+
+  @override
+  String get homeHintRfid => 'הניחו את הפריטים בסל ושלמו — בלי תור.';
+
+  @override
+  String get homeHintBarcode => 'סרקו את הפריטים ושלמו — בלי תור.';
+
+  @override
   String get language => 'שפה';
-
-  @override
-  String get adFw26Title => 'עד 30% הנחה על קולקציית FW26';
-
-  @override
-  String get adFw26Subtitle => 'מעילים וסריגים נבחרים';
-
-  @override
-  String get adAlterationsTitle => 'תיקונים חינם לחברי מועדון';
-
-  @override
-  String get adAlterationsSubtitle => 'תפירה על כל פריט במחיר מלא';
-
-  @override
-  String get adSpringTitle => 'חדש: קולקציית אביב';
-
-  @override
-  String get adSpringSubtitle => 'גלו את החדשים';
 
   @override
   String get yourBag => 'התיק שלך';

@@ -132,71 +132,35 @@ abstract class AppLocalizations {
   /// **'Offline'**
   String get offline;
 
-  /// No description provided for @heroEyebrow.
-  ///
-  /// In en, this message translates to:
-  /// **'FW26 COLLECTION'**
-  String get heroEyebrow;
-
-  /// No description provided for @heroTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Style,\nuninterrupted.'**
-  String get heroTitle;
-
-  /// No description provided for @heroSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Checkout, reimagined.\nNo queues. No rush.'**
-  String get heroSubtitle;
-
   /// No description provided for @clickToStart.
   ///
   /// In en, this message translates to:
-  /// **'Click To Start'**
+  /// **'Tap to start'**
   String get clickToStart;
+
+  /// Home screen welcome title over the store photos.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get homeWelcome;
+
+  /// Home screen line under the welcome, on an RFID kiosk.
+  ///
+  /// In en, this message translates to:
+  /// **'Place your items in the basket and pay — no queue.'**
+  String get homeHintRfid;
+
+  /// Home screen line under the welcome, on a barcode-only kiosk.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan your items and pay — no queue.'**
+  String get homeHintBarcode;
 
   /// No description provided for @language.
   ///
   /// In en, this message translates to:
   /// **'Language'**
   String get language;
-
-  /// No description provided for @adFw26Title.
-  ///
-  /// In en, this message translates to:
-  /// **'Up to 30% off the FW26 edit'**
-  String get adFw26Title;
-
-  /// No description provided for @adFw26Subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Selected outerwear & knitwear'**
-  String get adFw26Subtitle;
-
-  /// No description provided for @adAlterationsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Free alterations for members'**
-  String get adAlterationsTitle;
-
-  /// No description provided for @adAlterationsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Tailoring on every full-price piece'**
-  String get adAlterationsSubtitle;
-
-  /// No description provided for @adSpringTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Just landed: Spring resort'**
-  String get adSpringTitle;
-
-  /// No description provided for @adSpringSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Discover the new arrivals'**
-  String get adSpringSubtitle;
 
   /// No description provided for @yourBag.
   ///
