@@ -123,27 +123,23 @@ class _TopBar extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // The store icon opens the staff menu. A Material + InkWell, so the
-        // tap shows a ripple on the tile's own color.
+        // The store icon opens the staff menu. A bare icon (no tile), with a
+        // circular ink ripple on tap.
         Tooltip(
           message: l10n.menu,
           child: Semantics(
             button: true,
             label: l10n.menu,
-            child: Material(
-              color: scheme.primaryContainer,
-              borderRadius: BorderRadius.circular(KioskTokens.radiusMedium),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onOpenMenu,
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: Icon(
-                    KioskTokens.brandIcon,
-                    color: scheme.onPrimaryContainer,
-                    size: 32,
-                  ),
+            child: InkResponse(
+              onTap: onOpenMenu,
+              radius: 28,
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: Icon(
+                  KioskTokens.brandIcon,
+                  color: Colors.black,
+                  size: 32,
                 ),
               ),
             ),
@@ -151,29 +147,13 @@ class _TopBar extends ConsumerWidget {
         ),
         const SizedBox(width: KioskTokens.spaceS),
         Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.appName.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.headlineMedium?.copyWith(fontSize: 26),
-              ),
-              Text(
-                l10n.topBarSubtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: scheme.secondary,
-                  fontSize: 11,
-                  letterSpacing: 2,
-                ),
-              ),
-            ],
+          child: Text(
+            l10n.topBarSubtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineMedium?.copyWith(fontSize: 26),
           ),
         ),
         const SizedBox(width: KioskTokens.spaceS),
