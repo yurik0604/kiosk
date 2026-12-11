@@ -1127,6 +1127,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.';
 
   @override
+  String get memberLookupSubtitleInCart =>
+      'Enter your phone number or member ID to get your member discount.';
+
+  @override
+  String get memberOfferTitle => 'Club member?';
+
+  @override
+  String get memberOfferBody =>
+      'Add your phone number to get your member discount';
+
+  @override
+  String get memberOfferAction => 'Add';
+
+  @override
   String get memberInputPlaceholder => 'Phone number';
 
   @override

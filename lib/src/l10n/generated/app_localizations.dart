@@ -2022,6 +2022,30 @@ abstract class AppLocalizations {
   /// **'Enter your phone number or member ID to enjoy your benefits — or skip and continue as a guest.'**
   String get memberLookupSubtitle;
 
+  /// Member lookup subtitle when opened from the cart (no skip option: closing the dialog is the skip).
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your phone number or member ID to get your member discount.'**
+  String get memberLookupSubtitleInCart;
+
+  /// Title of the cart / pay-confirmation card that invites a shopper to add their club membership.
+  ///
+  /// In en, this message translates to:
+  /// **'Club member?'**
+  String get memberOfferTitle;
+
+  /// Body of the club-membership invitation card.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your phone number to get your member discount'**
+  String get memberOfferBody;
+
+  /// Button cue on the club-membership invitation card.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get memberOfferAction;
+
   /// No description provided for @memberInputPlaceholder.
   ///
   /// In en, this message translates to:

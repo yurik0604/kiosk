@@ -1125,6 +1125,20 @@ class AppLocalizationsHe extends AppLocalizations {
       'הזינו מספר טלפון או מספר חבר כדי ליהנות מההטבות — או דלגו והמשיכו כאורח.';
 
   @override
+  String get memberLookupSubtitleInCart =>
+      'הזינו מספר טלפון או מספר חבר כדי לקבל את הנחת המועדון.';
+
+  @override
+  String get memberOfferTitle => 'חברי מועדון?';
+
+  @override
+  String get memberOfferBody =>
+      'הוסיפו את מספר הטלפון כדי לקבל את הנחת המועדון';
+
+  @override
+  String get memberOfferAction => 'הוספה';
+
+  @override
   String get memberInputPlaceholder => 'מספר טלפון';
 
   @override

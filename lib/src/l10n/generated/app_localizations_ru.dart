@@ -1143,6 +1143,20 @@ class AppLocalizationsRu extends AppLocalizations {
       'Введите номер телефона или номер участника, чтобы воспользоваться привилегиями — или пропустите и продолжите как гость.';
 
   @override
+  String get memberLookupSubtitleInCart =>
+      'Введите номер телефона или номер участника, чтобы получить скидку участника.';
+
+  @override
+  String get memberOfferTitle => 'Участник клуба?';
+
+  @override
+  String get memberOfferBody =>
+      'Добавьте номер телефона, чтобы получить скидку участника';
+
+  @override
+  String get memberOfferAction => 'Добавить';
+
+  @override
   String get memberInputPlaceholder => 'Номер телефона';
 
   @override

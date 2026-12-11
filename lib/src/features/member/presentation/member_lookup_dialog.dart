@@ -27,18 +27,27 @@ enum MemberLookupOutcome { attached, skipped, cancelled }
 ///   * successfully attached a member ([MemberLookupOutcome.attached])
 ///   * chosen to skip and continue as a guest ([MemberLookupOutcome.skipped])
 ///   * dismissed the dialog without proceeding ([MemberLookupOutcome.cancelled])
-Future<MemberLookupOutcome> showMemberLookupDialog(BuildContext context) async {
+///
+/// [fromCart] opens it from a running cart, to add a membership mid-visit:
+/// the keypad then has no Skip (closing the dialog is the skip) and its
+/// subtitle speaks of the member discount rather than of skipping.
+Future<MemberLookupOutcome> showMemberLookupDialog(
+  BuildContext context, {
+  bool fromCart = false,
+}) async {
   final result = await showDialog<MemberLookupOutcome>(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.black54,
-    builder: (_) => const _MemberLookupDialog(),
+    builder: (_) => _MemberLookupDialog(fromCart: fromCart),
   );
   return result ?? MemberLookupOutcome.cancelled;
 }
 
 class _MemberLookupDialog extends ConsumerStatefulWidget {
-  const _MemberLookupDialog();
+  const _MemberLookupDialog({required this.fromCart});
+
+  final bool fromCart;
 
   @override
   ConsumerState<_MemberLookupDialog> createState() =>
@@ -185,6 +194,7 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
         );
       case MemberStatus.idle:
         return _InputView(
+          fromCart: widget.fromCart,
           input: _input,
           onDigit: _appendDigit,
           onBackspace: _backspace,
@@ -199,6 +209,7 @@ class _MemberLookupDialogState extends ConsumerState<_MemberLookupDialog> {
 
 class _InputView extends StatelessWidget {
   const _InputView({
+    required this.fromCart,
     required this.input,
     required this.onDigit,
     required this.onBackspace,
@@ -208,6 +219,8 @@ class _InputView extends StatelessWidget {
     required this.onCancel,
   });
 
+  /// Opened from the cart: no Skip, as Cancel already returns to the cart.
+  final bool fromCart;
   final String input;
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
@@ -254,7 +267,9 @@ class _InputView extends StatelessWidget {
         ),
         SizedBox(height: ms(KioskTokens.spaceS)),
         Text(
-          l10n.memberLookupSubtitle,
+          fromCart
+              ? l10n.memberLookupSubtitleInCart
+              : l10n.memberLookupSubtitle,
           textAlign: TextAlign.center,
           style: ms
               .text(theme.textTheme.headlineSmall)
@@ -294,7 +309,8 @@ class _InputView extends StatelessWidget {
               Expanded(
                 flex: 2,
                 child: FilledButton(
-                  onPressed: hasInput ? onSubmit : onSkip,
+                  // From the cart an empty keypad has nothing to skip to.
+                  onPressed: hasInput ? onSubmit : (fromCart ? null : onSkip),
                   style: FilledButton.styleFrom(
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.symmetric(
@@ -302,7 +318,7 @@ class _InputView extends StatelessWidget {
                     ),
                   ),
                   child: ButtonLabel(
-                    (hasInput ? l10n.memberNext : l10n.memberSkip)
+                    (hasInput || fromCart ? l10n.memberNext : l10n.memberSkip)
                         .toUpperCase(),
                   ),
                 ),

@@ -18,6 +18,7 @@ import '../../catalog/domain/catalog_item.dart';
 import '../../kiosk/data/kiosk_controller.dart';
 import '../../kiosk/domain/kiosk_scan_mode.dart';
 import '../../member/data/member_controller.dart';
+import '../../member/presentation/member_lookup_dialog.dart';
 import '../../rfid/data/inventory_lifecycle_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
 import '../../rfid/domain/reader_event.dart';
@@ -43,6 +44,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   /// Guard against re-entrant timeouts firing while the warning is already
   /// on screen.
   bool _warningOpen = false;
+
+  /// The member keypad, opened from the cart, is on screen. Its taps don't
+  /// reach this screen's idle detector, so the cart's timer is paused while
+  /// it is up — the dialog has its own.
+  bool _memberDialogOpen = false;
 
   /// Cached in [initState] so [dispose] can stop inventory without touching
   /// `ref` — using `ref` once the widget is deactivated is unsafe (the notifier
@@ -147,6 +153,20 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     super.dispose();
   }
 
+  /// Opens the member keypad over the cart, so a shopper who skipped it at the
+  /// start can still add their membership; once attached, the session reprices
+  /// every line with the member discount.
+  Future<void> _addMember() async {
+    if (_memberDialogOpen) return;
+    HapticFeedback.selectionClick();
+    setState(() => _memberDialogOpen = true);
+    try {
+      await showMemberLookupDialog(context, fromCart: true);
+    } finally {
+      if (mounted) setState(() => _memberDialogOpen = false);
+    }
+  }
+
   Future<void> _onIdleTimeout() async {
     if (_warningOpen) return;
     // setState so the wrapping IdleTimeoutDetector rebuilds with the new
@@ -169,6 +189,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
+    final isMember = ref.watch(
+      memberControllerProvider.select((s) => s.isAttached),
+    );
     final usesReader = _scanMode.usesRfidReader;
     // The reader is offline, errored, or was disconnected → the kiosk can't
     // scan, so block the cart with an "out of service" overlay until it
@@ -186,7 +209,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         // Pause idle tracking while the warning modal is up — the modal owns
         // its own timer at that point. Also paused while out of service: the
         // overlay owns the screen and its own "back to home" action.
-        enabled: !_warningOpen && !outOfService,
+        enabled: !_warningOpen && !_memberDialogOpen && !outOfService,
         timeout: _idleTimeout,
         onTimeout: _onIdleTimeout,
         activity: _scanCount,
@@ -208,12 +231,33 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                               .simulateScan();
                         },
                       ),
+                      // Once items are in, a shopper who isn't a member yet is
+                      // offered to add their membership; it folds away when
+                      // one is attached.
+                      AnimatedSize(
+                        duration: KioskTokens.motionMedium,
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: !session.isEmpty && !isMember
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  KioskTokens.spaceL,
+                                  0,
+                                  KioskTokens.spaceL,
+                                  KioskTokens.spaceS,
+                                ),
+                                child: _MemberOfferCard(onTap: _addMember),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
                       Expanded(
                         child: session.isEmpty
                             ? _EmptyState(scanMode: _scanMode)
                             : _ProductList(items: session.items),
                       ),
                       _Footer(
+                        isMember: isMember,
+                        onAddMember: _addMember,
                         total: session.total,
                         subtotal: session.subtotalBeforeMemberDiscount,
                         memberDiscountPct: session.memberDiscountPct,
@@ -865,6 +909,8 @@ class _ProductList extends ConsumerWidget {
 
 class _Footer extends ConsumerWidget {
   const _Footer({
+    required this.isMember,
+    required this.onAddMember,
     required this.total,
     required this.subtotal,
     required this.memberDiscountPct,
@@ -872,6 +918,11 @@ class _Footer extends ConsumerWidget {
     required this.isEmpty,
     required this.itemCount,
   });
+
+  /// A club member is attached; otherwise the pay confirmation offers to add
+  /// one through [onAddMember].
+  final bool isMember;
+  final Future<void> Function() onAddMember;
   final double total;
   final double subtotal;
   final double memberDiscountPct;
@@ -1103,6 +1154,7 @@ class _Footer extends ConsumerWidget {
         itemCount: nonBagCount,
         bagCount: bagCount,
         offersBags: offersBags,
+        offersMembership: !isMember,
       ),
     );
     if (!context.mounted) return;
@@ -1113,6 +1165,11 @@ class _Footer extends ConsumerWidget {
       case _ConfirmQtyResult.addBag:
         HapticFeedback.selectionClick();
         _showBagPicker(context);
+      case _ConfirmQtyResult.addMember:
+        // The shopper was on the way to pay: back to the confirmation once
+        // the keypad closes, now with the member prices if one was added.
+        await onAddMember();
+        if (context.mounted) await _confirmQuantity(context, ref);
       case _ConfirmQtyResult.back:
       case null:
         break;
@@ -1176,7 +1233,7 @@ class _TotalsBreakdown extends StatelessWidget {
   }
 }
 
-enum _ConfirmQtyResult { confirmed, back, addBag }
+enum _ConfirmQtyResult { confirmed, back, addBag, addMember }
 
 /// "Confirm your bag" before payment. The number of items the shopper must
 /// check in the bin is the dialog's centerpiece ([_ConfirmQtyCount]); bags are
@@ -1187,6 +1244,7 @@ class _ConfirmQtyDialog extends StatelessWidget {
     required this.itemCount,
     required this.bagCount,
     required this.offersBags,
+    required this.offersMembership,
   });
 
   /// Items in the cart, bags not included.
@@ -1196,6 +1254,9 @@ class _ConfirmQtyDialog extends StatelessWidget {
   /// Whether the kiosk offers bags; when it does and none was added, the
   /// dialog offers to add one.
   final bool offersBags;
+
+  /// No member is attached: a last reminder card offers to add one.
+  final bool offersMembership;
 
   @override
   Widget build(BuildContext context) {
@@ -1279,6 +1340,13 @@ class _ConfirmQtyDialog extends StatelessWidget {
                   bagCount: bagCount,
                   onAddBag: () =>
                       Navigator.of(context).pop(_ConfirmQtyResult.addBag),
+                ),
+              ],
+              if (offersMembership) ...[
+                const SizedBox(height: KioskTokens.spaceS),
+                _MemberOfferCard(
+                  onTap: () =>
+                      Navigator.of(context).pop(_ConfirmQtyResult.addMember),
                 ),
               ],
               const SizedBox(height: KioskTokens.spaceXL),
@@ -1506,6 +1574,116 @@ class _ConfirmBagLine extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Club member? Add your phone number to get your member discount": invites
+/// a shopper who isn't a member yet to add their membership — above the cart
+/// list, and once more in the pay confirmation. Drawn like the confirmation's
+/// bag reminder (a tinted card with a solid "+ Add" cue), in the primary tint
+/// so it reads as an offer rather than a warning. The whole card is the tap.
+class _MemberOfferCard extends StatelessWidget {
+  const _MemberOfferCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final radius = BorderRadius.circular(KioskTokens.radiusMedium);
+    return Semantics(
+      button: true,
+      label: '${l10n.memberOfferTitle} ${l10n.memberOfferBody}',
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.primaryContainer,
+        shape: RoundedRectangleBorder(borderRadius: radius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(KioskTokens.spaceS),
+            child: Row(
+              children: [
+                Container(
+                  width: KioskTokens.touchTargetSmall,
+                  height: KioskTokens.touchTargetSmall,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.card_membership_rounded,
+                    size: 30,
+                    color: scheme.onPrimary,
+                  ),
+                ),
+                const SizedBox(width: KioskTokens.spaceS),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.memberOfferTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.memberOfferBody,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: KioskTokens.spaceS),
+                // The visible "+ Add" cue; the tap is the card's.
+                Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KioskTokens.spaceS,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.add_rounded,
+                        size: 26,
+                        color: scheme.onPrimary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        l10n.memberOfferAction,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

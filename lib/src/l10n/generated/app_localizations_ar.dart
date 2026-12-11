@@ -1148,6 +1148,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'أدخل رقم هاتفك أو رقم العضوية للاستفادة من المزايا — أو تخطَّ وتابع كزائر.';
 
   @override
+  String get memberLookupSubtitleInCart =>
+      'أدخل رقم هاتفك أو رقم العضوية للحصول على خصم الأعضاء.';
+
+  @override
+  String get memberOfferTitle => 'عضو في النادي؟';
+
+  @override
+  String get memberOfferBody => 'أضف رقم هاتفك للحصول على خصم الأعضاء';
+
+  @override
+  String get memberOfferAction => 'إضافة';
+
+  @override
   String get memberInputPlaceholder => 'رقم الهاتف';
 
   @override
