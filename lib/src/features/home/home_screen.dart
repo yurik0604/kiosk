@@ -136,7 +136,8 @@ class _TopBar extends ConsumerWidget {
                 height: 56,
                 child: Icon(
                   KioskTokens.brandIcon,
-                  color: Colors.black,
+                  // The theme's text color, like the title beside it.
+                  color: Theme.of(context).colorScheme.onSurface,
                   size: 32,
                 ),
               ),
@@ -1010,6 +1011,10 @@ class _LanguageSwitcher extends ConsumerWidget {
     (Locale('ru'), 'Русский'),
   ];
 
+  /// Languages written right to left: their button reads that way inside
+  /// (the check mark before the name, on its right), whatever the row's order.
+  static const _rtlLanguages = {'he', 'ar'};
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
@@ -1059,6 +1064,9 @@ class _LanguageSwitcher extends ConsumerWidget {
               for (final (locale, name) in options)
                 _LangChip(
                   label: name,
+                  textDirection: _rtlLanguages.contains(locale.languageCode)
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
                   selected: current.languageCode == locale.languageCode,
                   onTap: () => ref
                       .read(localeControllerProvider.notifier)
@@ -1075,11 +1083,15 @@ class _LanguageSwitcher extends ConsumerWidget {
 class _LangChip extends StatelessWidget {
   const _LangChip({
     required this.label,
+    required this.textDirection,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+
+  /// The direction the language is written in.
+  final TextDirection textDirection;
   final bool selected;
   final VoidCallback onTap;
 
@@ -1095,9 +1107,25 @@ class _LangChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: KioskTokens.motionFast,
         margin: const EdgeInsets.symmetric(horizontal: 2),
+        // The selected one is a raised white button outlined in the main
+        // color, clear against the gray track without a solid main-color
+        // fill, so START stays the screen's only one.
         decoration: BoxDecoration(
-          color: selected ? scheme.primary : Colors.transparent,
+          color: selected ? scheme.surfaceContainerLowest : Colors.transparent,
           borderRadius: radius,
+          border: Border.all(
+            color: selected ? scheme.primary : Colors.transparent,
+            width: 2,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -1113,11 +1141,35 @@ class _LangChip extends StatelessWidget {
                 horizontal: KioskTokens.spaceM,
               ),
               alignment: Alignment.center,
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: selected ? scheme.onPrimary : scheme.onSurface,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              // A check mark on the selected one, so the choice doesn't rest
+              // on color alone.
+              child: AnimatedSize(
+                duration: KioskTokens.motionFast,
+                curve: Curves.easeOutCubic,
+                child: Row(
+                  textDirection: textDirection,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected) ...[
+                      Icon(
+                        Icons.check_rounded,
+                        size: 24,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: KioskTokens.spaceXS),
+                    ],
+                    Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: selected
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
