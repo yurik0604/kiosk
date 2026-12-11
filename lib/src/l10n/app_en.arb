@@ -26,6 +26,14 @@
   },
   "bagEmpty": "The bin is empty",
   "bagEmptyHint": "Place all your items in the\nRFID bin and they will be\nadded automatically.",
+  "bagEmptyHintBarcode": "Scan the barcode of each item\nand it will be added to your bag.",
+  "barcodeNotFound": "Item not found: {code}",
+  "@barcodeNotFound": {
+    "placeholders": {
+      "code": {"type": "String"}
+    }
+  },
+  "barcodeScanReady": "Barcode scanner ready",
   "outOfServiceTitle": "Out of service",
   "outOfServiceBody": "This checkout is temporarily unavailable.\nPlease contact a member of staff.",
   "outOfServiceDismiss": "Got it",

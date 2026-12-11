@@ -82,6 +82,18 @@ class AppLocalizationsHe extends AppLocalizations {
       'הניחו את כל הפריטים בסל ה-RFID\nוהם יתווספו אוטומטית.';
 
   @override
+  String get bagEmptyHintBarcode =>
+      'סרקו את הברקוד של כל פריט\nוהוא יתווסף לסל.';
+
+  @override
+  String barcodeNotFound(String code) {
+    return 'הפריט לא נמצא: $code';
+  }
+
+  @override
+  String get barcodeScanReady => 'סורק הברקוד מוכן';
+
+  @override
   String get outOfServiceTitle => 'מחוץ לשירות';
 
   @override

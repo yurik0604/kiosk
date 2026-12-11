@@ -81,6 +81,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Place all your items in the\nRFID bin and they will be\nadded automatically.';
 
   @override
+  String get bagEmptyHintBarcode =>
+      'Scan the barcode of each item\nand it will be added to your bag.';
+
+  @override
+  String barcodeNotFound(String code) {
+    return 'Item not found: $code';
+  }
+
+  @override
+  String get barcodeScanReady => 'Barcode scanner ready';
+
+  @override
   String get outOfServiceTitle => 'Out of service';
 
   @override

@@ -85,6 +85,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'ضع كل القطع في صندوق\nالـ RFID وسيتم إضافتها\nتلقائياً.';
 
   @override
+  String get bagEmptyHintBarcode =>
+      'امسح الباركود لكل قطعة\nوستتم إضافتها إلى السلة.';
+
+  @override
+  String barcodeNotFound(String code) {
+    return 'لم يتم العثور على القطعة: $code';
+  }
+
+  @override
+  String get barcodeScanReady => 'ماسح الباركود جاهز';
+
+  @override
   String get outOfServiceTitle => 'خارج الخدمة';
 
   @override

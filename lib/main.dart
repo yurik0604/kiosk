@@ -6,6 +6,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'src/core/barcode/barcode_scanner_service.dart';
 import 'src/core/config/app_config.dart';
 import 'src/core/config/app_version.dart';
 import 'src/core/config/build_stamp.dart';
@@ -65,6 +66,10 @@ Future<void> main() async {
           AppLogger.instance.w('Boot: app version unavailable: $e');
         }),
   );
+
+  // The USB barcode scanner is listened to for the whole run, in every scan
+  // mode; each screen that takes scans (the cart, the catalog) claims them.
+  container.read(barcodeScannerServiceProvider);
 
   // Fire-and-forget: start watching OS network status for the indicator.
   unawaited(container.read(connectivityControllerProvider.notifier).start());

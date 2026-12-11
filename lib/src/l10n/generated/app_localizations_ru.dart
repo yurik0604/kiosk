@@ -83,6 +83,18 @@ class AppLocalizationsRu extends AppLocalizations {
       'Положите все товары в\nRFID-лоток — они добавятся\nавтоматически.';
 
   @override
+  String get bagEmptyHintBarcode =>
+      'Отсканируйте штрихкод\nкаждого товара — он добавится\nв корзину.';
+
+  @override
+  String barcodeNotFound(String code) {
+    return 'Товар не найден: $code';
+  }
+
+  @override
+  String get barcodeScanReady => 'Сканер штрихкодов готов';
+
+  @override
   String get outOfServiceTitle => 'Не работает';
 
   @override

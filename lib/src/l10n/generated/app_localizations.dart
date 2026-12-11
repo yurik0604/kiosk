@@ -228,6 +228,24 @@ abstract class AppLocalizations {
   /// **'Place all your items in the\nRFID bin and they will be\nadded automatically.'**
   String get bagEmptyHint;
 
+  /// No description provided for @bagEmptyHintBarcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the barcode of each item\nand it will be added to your bag.'**
+  String get bagEmptyHintBarcode;
+
+  /// No description provided for @barcodeNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Item not found: {code}'**
+  String barcodeNotFound(String code);
+
+  /// No description provided for @barcodeScanReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode scanner ready'**
+  String get barcodeScanReady;
+
   /// No description provided for @outOfServiceTitle.
   ///
   /// In en, this message translates to:

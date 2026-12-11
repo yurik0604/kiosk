@@ -9,11 +9,14 @@ import '../../../core/format/percent.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/modal_scale.dart';
+import '../../../core/widgets/barcode_scanner_listener.dart';
 import '../../../core/widgets/cancel_session_dialog.dart';
 import '../../../core/widgets/idle_timeout_detector.dart';
 import '../../../core/widgets/idle_warning_dialog.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../catalog/domain/catalog_item.dart';
+import '../../kiosk/data/kiosk_controller.dart';
+import '../../kiosk/domain/kiosk_scan_mode.dart';
 import '../../member/data/member_controller.dart';
 import '../../rfid/data/inventory_lifecycle_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
@@ -50,10 +53,20 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   /// back to [exit] so a deferred exit that lost the leave→re-enter race no-ops.
   int? _inventoryGeneration;
 
+  /// How items get into this cart, fixed for the visit: a barcode-only kiosk
+  /// never starts the reader, and its cart doesn't depend on one.
+  late final KioskScanMode _scanMode;
+
+  /// Barcode scans taken by this cart: restarts the idle timer (a scan is
+  /// activity, though no screen tap) and flashes the scan indicator.
+  int _scanCount = 0;
+
   @override
   void initState() {
     super.initState();
     _inventory = ref.read(inventoryLifecycleProvider.notifier);
+    _scanMode = ref.read(kioskScanModeProvider);
+    if (!_scanMode.usesRfidReader) return;
     // The cart is on screen: start (or arm) RFID inventory and bridge decoded
     // tags into the cart. The controller owns all reader I/O; this is just the
     // trigger. Deferred a frame so we don't mutate provider state during the
@@ -62,6 +75,57 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       if (!mounted) return;
       _inventoryGeneration = _inventory.enter();
     });
+  }
+
+  /// The USB scanner read [code]: add its item (in every scan mode). While
+  /// the idle warning is up the scan is ignored — the shopper answers it first.
+  void _onBarcodeScanned(String code) {
+    if (_warningOpen) return;
+    final outcome = ref
+        .read(sessionControllerProvider.notifier)
+        .addByBarcode(code);
+    setState(() => _scanCount++);
+    switch (outcome) {
+      case BarcodeScanOutcome.added:
+      case BarcodeScanOutcome.bagAdded:
+        HapticFeedback.lightImpact();
+      case BarcodeScanOutcome.notFound:
+        HapticFeedback.heavyImpact();
+        _showNotFound(code);
+    }
+  }
+
+  void _showNotFound(String code) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: theme.colorScheme.errorContainer,
+          duration: const Duration(seconds: 3),
+          content: Row(
+            children: [
+              Icon(
+                Icons.qr_code_scanner_rounded,
+                size: 32,
+                color: theme.colorScheme.onErrorContainer,
+              ),
+              const SizedBox(width: KioskTokens.spaceM),
+              Expanded(
+                child: Text(
+                  l10n.barcodeNotFound(code),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: theme.colorScheme.onErrorContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
   }
 
   @override
@@ -105,12 +169,16 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
+    final usesReader = _scanMode.usesRfidReader;
     // The reader is offline, errored, or was disconnected → the kiosk can't
     // scan, so block the cart with an "out of service" overlay until it
-    // recovers. `connecting` is intentionally NOT included (transient).
-    final outOfService = ref.watch(
-      rfidReaderControllerProvider.select((s) => s.status.isOutOfService),
-    );
+    // recovers. `connecting` is intentionally NOT included (transient). A
+    // barcode-only kiosk has no reader to wait for.
+    final outOfService =
+        usesReader &&
+        ref.watch(
+          rfidReaderControllerProvider.select((s) => s.status.isOutOfService),
+        );
 
     return PopScope(
       canPop: false,
@@ -121,43 +189,49 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
         enabled: !_warningOpen && !outOfService,
         timeout: _idleTimeout,
         onTimeout: _onIdleTimeout,
-        child: Scaffold(
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    _Header(
-                      onSimulateScan: () {
-                        HapticFeedback.lightImpact();
-                        ref
-                            .read(sessionControllerProvider.notifier)
-                            .simulateScan();
+        activity: _scanCount,
+        child: BarcodeScannerListener(
+          onScan: _onBarcodeScanned,
+          child: Scaffold(
+            body: SafeArea(
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      _Header(
+                        scanMode: _scanMode,
+                        scanCount: _scanCount,
+                        onSimulateScan: () {
+                          HapticFeedback.lightImpact();
+                          ref
+                              .read(sessionControllerProvider.notifier)
+                              .simulateScan();
+                        },
+                      ),
+                      Expanded(
+                        child: session.isEmpty
+                            ? _EmptyState(scanMode: _scanMode)
+                            : _ProductList(items: session.items),
+                      ),
+                      _Footer(
+                        total: session.total,
+                        subtotal: session.subtotalBeforeMemberDiscount,
+                        memberDiscountPct: session.memberDiscountPct,
+                        memberDiscountAmount: session.memberDiscountAmount,
+                        isEmpty: session.isEmpty,
+                        itemCount: session.itemCount,
+                      ),
+                    ],
+                  ),
+                  if (outOfService)
+                    _OutOfServiceOverlay(
+                      onBackToHome: () {
+                        ref.read(sessionControllerProvider.notifier).reset();
+                        context.go(AppRoutes.home);
                       },
                     ),
-                    Expanded(
-                      child: session.isEmpty
-                          ? const _EmptyState()
-                          : _ProductList(items: session.items),
-                    ),
-                    _Footer(
-                      total: session.total,
-                      subtotal: session.subtotalBeforeMemberDiscount,
-                      memberDiscountPct: session.memberDiscountPct,
-                      memberDiscountAmount: session.memberDiscountAmount,
-                      isEmpty: session.isEmpty,
-                      itemCount: session.itemCount,
-                    ),
-                  ],
-                ),
-                if (outOfService)
-                  _OutOfServiceOverlay(
-                    onBackToHome: () {
-                      ref.read(sessionControllerProvider.notifier).reset();
-                      context.go(AppRoutes.home);
-                    },
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -253,7 +327,15 @@ class _OutOfServiceOverlay extends StatelessWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.onSimulateScan});
+  const _Header({
+    required this.scanMode,
+    required this.scanCount,
+    required this.onSimulateScan,
+  });
+  final KioskScanMode scanMode;
+
+  /// Barcode scans so far; each new one flashes the barcode indicator.
+  final int scanCount;
   final VoidCallback onSimulateScan;
 
   static const double _appBarHeight = 96;
@@ -320,7 +402,10 @@ class _Header extends ConsumerWidget {
                 // re-enabled behind a config flag.
                 // _SimulateScanButton(onPressed: onSimulateScan),
                 // const SizedBox(width: KioskTokens.spaceS),
-                _ScanIndicator(),
+                if (scanMode.usesRfidReader)
+                  _ScanIndicator()
+                else
+                  _BarcodeIndicator(scanCount: scanCount),
               ],
             ),
           ],
@@ -576,8 +661,94 @@ class _ScanIndicatorState extends ConsumerState<_ScanIndicator>
   }
 }
 
+/// The header badge of a barcode-only cart: a scanner glyph that flashes on
+/// every scan (in place of the RFID reader's status badge).
+class _BarcodeIndicator extends StatefulWidget {
+  const _BarcodeIndicator({required this.scanCount});
+
+  final int scanCount;
+
+  @override
+  State<_BarcodeIndicator> createState() => _BarcodeIndicatorState();
+}
+
+class _BarcodeIndicatorState extends State<_BarcodeIndicator>
+    with SingleTickerProviderStateMixin {
+  static const double _boxSize = 64;
+  static const double _badgeSize = 40;
+  static const double _iconSize = 22;
+  static const double _flashGrowth = 16;
+
+  late final AnimationController _flash = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 600),
+  );
+
+  @override
+  void didUpdateWidget(_BarcodeIndicator old) {
+    super.didUpdateWidget(old);
+    if (widget.scanCount != old.scanCount) _flash.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    return Tooltip(
+      message: l10n.barcodeScanReady,
+      child: SizedBox(
+        width: _boxSize,
+        height: _boxSize,
+        child: AnimatedBuilder(
+          animation: _flash,
+          builder: (context, _) => Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              if (_flash.value > 0)
+                Container(
+                  width: _badgeSize + _flash.value * _flashGrowth,
+                  height: _badgeSize + _flash.value * _flashGrowth,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.primary.withValues(
+                      alpha: (1 - _flash.value) * 0.35,
+                    ),
+                  ),
+                ),
+              Container(
+                width: _badgeSize,
+                height: _badgeSize,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.qr_code_scanner_rounded,
+                  color: scheme.onPrimaryContainer,
+                  size: _iconSize,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatefulWidget {
-  const _EmptyState();
+  const _EmptyState({required this.scanMode});
+
+  /// A barcode-only kiosk asks the shopper to scan each item instead of
+  /// placing them in the RFID bin.
+  final KioskScanMode scanMode;
 
   @override
   State<_EmptyState> createState() => _EmptyStateState();
@@ -592,7 +763,7 @@ class _EmptyStateState extends State<_EmptyState> {
   @override
   void initState() {
     super.initState();
-    _resolveHintImage();
+    if (widget.scanMode.usesRfidReader) _resolveHintImage();
   }
 
   void _resolveHintImage() {
@@ -610,6 +781,7 @@ class _EmptyStateState extends State<_EmptyState> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    final usesReader = widget.scanMode.usesRfidReader;
     final Widget illustration = _hintImageAvailable
         ? Image.asset(_hintImageAsset, fit: BoxFit.contain)
         : DecoratedBox(
@@ -618,7 +790,9 @@ class _EmptyStateState extends State<_EmptyState> {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.shopping_basket_rounded,
+              usesReader
+                  ? Icons.shopping_basket_rounded
+                  : Icons.qr_code_scanner_rounded,
               size: _illustrationSize * 0.5,
               color: scheme.onSurfaceVariant,
             ),
@@ -644,7 +818,7 @@ class _EmptyStateState extends State<_EmptyState> {
             ),
             const SizedBox(height: KioskTokens.spaceL),
             Text(
-              l10n.bagEmptyHint,
+              usesReader ? l10n.bagEmptyHint : l10n.bagEmptyHintBarcode,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 color: scheme.onSurfaceVariant,

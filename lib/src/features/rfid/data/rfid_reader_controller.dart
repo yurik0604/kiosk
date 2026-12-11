@@ -114,6 +114,34 @@ class RfidReaderController extends Notifier<RfidReaderState> {
     await _applyConfig(config, connect: true);
   });
 
+  /// Drop the reader altogether: the kiosk scans barcodes only (see
+  /// `KioskScanMode.barcode`), so no reader is connected or kept.
+  ///
+  /// Disconnects a reader an earlier config connected (e.g. the cached kiosk
+  /// was in RFID mode and the fresh one is not) and returns the controller to
+  /// its initial, reader-less state. Waits for an in-flight connect to settle
+  /// first, for the same reason [applyConfig] does. Idempotent; never throws.
+  Future<void> release() => _serialized(() async {
+    await _awaitConnectSettled();
+    final reader = _reader;
+    if (reader == null) return;
+    _reader = null;
+    await _eventSub?.cancel();
+    _eventSub = null;
+    try {
+      await reader.disconnect();
+    } catch (e, st) {
+      AppLogger.instance.w(
+        'RFID release: disconnect failed',
+        error: e,
+        stackTrace: st,
+      );
+    }
+    await reader.dispose();
+    state = RfidReaderState.initial();
+    AppLogger.instance.i('RFID: reader released (barcode-only kiosk)');
+  });
+
   /// Apply [config] to the active reader for the current runtime only, then
   /// optionally connect.
   ///

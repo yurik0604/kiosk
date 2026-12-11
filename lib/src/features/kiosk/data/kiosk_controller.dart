@@ -18,6 +18,7 @@ import '../../printer/data/printer_controller.dart';
 import '../../rfid/data/rfid_reader_controller.dart';
 import '../../transaction/data/receipt_number_service.dart';
 import '../domain/kiosk.dart';
+import '../domain/kiosk_scan_mode.dart';
 import '../domain/kiosk_state.dart';
 import 'kiosk_service.dart';
 
@@ -177,7 +178,16 @@ class KioskController extends Notifier<KioskStateData> {
   /// controller treats the server config as the source of truth (see
   /// `RfidReaderController.initFromServer`), so this overrides any prior runtime
   /// state on every boot.
+  ///
+  /// A barcode-only kiosk (`scan_mode` = barcode) never connects
+  /// the reader (nor prepares its detacher): a reader an earlier config
+  /// connected is released instead.
   void _initReaderFromKiosk(Kiosk kiosk) {
+    if (!kiosk.scanMode.usesRfidReader) {
+      _log.i('KioskController: barcode scan mode — skipping reader init');
+      unawaited(ref.read(rfidReaderControllerProvider.notifier).release());
+      return;
+    }
     final readerConfig = kiosk.rfidConfig.toReaderConfig();
     unawaited(
       _detacherPrepFor(kiosk)
@@ -315,3 +325,13 @@ class KioskController extends Notifier<KioskStateData> {
 
 final kioskControllerProvider =
     NotifierProvider<KioskController, KioskStateData>(KioskController.new);
+
+/// How shoppers put items into the cart on this kiosk (its
+/// `scan_mode`); [KioskScanMode.fallback] until the kiosk resolves.
+final kioskScanModeProvider = Provider<KioskScanMode>(
+  (ref) =>
+      ref.watch(
+        kioskControllerProvider.select((s) => s.kiosk?.scanMode),
+      ) ??
+      KioskScanMode.fallback,
+);

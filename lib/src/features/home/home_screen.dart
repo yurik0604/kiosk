@@ -25,8 +25,11 @@ import 'widgets/ad_card.dart';
 Future<void> _startSession(BuildContext context, WidgetRef ref) async {
   // Gate the session on a ready reader: if it isn't connected (offline,
   // errored, disconnected, or still connecting) the kiosk can't scan, so tell
-  // the shopper it's out of service and don't enter a dead session.
-  final readerReady = ref.read(rfidReaderControllerProvider).status.isConnected;
+  // the shopper it's out of service and don't enter a dead session. A
+  // barcode-only kiosk has no reader to wait for.
+  final readerReady =
+      !ref.read(kioskScanModeProvider).usesRfidReader ||
+      ref.read(rfidReaderControllerProvider).status.isConnected;
   if (!readerReady) {
     await showOutOfServiceDialog(context);
     return;
@@ -99,6 +102,8 @@ class _TopBar extends ConsumerWidget {
     final readerStatus = ref.watch(
       rfidReaderControllerProvider.select((s) => s.status),
     );
+    // A barcode-only kiosk runs no reader: its (offline) status isn't a fault.
+    final usesReader = ref.watch(kioskScanModeProvider).usesRfidReader;
     final printerState = ref.watch(printerControllerProvider);
     final internetStatus = ref.watch(
       connectivityControllerProvider.select((s) => s.status),
@@ -185,13 +190,14 @@ class _TopBar extends ConsumerWidget {
                   tooltip: _catalogTooltip(catalog, l10n),
                   spinning: _catalogBusy(catalog),
                 ),
-                _StatusGlyph(
-                  icon: Icons.sensors_rounded,
-                  color: _statusColor(readerStatus, scheme),
-                  tooltip: readerStatus.isConnected
-                      ? l10n.online
-                      : l10n.offline,
-                ),
+                if (usesReader)
+                  _StatusGlyph(
+                    icon: Icons.sensors_rounded,
+                    color: _statusColor(readerStatus, scheme),
+                    tooltip: readerStatus.isConnected
+                        ? l10n.online
+                        : l10n.offline,
+                  ),
                 // Reflects lifecycle + last hardware snapshot (paper / cover /
                 // error), so a jam or empty roll shows red here too.
                 _StatusGlyph(

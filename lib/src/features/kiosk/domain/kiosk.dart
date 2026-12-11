@@ -7,6 +7,7 @@ import 'kiosk_payment_config.dart';
 import 'kiosk_preferences.dart';
 import 'kiosk_printer_config.dart';
 import 'kiosk_rfid_config.dart';
+import 'kiosk_scan_mode.dart';
 
 /// A kiosk device — the entity this app instance represents on the backend.
 ///
@@ -22,6 +23,7 @@ import 'kiosk_rfid_config.dart';
 ///   "location": {"id": 5, "name": "Downtown Store", "label": "DT-01"},
 ///   "group": {"id": 7, "name": "Retail West", "slug": "retail-west"},
 ///   "access_code": "5555",
+///   "scan_mode": "rfid",
 ///   "catalog_config": {},
 ///   "effective_bags": {
 ///     "enabled": true,
@@ -62,6 +64,7 @@ class Kiosk {
     this.location,
     this.group,
     required this.accessCode,
+    this.scanMode = KioskScanMode.fallback,
     this.catalogConfig = const KioskCatalogConfig(),
     this.bags = KioskBagsConfig.none,
     required this.rfidConfig,
@@ -94,6 +97,11 @@ class Kiosk {
 
   /// Access code used to unlock the kiosk app (4 to 6 digits).
   final String accessCode;
+
+  /// How shoppers put items into the cart (`scan_mode`): RFID (the reader
+  /// runs) or barcode only (the reader is never connected).
+  /// [KioskScanMode.fallback] when the backend sent none (an older one).
+  final KioskScanMode scanMode;
 
   /// Catalog settings (`catalog_config`), e.g. the shopping bags offered.
   final KioskCatalogConfig catalogConfig;
@@ -160,6 +168,7 @@ class Kiosk {
           ? KioskGroupRef.fromJson(group)
           : null,
       accessCode: json['access_code'] as String? ?? '',
+      scanMode: KioskScanMode.parse(json['scan_mode']),
       catalogConfig: catalogConfig,
       bags: effectiveBags is Map
           ? KioskBagsConfig.fromJson(effectiveBags)
@@ -194,6 +203,7 @@ class Kiosk {
       'location': location?.toJson(),
       'group': group?.toJson(),
       'access_code': accessCode,
+      'scan_mode': scanMode.wireId,
       'catalog_config': catalogConfig.toJson(),
       'effective_bags': bags.toJson(),
       'rfid_config': rfidConfig.toJson(),
@@ -215,6 +225,7 @@ class Kiosk {
     KioskLocation? location,
     KioskGroupRef? group,
     String? accessCode,
+    KioskScanMode? scanMode,
     KioskCatalogConfig? catalogConfig,
     KioskBagsConfig? bags,
     KioskRfidConfig? rfidConfig,
@@ -234,6 +245,7 @@ class Kiosk {
       location: location ?? this.location,
       group: group ?? this.group,
       accessCode: accessCode ?? this.accessCode,
+      scanMode: scanMode ?? this.scanMode,
       catalogConfig: catalogConfig ?? this.catalogConfig,
       bags: bags ?? this.bags,
       rfidConfig: rfidConfig ?? this.rfidConfig,
@@ -265,6 +277,7 @@ class Kiosk {
         other.location == location &&
         other.group == group &&
         other.accessCode == accessCode &&
+        other.scanMode == scanMode &&
         other.catalogConfig == catalogConfig &&
         other.bags == bags &&
         other.rfidConfig == rfidConfig &&
@@ -285,6 +298,7 @@ class Kiosk {
     location,
     group,
     accessCode,
+    scanMode,
     catalogConfig,
     bags,
     rfidConfig,

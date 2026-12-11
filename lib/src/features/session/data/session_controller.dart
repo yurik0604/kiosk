@@ -81,6 +81,18 @@ class SessionState {
   );
 }
 
+/// What a barcode scan did to the cart (see [SessionController.addByBarcode]).
+enum BarcodeScanOutcome {
+  /// A catalog item was added as one line.
+  added,
+
+  /// One of the kiosk's shopping bags was added.
+  bagAdded,
+
+  /// No catalog item or bag has this barcode; the cart is unchanged.
+  notFound,
+}
+
 class SessionController extends Notifier<SessionState> {
   int _seq = 0;
 
@@ -148,6 +160,28 @@ class SessionController extends Notifier<SessionState> {
       ],
       startedAt: state.startedAt ?? DateTime.now(),
     );
+  }
+
+  /// Adds the item whose barcode (main or alternate) is [code], one line per
+  /// scan — the shopper scans each piece, so a second scan adds a second line.
+  ///
+  /// A shopping bag's barcode adds that bag: a scan is a deliberate choice,
+  /// unlike a tag read, which never adds a bag.
+  BarcodeScanOutcome addByBarcode(String code) {
+    final barcode = code.trim();
+    if (barcode.isEmpty) return BarcodeScanOutcome.notFound;
+    final bags = ref.read(shoppingBagsByBarcodeProvider);
+    final item = ref.read(catalogRepositoryProvider).findByAnyBarcode(barcode);
+    // A kiosk-defined bag isn't in the catalog; a catalog bag may have been
+    // scanned by one of its alternate barcodes.
+    final bag = bags[barcode] ?? (item == null ? null : bags[item.barcode]);
+    if (bag != null) {
+      addBag(bag);
+      return BarcodeScanOutcome.bagAdded;
+    }
+    if (item == null) return BarcodeScanOutcome.notFound;
+    addProduct(item);
+    return BarcodeScanOutcome.added;
   }
 
   void removeItem(String lineId) {
